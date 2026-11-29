@@ -13,7 +13,7 @@ import time
 
 import psycopg
 
-ELO_START = 1000
+ELO_START = 400  # depuis la v2 de l'échelle (voir migrate_elo_v2.sql)
 ELO_K = 32.0
 PLACEMENT_GAMES = 10  # premiers matchs : l'Elo bouge plus vite
 PLACEMENT_K = 48.0
@@ -189,6 +189,7 @@ class Store:
         if rated:
             deltas = (elo_delta(host.elo, host.games, guest.elo, goals[0], goals[1]),
                       elo_delta(guest.elo, guest.games, host.elo, goals[1], goals[0]))
+            deltas = (max(deltas[0], -host.elo), max(deltas[1], -guest.elo))  # l'Elo ne descend pas sous 0
         now = time.time()
 
         def body(c):

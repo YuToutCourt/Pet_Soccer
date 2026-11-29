@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { RankBadge, TeamLogo } from "@/components/ui";
-import { rankOf } from "@/lib/game";
+import { tierOf } from "@/lib/game";
 import type { PlayerHit } from "@/lib/queries";
 
 export default function PlayerSearch({ variant = "header", defaultValue = "", rank = null }: { variant?: "header" | "filter"; defaultValue?: string; rank?: string | null }) {
@@ -114,7 +114,7 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
           className={`absolute top-full z-50 mt-1.5 max-h-80 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-line-strong bg-grass-950/95 p-1.5 shadow-2xl backdrop-blur-md ${header ? "right-0" : "left-0"}`}
         >
           {hits.map((h, i) => {
-            const r = rankOf(h.elo);
+            const t = tierOf(h.elo);
             return (
               <li
                 key={h.id}
@@ -132,7 +132,7 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
                   <span className="block text-xs text-ink-muted">
                     {h.games > 0 ? (
                       <>
-                        <span style={{ color: r.color }}>{r.name}</span> · {h.elo} Elo · {h.games} match{h.games > 1 ? "s" : ""}
+                        <span style={{ color: t.rank.color }}>{t.label}</span> · {h.elo} Elo · {h.games} match{h.games > 1 ? "s" : ""}
                       </>
                     ) : (
                       "pas encore classé"

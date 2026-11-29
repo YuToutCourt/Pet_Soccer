@@ -29,7 +29,7 @@
 //   TeamsBeaten      equipes differentes battues
 //   SuperTypes       types de supers differents utilises (8 avec les nouveaux)
 //   Cups             coupes differentes gagnees (7 au total)
-//   Rank             meilleur rang Elo atteint (0 Bois .. 6 Challenger, ordre de elo.scr)
+//   Rank             meilleur rang Elo atteint (0 Bois .. 6 Challenger, ordre de elo.scr ; les divisions ne comptent pas)
 //   SurvivalWaves    manches reussies dans une meme serie de survie (record)
 
 !Achievement(s,s,i)

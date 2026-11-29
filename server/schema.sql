@@ -9,12 +9,12 @@ CREATE TABLE IF NOT EXISTS players (
     id serial PRIMARY KEY,
     token text NOT NULL UNIQUE,               -- empreinte SHA-256 du jeton du jeu (online.dat), jamais le jeton
     name text NOT NULL,
-    elo integer NOT NULL DEFAULT 1000,
+    elo integer NOT NULL DEFAULT 400,
     games integer NOT NULL DEFAULT 0,         -- matchs classés seulement
     wins integer NOT NULL DEFAULT 0,
     draws integer NOT NULL DEFAULT 0,
     losses integer NOT NULL DEFAULT 0,
-    peak integer NOT NULL DEFAULT 1000,
+    peak integer NOT NULL DEFAULT 400,
     mod_version integer NOT NULL DEFAULT 0,
     created timestamptz NOT NULL DEFAULT now(),
     last_seen timestamptz NOT NULL DEFAULT now()

@@ -309,7 +309,7 @@ def play(host, guest, match_id):
 def test_ranked(port):
     a, b, c = Game(port, 41, "Alice"), Game(port, 42, "Bob"), Game(port, 43, "Chloé")
     info = a.hello()
-    check("premier passage : compte créé à 1000 Elo, aucun match", info["elo"] == 1000 and info["games"] == 0)
+    check("premier passage : compte créé à 400 Elo, aucun match", info["elo"] == 400 and info["games"] == 0)
     b.hello()
     c.hello()
     info = a.ask(P.PKT_QUEUE)
@@ -323,7 +323,7 @@ def test_ranked(port):
     check("deux joueurs dans la file : un salon classé, un hôte et un invité",
           info_a["code"] == info_b["code"] != "" and info_a["ranked"] and info_b["ranked"]
           and {info_a["role"], info_b["role"]} == {P.ROLE_HOST, P.ROLE_GUEST} and not info_a["queued"])
-    check("chacun voit le nom et l'Elo de l'autre", info_a["peer_name"] == "Bob" and info_a["peer_elo"] == 1000)
+    check("chacun voit le nom et l'Elo de l'autre", info_a["peer_name"] == "Bob" and info_a["peer_elo"] == 400)
     check("on n'entre pas dans une partie classée avec son code",
           c.ask(P.PKT_JOIN, P.put_string(info_a["code"]))["join_error"] == P.JOIN_UNKNOWN)
     host, guest = (a, b) if info_a["role"] == P.ROLE_HOST else (b, a)
@@ -332,10 +332,10 @@ def test_ranked(port):
     guest.ask(P.PKT_LEAVE)
     info = guest.hello()
     check("quitter un salon classé avant le match : rien n'est compté pour celui qui part",
-          info["code"] == "" and info["elo"] == 1000 and info["games"] == 0 and info["result"]["outcome"] == P.RESULT_NONE)
+          info["code"] == "" and info["elo"] == 400 and info["games"] == 0 and info["result"]["outcome"] == P.RESULT_NONE)
     info = host.ask(P.PKT_STATE, b"")
     check("... ni pour celui qui reste : le salon ferme, son Elo ne bouge pas",
-          info["code"] == "" and info["elo"] == 1000 and info["games"] == 0 and info["result"]["outcome"] == P.RESULT_NONE)
+          info["code"] == "" and info["elo"] == 400 and info["games"] == 0 and info["result"]["outcome"] == P.RESULT_NONE)
     a.ask(P.PKT_QUEUE)
     info_b = b.ask(P.PKT_QUEUE)
     info_a = a.ask(P.PKT_QUEUE)
@@ -344,18 +344,18 @@ def test_ranked(port):
 
     play(host, guest, 501)
     info = host.report(501, P.MATCH_FINISHED, 2, 1)
-    check("un seul jeu annonce la fin : rien n'est compté", info["result"]["outcome"] == P.RESULT_NONE and info["elo"] == 1000)
+    check("un seul jeu annonce la fin : rien n'est compté", info["result"]["outcome"] == P.RESULT_NONE and info["elo"] == 400)
     info = guest.report(501, P.MATCH_FINISHED, 2, 1)
-    check("les deux jeux annoncent 2-1 : le perdant passe à 976",
-          info["result"] == dict(match=501, outcome=P.RESULT_RATED, how=P.HOW_PLAYED, delta=-24) and info["elo"] == 976)
+    check("les deux jeux annoncent 2-1 : le perdant passe à 376",
+          info["result"] == dict(match=501, outcome=P.RESULT_RATED, how=P.HOW_PLAYED, delta=-24) and info["elo"] == 376)
     info = host.report(501, P.MATCH_FINISHED, 2, 1)
-    check("le vainqueur passe à 1024", info["result"]["delta"] == 24 and info["elo"] == 1024 and info["games"] == 1)
+    check("le vainqueur passe à 424", info["result"]["delta"] == 24 and info["elo"] == 424 and info["games"] == 1)
     info = guest.report(501, P.MATCH_FINISHED, 2, 1)
-    check("le même match annoncé de nouveau n'est pas recompté", info["elo"] == 976 and info["games"] == 1)
+    check("le même match annoncé de nouveau n'est pas recompté", info["elo"] == 376 and info["games"] == 1)
 
     ranks = c.top()
     check("classement : le vainqueur devant, 2 joueurs classés", ranks["total"] == 2 and len(ranks["rows"]) == 2
-          and ranks["rows"][0]["name"] == host.name and ranks["rows"][0]["elo"] == 1024 and ranks["rows"][0]["wins"] == 1
+          and ranks["rows"][0]["name"] == host.name and ranks["rows"][0]["elo"] == 424 and ranks["rows"][0]["wins"] == 1
           and ranks["rows"][1]["losses"] == 1)
     check("un joueur sans match classé n'a pas de rang", ranks["my_rank"] == 0)
     check("le perdant est 2e", guest.top()["my_rank"] == 2)
@@ -468,7 +468,7 @@ def test_takeover(port):
     check("le match continue vers le jeu relancé", back.recv(P.PKT_SNAP) is not None)
     host.report(701, P.MATCH_FINISHED, 1, 1)
     info = back.report(701, P.MATCH_FINISHED, 1, 1)
-    check("match nul compté : Elo inchangé entre deux joueurs à 1000",
+    check("match nul compté : Elo inchangé entre deux joueurs à 400",
           info["result"]["outcome"] == P.RESULT_RATED and info["result"]["delta"] == 0 and info["games"] == 1)
 
     play(host, back, 702)
@@ -561,7 +561,7 @@ def test_private(port):
     a.report(601, P.MATCH_FINISHED, 3, 1)
     info = b.report(601, P.MATCH_FINISHED, 3, 1)
     check("salon privé : les deux jeux annoncent 3-1, le match est tranché sans Elo",
-          info["result"]["match"] == 601 and info["result"]["outcome"] == P.RESULT_VOID and info["elo"] == 1000
+          info["result"]["match"] == 601 and info["result"]["outcome"] == P.RESULT_VOID and info["elo"] == 400
           and info["games"] == 0)
     m = db_one("SELECT id, kind, rated, outcome, score_host, score_guest, stadium, half_seconds, golden_goal, has_stats,"
                " room_code FROM matches WHERE room_code = %s ORDER BY id", (code,))
@@ -794,7 +794,7 @@ def test_league(port):
                       [(r["code"], r["league"]) for r in live(host)] == [(ih["code"], True)])
             host.report(7000 + rounds, P.MATCH_FINISHED, gh, gg)
             info = guest.report(7000 + rounds, P.MATCH_FINISHED, gh, gg)
-            check("le match compte pour l'Elo en ligne", info["result"]["outcome"] == P.RESULT_RATED and info["elo"] != 1000)
+            check("le match compte pour l'Elo en ligne", info["result"]["outcome"] == P.RESULT_RATED and info["elo"] != 400)
             after = read_save(league_sync(a)["state"])
             rec = after["fixtures"][key] if key < 10000 else after["matches"][key - 10000]
             check("... et pour la ligue : %d-%d enregistré" % (gh, gg),

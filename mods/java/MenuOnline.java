@@ -320,11 +320,11 @@ public class MenuOnline extends SoccerUserInterface {
          this.Set(this.m_tTop[i][1], sElo);
       }
 
-      // ma ligne : « yu : Argent, 1024 Elo, rang 2 sur 12 »
+      // ma ligne : « yu : Argent 2, 724 Elo, rang 2 sur 12 »
       String sMe = "";
       if (bShow && ModLobby.m_nNet == ModLobby._NET_ONLINE && ModLobby.m_nMyElo > 0) {
          int nRank = ModElo.GetRankIndex(ModLobby.m_nMyElo);
-         sMe = ModLobby.MyName() + " : " + ModElo.GetRankName(nRank) + ", " + ModLobby.m_nMyElo + " Elo, ";
+         sMe = ModLobby.MyName() + " : " + ModElo.GetRankLabel(ModLobby.m_nMyElo) + ", " + ModLobby.m_nMyElo + " Elo, ";
          if (ModLobby.m_bTopKnown && ModLobby.m_nMyRank > 0) {
             sMe = sMe + T("OnlineRank") + ModLobby.m_nMyRank + T("OnlineOf") + ModLobby.m_nTopTotal;
          } else {

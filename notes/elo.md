@@ -1,16 +1,17 @@
 # Classement Elo (mod)
 
 ## Principe
-- Un Elo par profil (nom `PlayerSave.m_Name`), départ 1000.
+- Un Elo par profil (nom `PlayerSave.m_Name`), départ 400, jamais sous 0.
 - Comptent : les matchs **humain contre IA** (match rapide, championnat, extras).
   Ne comptent pas : la démo, le multijoueur local, les matchs simulés du championnat.
-- L'IA a un Elo fixe selon le niveau de difficulté effectif (`CoreLogic.GetDiffLevel`) : 600 (niveau 1) → 2000 (Légende).
+- L'IA a un Elo fixe selon le niveau de difficulté effectif (`CoreLogic.GetDiffLevel`) : 0 (niveau 1) → 1800 (Légende),
+  200 par niveau. Légende est au seuil de Challenger : il faut la battre environ une fois sur deux pour y rester.
   Battre une IA bien plus faible ne rapporte presque rien : pour monter, il faut jouer plus dur.
 
 ## Réglage « Classé » (Options > Match > Niveau de difficulté)
 - La difficulté suit l'Elo : l'IA prend le niveau (1..10) dont l'Elo (`AIElo` dans `elo.scr`) est le plus proche
   de celui du profil, plus `RankedOffset` (0 par défaut ; 100 = IA un peu plus forte que le joueur).
-  Ex. 1007 → niveau 4 (1050), 1480 → niveau 7 (1500). Les matchs sont donc toujours à peu près équilibrés (±75 Elo).
+  Ex. 407 → niveau 3 (400), 1480 → niveau 8 (1400). Les matchs sont donc toujours à peu près équilibrés (±100 Elo).
 - Le niveau est recalculé à chaque match (`CoreLogic.GetDiffLevel`, cas `m_nDiffSetting == 6` → `ModElo.GetRankedLevel`),
   aussi en championnat. L'Elo ne change pas pendant un match : le niveau utilisé pour le calcul est le même qu'au coup d'envoi.
 - Pas de changement de sauvegarde : `m_nDiffSetting` vaut 6 (entrée `MenuOptionsMatchDiff6` dans `texts.scr`).
@@ -22,31 +23,48 @@
 - `Δ = arrondi(K × G × (S - E))`, K = 32, ou 48 pendant les 10 premiers matchs (placement).
 - Abandon (quitter ou recommencer un match en cours) = défaite d'un but, si `AbandonIsLoss(1)`.
 
-## Rangs
-| Rang | Elo min |
-|---|---|
-| Bois | 0 |
-| Bronze | 900 |
-| Argent | 1100 |
-| Or | 1300 |
-| Platine | 1500 |
-| Diamant | 1700 |
-| Challenger | 1900 |
+## Rangs et divisions
+7 rangs de 300 Elo, chacun en 3 divisions de 100 (3 = la plus basse, 1 = la plus haute). Challenger n'a pas de division.
 
-Seuils et couleurs dans `data\elo.scr` (`Rank(min, r, v, b)`), noms dans `texts.scr` (`EloRank0..6`, même ordre),
-badges dans `elo.scr` (`RankBadge(rang, fichier)`).
+| Rang | Div. 3 | Div. 2 | Div. 1 |
+|---|---|---|---|
+| Bois | 0 | 100 | 200 |
+| Bronze | 300 | 400 (départ) | 500 |
+| Argent | 600 | 700 | 800 |
+| Or | 900 | 1000 | 1100 |
+| Platine | 1200 | 1300 | 1400 |
+| Diamant | 1500 | 1600 | 1700 |
+| Challenger | 1800+ | | |
+
+Seuils et couleurs dans `data\elo.scr` (`Rank(min, r, v, b)`), nombre de divisions `Divisions(3)` (taille égale entre
+deux seuils), noms dans `texts.scr` (`EloRank0..6`, même ordre ; la division s'ajoute en chiffre : « Bronze 2 »),
+badges dans `elo.scr` (`RankBadge(rang, division, fichier)`, division 0 = badge du rang entier, pris par défaut).
+`Divisions` doit être avant les `RankBadge`.
+
+Code : `ModElo.GetRankIndex` (rang 0..6 : couleur, succès `Rank`), `GetDivision` (3/2/1, 0 pour Challenger),
+`GetStep` (palier rang + division : badge, « Promu » / « Rétrogradé » dès qu'on change de division),
+`GetRankLabel` (« Bronze 2 »).
+
+## Échelle v2 (mod 1.7)
+Avant : départ 1000, IA 600 → 2000, Bois 0–899 puis un rang tous les 200. Au premier lancement, `ModElo.LoadRecords`
+convertit un `elo.dat` sans ligne `version;2` (Elo et record), en gardant la même place par rapport aux niveaux de l'IA :
+correspondance par morceaux 600→0, 750→200 … 1800→1600, 2000→1800 (−600 en dessous, −200 au-dessus), plancher 0
+(`ModElo.ConvertOldElo`). Ex. 1780 → 1573 (Diamant 3), 979 → 505. L'Elo en ligne, lui, perd simplement 600
+(`server/migrate_elo_v2.sql`, voir `notes/online.md`).
 
 ## Badges
 - `mods\data\Data\Menu\logos\T_Rank_<Rang>.png` : 256×256 RGBA (sortie en 256 pour rester nets agrandis en fin de match), même style que les logos d'équipe
-  (anneau métal, disque coloré, nom en arc, écusson + ballon, étoiles = numéro du rang ; lauriers dès Or,
+  (anneau métal, disque coloré, nom en arc, écusson + ballon ; lauriers dès Or,
   diamant pour Diamant, couronne pour Challenger).
-- Générés par `mods/art/make_rank_logos.py` (Python + Pillow + numpy), aperçu dans `mods/art/rank_logos_preview.png`.
+- Un badge par division, `T_Rank_<Rang>_<div>.png` : 1 étoile = division 3, 3 étoiles = division 1. Le badge du rang
+  entier `T_Rank_<Rang>.png` (étoiles = numéro du rang) sert au site (filtre du classement) et par défaut.
+- Générés par `mods/art/make_rank_logos.py` (copiés aussi dans `web/public/img/ranks`) (Python + Pillow + numpy), aperçu dans `mods/art/rank_logos_preview.png`.
   Pour retoucher : modifier la table `RANKS` du script, relancer, puis `mods/build.ps1`.
 - On peut remplacer un PNG par un dessin fait main (même nom, 256×256, fond transparent).
 
 ## Fichiers
 - `mods\data\Data\elo.scr` : réglages (départ, K, placement, abandon, Elo de l'IA, rangs).
-- `game_dev\elo.dat` : sauvegarde texte, une ligne par profil `nom;elo;matchs;victoires;nuls;defaites;record`.
+- `game_dev\elo.dat` : sauvegarde texte, une ligne `version;2` puis une ligne par profil `nom;elo;matchs;victoires;nuls;defaites;record`.
   Séparée de `settings.dat` pour ne jamais casser la sauvegarde du jeu. Supprimer le fichier = remise à zéro.
 
 ## Code
@@ -66,7 +84,7 @@ badges dans `elo.scr` (`RankBadge(rang, fichier)`).
     s'affiche à la fin si le rang a changé. L'écart est en vert (gain) ou rouge (perte).
   - badges : `ModElo.LoadBadges` charge les 7 textures dans la fenêtre (`AddTexture`, comme `MenuChooseTeam` pour les logos),
     `ModElo.SetBadge` change la texture ; pour masquer, alpha de texture à 0 (`SetVisible(false)` serait annulé par le `Show()` du menu).
-- Log : `[mod] Elo <profil> : match 3-2 contre IA niveau 10 (2000) -> 1046 (+46)`.
+- Log : `[mod] Elo <profil> : match 3-2 contre IA niveau 10 (1800) -> 446 (+46)`.
 
 ## Plus tard
 - Elo entre humains (multi local / en ligne).

@@ -1,7 +1,7 @@
 // Petites briques d'interface partagées (composants serveur).
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { fmtAgo, fmtDelta, KINDS, rankOf, team } from "@/lib/game";
+import { fmtAgo, fmtDelta, KINDS, team, tierOf } from "@/lib/game";
 import type { MatchRow } from "@/lib/queries";
 
 export function TeamLogo({ animal, size = 24, className = "" }: { animal: number | null; size?: number; className?: string }) {
@@ -28,14 +28,15 @@ export function TeamTag({ animal }: { animal: number | null }) {
 }
 
 export function RankBadge({ elo, size = 32, withName = false }: { elo: number; size?: number; withName?: boolean }) {
-  const r = rankOf(elo);
+  const t = tierOf(elo);
+  const r = t.rank;
   return (
-    <span className="inline-flex items-center gap-2" title={`${r.name} (${elo} Elo)`}>
+    <span className="inline-flex items-center gap-2" title={`${t.label} (${elo} Elo)`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/img/ranks/${r.badge}`} alt={r.name} width={size} height={size} className="rounded-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" style={{ width: size, height: size }} />
+      <img src={`/img/ranks/${t.badge}`} alt={t.label} width={size} height={size} className="rounded-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" style={{ width: size, height: size }} />
       {withName && (
         <span className="chip" style={{ color: r.color, background: `${r.color}1f`, border: `1px solid ${r.color}55` }}>
-          {r.name}
+          {t.label}
         </span>
       )}
     </span>

@@ -91,7 +91,7 @@ public class MenuMods extends SoccerUserInterface {
    }
 
    void Close() {
-      ((SoccerMainMenuModule)this.GetModule()).ShowUI(0);
+      ((SoccerMainMenuModule)this.GetModule()).ShowUI(5); // [mod] retour à l'écran Options (bouton « mods »)
    }
 
    void OnUICommand(UIWindow cSender, int nCommand) {

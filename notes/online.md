@@ -168,15 +168,20 @@ séparés. Un salon privé à code ne compte jamais pour l'Elo.
 - Au premier passage sur l'écran « en ligne », le jeu tire un jeton de 32 caractères et l'écrit dans `online.dat`
   (dossier du jeu), une ligne `profil;jeton` par profil. Pas de mot de passe : le serveur reconnaît le joueur à ce
   jeton, et n'en garde que l'empreinte.
-- Perdre `online.dat`, c'est perdre son compte (un nouveau est créé à 1000). Le copier, c'est prêter son compte :
+- Perdre `online.dat`, c'est perdre son compte (un nouveau est créé à 400). Le copier, c'est prêter son compte :
   ne pas le donner avec le jeu à un ami.
 - Le nom affiché est celui du profil, pris au dernier passage. Deux joueurs peuvent porter le même nom.
 
 ### Elo
 
-Formule de `ModElo` (contre l'IA), recopiée dans `store.elo_delta` : 1000 au départ, K = 48 pendant les 10 premiers
+Formule de `ModElo` (contre l'IA), recopiée dans `store.elo_delta` : 400 au départ (jamais sous 0), K = 48 pendant les 10 premiers
 matchs puis 32, écart de buts x1 / x1,5 / (11 + écart) / 8. Chacun gagne ou perd selon l'Elo de l'autre.
 Seuls les joueurs avec au moins un match classé sont dans le classement.
+
+Échelle v2 (mod 1.7) : avant, le départ était à 1000. `server/migrate_elo_v2.sql` retire 600 à tous les Elo de la base
+(joueurs, record, `match_players`, `live_matches`). Les écarts ne changent pas, donc les gains et pertes non plus.
+À lancer une seule fois, serveur arrêté, en même temps que la sortie du mod (un ancien jeu afficherait les nouveaux
+Elo avec ses anciens seuils). La table `elo_scale` empêche une deuxième application. Seulement sur une base créée avant la v2.
 
 ### Quand un match compte (`rooms.py`, `ModLobby.ReportFrame`)
 

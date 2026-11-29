@@ -7,7 +7,7 @@ import BarList from "@/components/BarList";
 import EloChart from "@/components/charts/EloChart";
 import ResultDonut from "@/components/charts/ResultDonut";
 import { Delta, Empty, PageSkeleton, RankBadge, ResultTag, SectionTitle, StatTile, TeamLogo } from "@/components/ui";
-import { fmtAgo, fmtDate, KINDS, nowSec, pct, rankOf, RANKS, SCHEMES, team } from "@/lib/game";
+import { fmtAgo, fmtDate, KINDS, nextTier, nowSec, pct, SCHEMES, team, tierOf } from "@/lib/game";
 import { findPlayerByName, getPlayer } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Profil" };
@@ -33,8 +33,9 @@ async function Profile({ params }: { params: PageProps<"/player/[key]">["params"
   const data = await getPlayer(Number(raw));
   if (!data) notFound();
   const { p, matches, rankPos, totalPlayers, history, teams, schemes, averages, form } = data;
-  const r = rankOf(p.elo);
-  const next = [...RANKS].reverse().find((x) => x.min > p.elo);
+  const tier = tierOf(p.elo);
+  const r = tier.rank;
+  const next = nextTier(p.elo);
   const fav = teams[0]?.animal ?? null;
   const now = nowSec();
 
@@ -55,7 +56,7 @@ async function Profile({ params }: { params: PageProps<"/player/[key]">["params"
           <div className="min-w-0 flex-1">
             <h1 className="title-game truncate text-4xl sm:text-5xl">{p.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="chip" style={{ color: r.color, background: `${r.color}1f`, border: `1px solid ${r.color}55` }}>{r.name}</span>
+              <span className="chip" style={{ color: r.color, background: `${r.color}1f`, border: `1px solid ${r.color}55` }}>{tier.label}</span>
               <span className="font-display text-2xl tabular">{p.elo} <span className="text-base text-ink-dim">Elo</span></span>
               <span className="text-sm text-ink-dim">#{rankPos} sur {totalPlayers}</span>
             </div>
@@ -66,11 +67,11 @@ async function Profile({ params }: { params: PageProps<"/player/[key]">["params"
             {next && (
               <div className="mt-3 max-w-sm">
                 <div className="mb-1 flex justify-between text-xs font-bold text-ink-muted">
-                  <span>{r.name}</span>
-                  <span>{next.name} dans {next.min - p.elo} Elo</span>
+                  <span>{tier.label}</span>
+                  <span>{next.label} dans {next.min - p.elo} Elo</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-black/30">
-                  <div className="h-full rounded-full" style={{ width: `${Math.max(4, ((p.elo - r.min) / (next.min - r.min)) * 100)}%`, background: `linear-gradient(90deg, ${r.color}, ${next.color})` }} />
+                  <div className="h-full rounded-full" style={{ width: `${Math.max(4, ((p.elo - tier.min) / (next.min - tier.min)) * 100)}%`, background: `linear-gradient(90deg, ${r.color}, ${next.rank.color})` }} />
                 </div>
               </div>
             )}

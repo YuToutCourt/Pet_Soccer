@@ -1,6 +1,8 @@
 # Génère les badges de rang Elo (256x256 RGBA, net même agrandi en fin de match) dans le style des logos d'équipe
 # (data/menu/logos/T_Logo_*.png) : anneau métallique, disque coloré, nom en arc, emblème, reflet.
-# Usage : python mods/art/make_rank_logos.py  ->  mods/data/Data/Menu/logos/T_Rank_*.png
+# Usage : python mods/art/make_rank_logos.py  ->  mods/data/Data/Menu/logos/T_Rank_*.png (et web/public/img/ranks)
+# Un badge par rang (T_Rank_<Rang>.png, étoiles = numéro du rang) et un par division (T_Rank_<Rang>_<div>.png :
+# 1 étoile = division 3, la plus basse ; 3 étoiles = division 1). Le dernier rang (Challenger) n'a pas de division.
 import math
 import os
 
@@ -17,6 +19,8 @@ R_DISC = 52 * S            # disque (après le filet coloré)
 R_BAND = 37 * S            # bande du nom
 FONT = "C:/Windows/Fonts/georgiab.ttf"
 OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "data", "Data", "Menu", "logos")
+WEB_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "web", "public", "img", "ranks")
+DIVISIONS = 3              # comme Divisions() dans data/elo.scr
 
 GOLD = ((255, 244, 160), (236, 186, 40), (140, 88, 0))
 
@@ -244,9 +248,8 @@ def text_on_arc(img, text, radius, size, centre_deg, bottom=False):
         pos += (wch + track) / radius
 
 
-def stars_on_arc(img, n, radius, size, col):
+def stars_on_arc(img, n, radius, size, col, step=14):
     d = ImageDraw.Draw(img)
-    step = 14
     for i in range(n):
         deg = 90 + (i - (n - 1) / 2) * step
         a = math.radians(deg)
@@ -256,7 +259,8 @@ def stars_on_arc(img, n, radius, size, col):
         outline_poly(d, pts, (20, 16, 12, 255), max(3, int(size * 0.18)))
 
 
-def make(index, name, text, mat, disc, emblem, deco):
+def make(index, name, text, mat, disc, emblem, deco, div=0):
+    """div = 0 : badge du rang entier ; 1..DIVISIONS : badge d'une division."""
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
 
     # ombre portée en bas à droite
@@ -306,7 +310,11 @@ def make(index, name, text, mat, disc, emblem, deco):
     # nom en haut, étoiles de rang en bas
     size = int((12.5 if len(text) <= 7 else 10.5) * S)
     text_on_arc(img, text, (R_DISC + R_BAND) / 2, size, -90)
-    stars_on_arc(img, index + 1, (R_DISC + R_BAND) / 2 + 0.3 * S, 4.8 * S, GOLD if index != 2 else mat)
+    if div:
+        # division : 1 à 3 étoiles, plus grosses pour se lire même en petit
+        stars_on_arc(img, DIVISIONS + 1 - div, (R_DISC + R_BAND) / 2 + 0.3 * S, 6.2 * S, GOLD if index != 2 else mat, step=17)
+    else:
+        stars_on_arc(img, index + 1, (R_DISC + R_BAND) / 2 + 0.3 * S, 4.8 * S, GOLD if index != 2 else mat)
 
     # reflet vitré sur la moitié haute
     gl = np.clip(1 - ((DX / (R_DISC * 0.95)) ** 2 + ((DY + R_DISC * 0.45) / (R_DISC * 0.62)) ** 2), 0, 1)
@@ -316,18 +324,27 @@ def make(index, name, text, mat, disc, emblem, deco):
     img.alpha_composite(glo)
 
     out = img.resize((OUT, OUT), Image.LANCZOS)
-    path = os.path.join(OUT_DIR, "T_Rank_%s.png" % name)
-    out.save(path)
+    fname = "T_Rank_%s.png" % name if not div else "T_Rank_%s_%d.png" % (name, div)
+    out.save(os.path.join(OUT_DIR, fname))
+    if os.path.isdir(WEB_DIR):
+        out.save(os.path.join(WEB_DIR, fname))
     return out
 
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
-    tiles = [make(i, *r) for i, r in enumerate(RANKS)]
-    # planche d'aperçu (pas utilisée par le jeu)
-    sheet = Image.new("RGBA", (128 * len(tiles) + 8 * (len(tiles) + 1), 144), (70, 90, 60, 255))
-    for i, t in enumerate(tiles):
-        sheet.alpha_composite(t.resize((128, 128), Image.LANCZOS), (8 + i * 136, 8))
+    rows = []
+    for i, r in enumerate(RANKS):
+        row = [make(i, *r)]
+        if i < len(RANKS) - 1:
+            row += [make(i, *r, div=d) for d in range(DIVISIONS, 0, -1)]
+        rows.append(row)
+    # planche d'aperçu (pas utilisée par le jeu) : une ligne par rang, rang entier puis divisions 3, 2, 1
+    cols = 1 + DIVISIONS
+    sheet = Image.new("RGBA", (8 + cols * 136, 8 + len(rows) * 136), (70, 90, 60, 255))
+    for y, row in enumerate(rows):
+        for x, t in enumerate(row):
+            sheet.alpha_composite(t.resize((128, 128), Image.LANCZOS), (8 + x * 136, 8 + y * 136))
     sheet.save(os.path.join(os.path.dirname(__file__), "rank_logos_preview.png"))
 
 
