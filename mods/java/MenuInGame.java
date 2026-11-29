@@ -473,9 +473,9 @@ public class MenuInGame extends SoccerUserInterface {
       this.m_fEloShown = ModElo.m_nLastOldElo;
       // 1,5 s quel que soit l'écart (75 pas de 0,02 s, l'affichage est arrondi)
       this.m_fEloStep = Math.abs(ModElo.m_nLastDelta) / 75.0F;
-      this.m_cEloRank.SetText(ModElo.GetRankName(ModElo.m_nLastOldRank));
+      this.m_cEloRank.SetText(ModElo.GetRankLabel(ModElo.m_nLastOldElo));
       ModElo.SetRankColor(this.m_cEloRank, ModElo.m_nLastOldRank);
-      ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, ModElo.m_nLastOldRank);
+      ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, ModElo.m_nLastOldStep);
       this.m_cEloValue.SetText(ModElo.m_nLastOldElo + " Elo");
       ModElo.SetRankColor(this.m_cEloValue, ModElo.m_nLastOldRank);
       this.m_cEloDelta.SetText(ModElo.FormatLastDelta());
@@ -511,9 +511,9 @@ public class MenuInGame extends SoccerUserInterface {
       ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, -1);
       if (nResult == ModLobby._RESULT_RATED) {
          int nRank = ModElo.GetRankIndex(ModLobby.m_nMyElo);
-         this.m_cEloRank.SetText(ModElo.GetRankName(nRank));
+         this.m_cEloRank.SetText(ModElo.GetRankLabel(ModLobby.m_nMyElo));
          ModElo.SetRankColor(this.m_cEloRank, nRank);
-         ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, nRank);
+         ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, ModElo.GetStep(ModLobby.m_nMyElo));
          this.m_cEloValue.SetText(ModLobby.m_nMyElo + " Elo");
          ModElo.SetRankColor(this.m_cEloValue, nRank);
          // la grande ligne ne tient que le nom du rang : le forfait se dit sur la petite
@@ -546,17 +546,19 @@ public class MenuInGame extends SoccerUserInterface {
 
       int nShown = Math.round(this.m_fEloShown);
       int nRank = ModElo.GetRankIndex(nShown);
+      int nStep = ModElo.GetStep(nShown);
       this.m_cEloValue.SetText(nShown + " Elo");
       ModElo.SetRankColor(this.m_cEloValue, nRank);
-      this.m_cEloRank.SetText(ModElo.GetRankName(nRank));
+      this.m_cEloRank.SetText(ModElo.GetRankLabel(nShown));
       ModElo.SetRankColor(this.m_cEloRank, nRank);
-      ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, nRank);
+      ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, nStep);
       if (nShown == nTarget) {
          this.DisableCallMethod("EloTick");
-         if (nRank > ModElo.m_nLastOldRank) {
-            this.m_cEloRank.SetText(Text.Get("&EloPromoted&") + " " + ModElo.GetRankName(nRank));
-         } else if (nRank < ModElo.m_nLastOldRank) {
-            this.m_cEloRank.SetText(Text.Get("&EloDemoted&") + " " + ModElo.GetRankName(nRank));
+         // [mod] promu / rétrogradé aussi d'une division à l'autre (Bronze 3 -> Bronze 2)
+         if (nStep > ModElo.m_nLastOldStep) {
+            this.m_cEloRank.SetText(Text.Get("&EloPromoted&") + " " + ModElo.GetRankLabel(nShown));
+         } else if (nStep < ModElo.m_nLastOldStep) {
+            this.m_cEloRank.SetText(Text.Get("&EloDemoted&") + " " + ModElo.GetRankLabel(nShown));
          }
       }
    }

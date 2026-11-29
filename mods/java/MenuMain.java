@@ -87,21 +87,23 @@ public class MenuMain extends SoccerUserInterface {
          GameObject.LogLine("-i-- Double Click -----" + cSender.m_sId);
       }
 
-      // [mod] écrans Profil et Mods (boutons absents du jeu d'origine, donc hors TranslateIdToInt).
+      // [mod] écran Profil, modes ajoutés et liens (boutons absents du jeu d'origine, donc hors TranslateIdToInt).
       // Au retour d'un match, le bouton reste parfois « enfoncé » (UIButton$LMBDown) et le premier relâchement
       // de la souris l'actionne : on ignore un appui qui arrive avant l'affichage du menu ou juste après.
       if (nCommand == 0
-         && ("ID_PROFILE".equals(cSender.m_sId) || "ID_MODS".equals(cSender.m_sId) || "ID_SURVIVAL".equals(cSender.m_sId) || "ID_LEAGUE".equals(cSender.m_sId)
-            || "ID_ONLINE".equals(cSender.m_sId))) {
+         && ("ID_PROFILE".equals(cSender.m_sId) || "ID_SURVIVAL".equals(cSender.m_sId) || "ID_LEAGUE".equals(cSender.m_sId)
+            || "ID_SITE".equals(cSender.m_sId) || "ID_DISCORD".equals(cSender.m_sId))) {
          if (this.m_fShowTime >= 0.0F && this.GetTime() - this.m_fShowTime > 0.3F) {
-            if ("ID_ONLINE".equals(cSender.m_sId)) {
-               this.OnOnline();
+            if ("ID_SITE".equals(cSender.m_sId)) {
+               ModLinks.OpenSite();
+            } else if ("ID_DISCORD".equals(cSender.m_sId)) {
+               ModLinks.OpenDiscord();
             } else if ("ID_SURVIVAL".equals(cSender.m_sId)) {
                this.OnSurvival();
             } else if ("ID_LEAGUE".equals(cSender.m_sId)) {
                this.OnLeague();
             } else {
-               ((SoccerMainMenuModule)this.GetModule()).ShowUI("ID_MODS".equals(cSender.m_sId) ? SoccerMainMenuModule._UI_MODS : SoccerMainMenuModule._UI_PROFILE);
+               ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_PROFILE);
             }
          }
 
@@ -132,7 +134,11 @@ public class MenuMain extends SoccerUserInterface {
                   this.OnOptions();
                   break;
                case 6:
-                  this.OnMultiplayer();
+                  // [mod] « multijoueur » (et sa manette) mène au serveur en ligne ; l'ancien multijoueur local
+                  // (OnMultiplayer, écran 16) n'est plus accessible depuis le menu
+                  if (this.m_fShowTime >= 0.0F && this.GetTime() - this.m_fShowTime > 0.3F) {
+                     this.OnOnline();
+                  }
             }
          }
 
@@ -287,9 +293,7 @@ public class MenuMain extends SoccerUserInterface {
       this.AddToSlideIn((UIButton)this.GetElem("ID_SURVIVAL"), 0.15F); // [mod]
       this.AddToSlideIn((UIButton)this.GetElem("ID_EXTRA"), 0.225F);
       this.AddToSlideIn((UIButton)this.GetElem("ID_MULTIPLAYER"), 0.3F);
-      this.AddToSlideIn((UIButton)this.GetElem("ID_ONLINE"), 0.3375F); // [mod]
       this.AddToSlideIn((UIButton)this.GetElem("ID_PROFILE"), 0.375F); // [mod]
-      this.AddToSlideIn((UIButton)this.GetElem("ID_MODS"), 0.45F); // [mod]
       this.m_cMenu = (UIMenu)this.GetElem("ID_MENU");
       this.m_cElo = (UIStatic)this.GetElem("ID_ELO");
       UIStatic cVersion = (UIStatic)this.GetElem("ID_VERSION");
@@ -307,7 +311,7 @@ public class MenuMain extends SoccerUserInterface {
       if (this.m_cElo != null && CoreLogic.GetPlayer() != null) {
          this.m_cElo.SetText(ModElo.GetSummary());
          ModElo.SetRankColor(this.m_cElo);
-         ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, ModElo.GetRank());
+         ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, ModElo.GetStep(ModElo.GetElo()));
       } else {
          ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, -1);
       }

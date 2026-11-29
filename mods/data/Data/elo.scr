@@ -10,10 +10,11 @@
 !AIElo(i,i)
 !RankedOffset(i)
 !Rank(i,f,f,f)
-!RankBadge(i,s)
+!Divisions(i)
+!RankBadge(i,i,s)
 
 // Elo d'un nouveau profil
-Start(1000)
+Start(400)
 
 // Points en jeu par match (plus grand = classement qui bouge plus vite)
 K(32)
@@ -25,16 +26,17 @@ Placement(10, 48)
 AbandonIsLoss(1)
 
 // Elo de l'IA selon le niveau de difficulte (1..10). Battre une IA bien plus faible rapporte peu.
-AIElo(1, 600)
-AIElo(2, 750)
-AIElo(3, 900)
-AIElo(4, 1050)
-AIElo(5, 1200)
-AIElo(6, 1350)
-AIElo(7, 1500)
-AIElo(8, 1650)
-AIElo(9, 1800)
-AIElo(10, 2000)
+// Legende = Challenger : il faut la battre environ une fois sur deux pour y rester.
+AIElo(1, 0)
+AIElo(2, 200)
+AIElo(3, 400)
+AIElo(4, 600)
+AIElo(5, 800)
+AIElo(6, 1000)
+AIElo(7, 1200)
+AIElo(8, 1400)
+AIElo(9, 1600)
+AIElo(10, 1800)
 
 // Reglage de difficulte "Classe" (Options > Match) : l'IA prend le niveau dont l'Elo ci-dessus
 // est le plus proche de celui du joueur, plus ce decalage (ex. 100 = IA un peu plus forte que toi).
@@ -42,20 +44,38 @@ RankedOffset(0)
 
 // Rangs, du plus bas au plus haut : Rank(Elo minimum, couleur R, V, B)
 // Les noms sont dans texts.scr (EloRank0, EloRank1, ...), dans le meme ordre.
+// L'Elo ne descend jamais sous 0.
 Rank(0, 0.65, 0.45, 0.25)
-Rank(900, 0.80, 0.50, 0.20)
-Rank(1100, 0.80, 0.82, 0.86)
-Rank(1300, 1.00, 0.84, 0.00)
-Rank(1500, 0.45, 0.90, 0.85)
-Rank(1700, 0.55, 0.75, 1.00)
-Rank(1900, 1.00, 0.35, 0.90)
+Rank(300, 0.80, 0.50, 0.20)
+Rank(600, 0.80, 0.82, 0.86)
+Rank(900, 1.00, 0.84, 0.00)
+Rank(1200, 0.45, 0.90, 0.85)
+Rank(1500, 0.55, 0.75, 1.00)
+Rank(1800, 1.00, 0.35, 0.90)
 
-// Badge de chaque rang (128x128, PNG transparent) : RankBadge(numero du rang, fichier)
-// Genere par mods/art/make_rank_logos.py. Sans ligne pour un rang, pas de badge.
-RankBadge(0, "data/menu/logos/T_Rank_Bois.png")
-RankBadge(1, "data/menu/logos/T_Rank_Bronze.png")
-RankBadge(2, "data/menu/logos/T_Rank_Argent.png")
-RankBadge(3, "data/menu/logos/T_Rank_Or.png")
-RankBadge(4, "data/menu/logos/T_Rank_Platine.png")
-RankBadge(5, "data/menu/logos/T_Rank_Diamant.png")
-RankBadge(6, "data/menu/logos/T_Rank_Challenger.png")
+// Divisions de chaque rang (sauf le dernier), de taille egale entre deux rangs :
+// avec 3, Bois 3 (0), Bois 2 (100), Bois 1 (200), Bronze 3 (300)...
+Divisions(3)
+
+// Badges (128x128, PNG transparent) : RankBadge(numero du rang, division, fichier)
+// Division 0 = badge du rang entier (utilise pour les divisions sans badge propre).
+// Generes par mods/art/make_rank_logos.py.
+RankBadge(0, 3, "data/menu/logos/T_Rank_Bois_3.png")
+RankBadge(0, 2, "data/menu/logos/T_Rank_Bois_2.png")
+RankBadge(0, 1, "data/menu/logos/T_Rank_Bois_1.png")
+RankBadge(1, 3, "data/menu/logos/T_Rank_Bronze_3.png")
+RankBadge(1, 2, "data/menu/logos/T_Rank_Bronze_2.png")
+RankBadge(1, 1, "data/menu/logos/T_Rank_Bronze_1.png")
+RankBadge(2, 3, "data/menu/logos/T_Rank_Argent_3.png")
+RankBadge(2, 2, "data/menu/logos/T_Rank_Argent_2.png")
+RankBadge(2, 1, "data/menu/logos/T_Rank_Argent_1.png")
+RankBadge(3, 3, "data/menu/logos/T_Rank_Or_3.png")
+RankBadge(3, 2, "data/menu/logos/T_Rank_Or_2.png")
+RankBadge(3, 1, "data/menu/logos/T_Rank_Or_1.png")
+RankBadge(4, 3, "data/menu/logos/T_Rank_Platine_3.png")
+RankBadge(4, 2, "data/menu/logos/T_Rank_Platine_2.png")
+RankBadge(4, 1, "data/menu/logos/T_Rank_Platine_1.png")
+RankBadge(5, 3, "data/menu/logos/T_Rank_Diamant_3.png")
+RankBadge(5, 2, "data/menu/logos/T_Rank_Diamant_2.png")
+RankBadge(5, 1, "data/menu/logos/T_Rank_Diamant_1.png")
+RankBadge(6, 0, "data/menu/logos/T_Rank_Challenger.png")

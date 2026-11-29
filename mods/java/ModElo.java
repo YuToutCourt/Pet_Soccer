@@ -11,6 +11,12 @@ class ModElo {
    static final String _CONFIG_FILE = "data\\elo.scr";
    static final String _SAVE_FILE = "elo.dat";
    static final int _MAX_RANKS = 16;
+   static final int _MAX_DIVS = 5;
+   // elo.dat : ligne "version;2" = Elo déjà converti à la nouvelle échelle (départ 400, IA 0..1800)
+   static final int _SAVE_VERSION = 2;
+   // ancienne échelle (IA 600..2000) -> nouvelle (IA 0..1800), niveau par niveau, pour convertir un vieux elo.dat
+   private static final int[] _OLD_AI = new int[]{600, 750, 900, 1050, 1200, 1350, 1500, 1650, 1800, 2000};
+   private static final int[] _NEW_AI = new int[]{0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800};
    // champs d'un profil dans m_tRecords
    static final int _ELO = 0;
    static final int _GAMES = 1;
@@ -20,16 +26,19 @@ class ModElo {
    static final int _PEAK = 5;
    static final int _FIELDS = 6;
    private static boolean m_bLoaded = false;
-   private static int m_nStart = 1000;
+   private static int m_nStart = 400;
    private static float m_fK = 32.0F;
    private static int m_nPlacementGames = 10;
    private static float m_fPlacementK = 48.0F;
    private static boolean m_bAbandonIsLoss = true;
-   private static int[] m_nAIElo = new int[]{0, 600, 750, 900, 1050, 1200, 1350, 1500, 1650, 1800, 2000};
+   private static int[] m_nAIElo = new int[]{0, 0, 200, 400, 600, 800, 1000, 1200, 1400, 1600, 1800};
    private static int m_nRankedOffset = 0;
    private static int m_nRanks = 0;
    private static int[] m_nRankMin = new int[_MAX_RANKS];
    private static float[][] m_fRankColor = new float[_MAX_RANKS][3];
+   private static int m_nDivisions = 1; // divisions par rang (le dernier rang n'en a pas)
+   // badge de chaque palier (GetStep), et badge du rang entier (division 0 dans elo.scr)
+   private static String[] m_sStepBadge = new String[_MAX_RANKS * _MAX_DIVS];
    private static String[] m_sRankBadge = new String[_MAX_RANKS];
    private static Hashtable m_tRecords = new Hashtable();
    // résultat du dernier match, affiché sur l'écran de fin de match
@@ -37,6 +46,7 @@ class ModElo {
    static int m_nLastDelta = 0;
    static int m_nLastOldElo = 0;
    static int m_nLastOldRank = 0;
+   static int m_nLastOldStep = 0;
    static boolean m_bLastAbandonRated = false; // l'abandon a compté (lu par ModStats)
    static boolean m_bLastCheat = false; // match non classé à cause d'une triche (menu Mods)
 
@@ -88,10 +98,18 @@ class ModElo {
             m_nRanks++;
          }
 
+         if (key.Equals("Divisions")) {
+            m_nDivisions = Math.max(1, Math.min(_MAX_DIVS, key.GetIParam(0)));
+         }
+
          if (key.Equals("RankBadge")) {
             int nRank = key.GetIParam(0);
-            if (nRank >= 0 && nRank < _MAX_RANKS) {
-               m_sRankBadge[nRank] = key.GetSParam(1);
+            int nDiv = key.GetIParam(1);
+            if (nRank >= 0 && nRank < _MAX_RANKS && nDiv == 0) {
+               m_sRankBadge[nRank] = key.GetSParam(2);
+            } else if (nRank >= 0 && nRank < _MAX_RANKS && nDiv > 0 && nDiv <= m_nDivisions) {
+               // division 3 (la plus basse) = premier palier du rang ; Divisions doit être avant RankBadge
+               m_sStepBadge[nRank * _MAX_DIVS + (m_nDivisions - nDiv)] = key.GetSParam(2);
             }
          }
       }
@@ -106,19 +124,24 @@ class ModElo {
       GameObject.CrashLog("[mod] Elo charge : " + m_tRecords.size() + " profil(s), " + m_nRanks + " rangs\n");
    }
 
-   // elo.dat : une ligne par profil, "nom;elo;matchs;victoires;nuls;defaites;record"
+   // elo.dat : une ligne par profil, "nom;elo;matchs;victoires;nuls;defaites;record", et "version;2" en tête
    private static void LoadRecords() {
       File f = new File(_SAVE_FILE);
       if (!f.exists()) {
          return;
       }
 
+      int nVersion = 1;
+
       try {
          BufferedReader in = new BufferedReader(new FileReader(f));
 
          for (String sLine = in.readLine(); sLine != null; sLine = in.readLine()) {
             StringTokenizer tok = new StringTokenizer(sLine, ";");
-            if (tok.countTokens() == _FIELDS + 1) {
+            if (tok.countTokens() == 2 && sLine.startsWith("version;")) {
+               tok.nextToken();
+               nVersion = Integer.parseInt(tok.nextToken().trim());
+            } else if (tok.countTokens() == _FIELDS + 1) {
                String sName = tok.nextToken();
                int[] tRecord = new int[_FIELDS];
 
@@ -133,12 +156,54 @@ class ModElo {
          in.close();
       } catch (Exception e) {
          GameObject.CrashLog("[mod] Elo : lecture de " + _SAVE_FILE + " impossible : " + e + "\n");
+         return;
       }
+
+      if (nVersion < _SAVE_VERSION) {
+         ConvertOldScale();
+      }
+   }
+
+   // ancienne échelle (départ 1000, IA 600..2000) -> nouvelle (départ 400, IA 0..1800) : même place par rapport à l'IA
+   static int ConvertOldElo(int nOld) {
+      int n = _OLD_AI.length;
+      int nNew;
+      if (nOld <= _OLD_AI[0]) {
+         nNew = nOld - _OLD_AI[0] + _NEW_AI[0];
+      } else if (nOld >= _OLD_AI[n - 1]) {
+         nNew = nOld - _OLD_AI[n - 1] + _NEW_AI[n - 1];
+      } else {
+         int i = 1;
+         while (nOld > _OLD_AI[i]) {
+            i++;
+         }
+
+         float t = (float)(nOld - _OLD_AI[i - 1]) / (_OLD_AI[i] - _OLD_AI[i - 1]);
+         nNew = Math.round(_NEW_AI[i - 1] + t * (_NEW_AI[i] - _NEW_AI[i - 1]));
+      }
+
+      return Math.max(0, nNew);
+   }
+
+   private static void ConvertOldScale() {
+      Enumeration names = m_tRecords.keys();
+
+      while (names.hasMoreElements()) {
+         String sName = (String)names.nextElement();
+         int[] tRecord = (int[])m_tRecords.get(sName);
+         int nOld = tRecord[_ELO];
+         tRecord[_ELO] = ConvertOldElo(tRecord[_ELO]);
+         tRecord[_PEAK] = ConvertOldElo(tRecord[_PEAK]);
+         GameObject.CrashLog("[mod] Elo " + sName + " : nouvelle echelle " + nOld + " -> " + tRecord[_ELO] + "\n");
+      }
+
+      SaveRecords();
    }
 
    private static void SaveRecords() {
       try {
          FileWriter out = new FileWriter(_SAVE_FILE);
+         out.write("version;" + _SAVE_VERSION + "\r\n");
          Enumeration names = m_tRecords.keys();
 
          while (names.hasMoreElements()) {
@@ -234,6 +299,8 @@ class ModElo {
       int nDelta = Math.round(fK * fMarginMul * (fScore - fExpected));
       m_nLastOldElo = tRecord[_ELO];
       m_nLastOldRank = GetRankIndex(tRecord[_ELO]);
+      m_nLastOldStep = GetStep(tRecord[_ELO]);
+      nDelta = Math.max(nDelta, -tRecord[_ELO]); // jamais sous 0
       m_nLastDelta = nDelta;
       tRecord[_ELO] += nDelta;
       tRecord[_GAMES]++;
@@ -282,6 +349,41 @@ class ModElo {
       return Text.Get("&EloRank" + nRank + "&");
    }
 
+   // nombre de divisions d'un rang (1 = pas de division : dernier rang)
+   private static int DivisionsOf(int nRank) {
+      return nRank >= m_nRanks - 1 ? 1 : m_nDivisions;
+   }
+
+   // place dans le rang : 0 = division la plus basse
+   private static int DivisionPos(int nElo, int nRank) {
+      int nDivs = DivisionsOf(nRank);
+      if (nDivs <= 1) {
+         return 0;
+      }
+
+      int nWidth = Math.max(1, (m_nRankMin[nRank + 1] - m_nRankMin[nRank]) / nDivs);
+      return Math.max(0, Math.min(nDivs - 1, (nElo - m_nRankMin[nRank]) / nWidth));
+   }
+
+   // division affichée : 3, 2, 1 (1 = la plus haute), 0 = pas de division
+   static int GetDivision(int nElo) {
+      int nRank = GetRankIndex(nElo);
+      int nDivs = DivisionsOf(nRank);
+      return nDivs <= 1 ? 0 : nDivs - DivisionPos(nElo, nRank);
+   }
+
+   // palier (rang + division) : sert à « Promu » / « Rétrogradé » et au choix du badge
+   static int GetStep(int nElo) {
+      int nRank = GetRankIndex(nElo);
+      return nRank * _MAX_DIVS + DivisionPos(nElo, nRank);
+   }
+
+   // « Bronze 2 », « Challenger »
+   static String GetRankLabel(int nElo) {
+      int nDiv = GetDivision(nElo);
+      return GetRankName(GetRankIndex(nElo)) + (nDiv > 0 ? " " + nDiv : "");
+   }
+
    private static String FormatDelta(int nDelta) {
       return nDelta >= 0 ? "+" + nDelta : "" + nDelta;
    }
@@ -289,7 +391,7 @@ class ModElo {
    // menu principal : « Argent - 1032 Elo (12V 3N 5D) »
    static String GetSummary() {
       int[] tRecord = GetRecord();
-      return GetRankName(GetRankIndex(tRecord[_ELO])) + " - " + tRecord[_ELO] + " Elo  (" + tRecord[_WINS] + Text.Get("&EloWinsAbr&") + " "
+      return GetRankLabel(tRecord[_ELO]) + " - " + tRecord[_ELO] + " Elo  (" + tRecord[_WINS] + Text.Get("&EloWinsAbr&") + " "
          + tRecord[_DRAWS] + Text.Get("&EloDrawsAbr&") + " " + tRecord[_LOSSES] + Text.Get("&EloLossesAbr&") + ")";
    }
 
@@ -316,35 +418,45 @@ class ModElo {
       return GetRankIndex(GetRecord()[_ELO]);
    }
 
+   // Elo actuel du profil
+   static int GetElo() {
+      return GetRecord()[_ELO];
+   }
+
    // meilleur rang atteint par le profil (succès)
    static int GetPeakRank() {
       return GetRankIndex(GetRecord()[_PEAK]);
    }
 
-   // charge les badges de rang (RankBadge dans elo.scr) dans la fenêtre qui les affiche
+   // charge les badges (RankBadge dans elo.scr) dans la fenêtre qui les affiche, un par palier (GetStep) ;
+   // sans badge propre, une division prend celui du rang entier (division 0)
    static UITexture[] LoadBadges(UIWindow cWnd) {
       Load();
-      UITexture[] tBadges = new UITexture[m_nRanks];
+      UITexture[] tBadges = new UITexture[m_nRanks * _MAX_DIVS];
 
-      for (int i = 0; i < m_nRanks; i++) {
-         if (m_sRankBadge[i] != null) {
-            tBadges[i] = new UITexture(m_sRankBadge[i], 128.0F, 128.0F, 0.0F, 0.0F, 128.0F, 128.0F);
-            tBadges[i].m_cWindow = cWnd;
-            tBadges[i].m_nId = cWnd.AddTexture(m_sRankBadge[i]);
+      for (int r = 0; r < m_nRanks; r++) {
+         for (int d = 0; d < DivisionsOf(r); d++) {
+            int i = r * _MAX_DIVS + d;
+            String sFile = m_sStepBadge[i] != null ? m_sStepBadge[i] : m_sRankBadge[r];
+            if (sFile != null) {
+               tBadges[i] = new UITexture(sFile, 128.0F, 128.0F, 0.0F, 0.0F, 128.0F, 128.0F);
+               tBadges[i].m_cWindow = cWnd;
+               tBadges[i].m_nId = cWnd.AddTexture(sFile);
+            }
          }
       }
 
       return tBadges;
    }
 
-   // affiche le badge d'un rang, ou masque la fenêtre (nRank < 0 ou pas de badge)
-   static void SetBadge(UIWindow cWnd, UITexture[] tBadges, int nRank) {
+   // affiche le badge d'un palier (GetStep), ou masque la fenêtre (nStep < 0 ou pas de badge)
+   static void SetBadge(UIWindow cWnd, UITexture[] tBadges, int nStep) {
       if (cWnd == null || tBadges == null) {
          return;
       }
 
-      if (nRank >= 0 && nRank < tBadges.length && tBadges[nRank] != null) {
-         cWnd.SetTexture(tBadges[nRank]);
+      if (nStep >= 0 && nStep < tBadges.length && tBadges[nStep] != null) {
+         cWnd.SetTexture(tBadges[nStep]);
          cWnd.SetTextureAlpha(1.0F);
       } else {
          cWnd.SetTextureAlpha(0.0F);

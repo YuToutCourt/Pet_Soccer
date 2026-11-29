@@ -96,18 +96,62 @@ export interface Rank {
   badge: string;
 }
 
+/** Rangs du jeu (data/elo.scr), du plus haut au plus bas. Chaque rang sauf le premier de la liste (Challenger)
+ *  a DIVISIONS divisions de taille égale : Bois 3 (0), Bois 2 (100), Bois 1 (200), Bronze 3 (300)… */
 export const RANKS: Rank[] = [
-  { min: 1900, name: "Challenger", color: "#e654d6", badge: "T_Rank_Challenger.png" },
-  { min: 1700, name: "Diamant", color: "#70a6ff", badge: "T_Rank_Diamant.png" },
-  { min: 1500, name: "Platine", color: "#78e6cc", badge: "T_Rank_Platine.png" },
-  { min: 1300, name: "Or", color: "#ffd700", badge: "T_Rank_Or.png" },
-  { min: 1100, name: "Argent", color: "#c0c0c0", badge: "T_Rank_Argent.png" },
-  { min: 900, name: "Bronze", color: "#cd7f32", badge: "T_Rank_Bronze.png" },
+  { min: 1800, name: "Challenger", color: "#e654d6", badge: "T_Rank_Challenger.png" },
+  { min: 1500, name: "Diamant", color: "#70a6ff", badge: "T_Rank_Diamant.png" },
+  { min: 1200, name: "Platine", color: "#78e6cc", badge: "T_Rank_Platine.png" },
+  { min: 900, name: "Or", color: "#ffd700", badge: "T_Rank_Or.png" },
+  { min: 600, name: "Argent", color: "#c0c0c0", badge: "T_Rank_Argent.png" },
+  { min: 300, name: "Bronze", color: "#cd7f32", badge: "T_Rank_Bronze.png" },
   { min: 0, name: "Bois", color: "#a67c52", badge: "T_Rank_Bois.png" },
 ];
 
+export const DIVISIONS = 3;
+
 export function rankOf(elo: number): Rank {
   return RANKS.find((r) => elo >= r.min) ?? RANKS[RANKS.length - 1];
+}
+
+/** Palier précis : rang, division (3, 2, 1 ; 0 pour Challenger), bornes [min, max[ et badge de la division. */
+export interface Tier {
+  rank: Rank;
+  division: number;
+  label: string;
+  min: number;
+  max: number;
+  badge: string;
+}
+
+export function tierOf(elo: number): Tier {
+  const rank = rankOf(elo);
+  const i = RANKS.indexOf(rank);
+  if (i === 0) return { rank, division: 0, label: rank.name, min: rank.min, max: Infinity, badge: rank.badge };
+  const width = (RANKS[i - 1].min - rank.min) / DIVISIONS;
+  const pos = Math.max(0, Math.min(DIVISIONS - 1, Math.floor((elo - rank.min) / width)));
+  const division = DIVISIONS - pos;
+  return {
+    rank, division, label: `${rank.name} ${division}`,
+    min: rank.min + pos * width, max: rank.min + (pos + 1) * width,
+    badge: rank.badge.replace(".png", `_${division}.png`),
+  };
+}
+
+/** Palier suivant (null au sommet). */
+export function nextTier(elo: number): Tier | null {
+  const t = tierOf(elo);
+  return t.max === Infinity ? null : tierOf(t.max);
+}
+
+/** Tous les seuils de division (pour les traits de la courbe d'Elo). */
+export function divisionLines(): number[] {
+  const out: number[] = [];
+  for (let i = 1; i < RANKS.length; i++) {
+    const width = (RANKS[i - 1].min - RANKS[i].min) / DIVISIONS;
+    for (let d = 1; d < DIVISIONS; d++) out.push(RANKS[i].min + d * width);
+  }
+  return out;
 }
 
 // --- formats ---

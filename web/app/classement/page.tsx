@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { Crown } from "lucide-react";
 import { Empty, PageSkeleton, RankBadge, TeamLogo, TeamTag, WLBar } from "@/components/ui";
 import PlayerSearch from "@/components/PlayerSearch";
-import { fmtAgo, nowSec, pct, rankOf, RANKS, type Rank } from "@/lib/game";
+import { fmtAgo, nowSec, pct, RANKS, tierOf, type Rank } from "@/lib/game";
 import { getLeaderboard, getRankCounts, type LeaderRow } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Classement Elo" };
@@ -133,7 +133,8 @@ async function Leaderboard({ searchParams }: { searchParams: PageProps<"/classem
 }
 
 function Row({ p, pos, now }: { p: LeaderRow; pos: number; now: number }) {
-  const r = rankOf(p.elo);
+  const t = tierOf(p.elo);
+  const r = t.rank;
   const medal = pos === 1 ? "text-gold-300" : pos === 2 ? "text-[#d6d6d6]" : pos === 3 ? "text-[#cd7f32]" : "text-ink-muted";
   return (
     <tr>
@@ -144,7 +145,7 @@ function Row({ p, pos, now }: { p: LeaderRow; pos: number; now: number }) {
           <div className="min-w-0">
             <Link href={`/player/${p.id}`} className="font-bold text-ink hover:text-gold-300">{p.name}</Link>
             <div className="text-xs text-ink-muted">
-              <span style={{ color: r.color }}>{r.name}</span> · vu {fmtAgo(p.last_seen, now)}
+              <span style={{ color: r.color }}>{t.label}</span> · vu {fmtAgo(p.last_seen, now)}
             </div>
           </div>
         </div>

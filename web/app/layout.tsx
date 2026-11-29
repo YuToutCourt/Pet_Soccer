@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Lilita_One, Nunito } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
+import { DiscordBadge, DiscordIcon, DISCORD_URL } from "@/components/Discord";
 import LogoOnline from "@/components/LogoOnline";
 import NavLinks, { NavLinksView } from "@/components/NavLinks";
 import PlayerSearch from "@/components/PlayerSearch";
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 </Suspense>
               </div>
               <PlayerSearch />
+              <DiscordBadge />
             </div>
           </div>
         </header>
@@ -60,9 +62,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <p>
               <span className="font-display text-ink-dim">Pet Soccer Online</span> · mod communautaire de Pet Soccer (Techland, 2002)
             </p>
-            <a href={`https://github.com/${REPO}`} className="font-bold text-ink-dim hover:text-gold-300" target="_blank" rel="noreferrer">
-              Code source sur GitHub
-            </a>
+            <div className="flex flex-wrap items-center gap-5">
+              <a href={DISCORD_URL} className="inline-flex items-center gap-2 font-bold text-ink-dim hover:text-gold-300" target="_blank" rel="noreferrer">
+                <DiscordIcon className="size-4" /> Discord
+              </a>
+              <a href={`https://github.com/${REPO}`} className="font-bold text-ink-dim hover:text-gold-300" target="_blank" rel="noreferrer">
+                Code source sur GitHub
+              </a>
+            </div>
           </div>
         </footer>
       </body>

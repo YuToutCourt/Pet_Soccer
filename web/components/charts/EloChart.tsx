@@ -1,7 +1,7 @@
 "use client";
 
-import { Area, AreaChart, CartesianGrid, ReferenceArea, Tooltip, XAxis, YAxis } from "recharts";
-import { fmtDay, RANKS } from "@/lib/game";
+import { Area, AreaChart, CartesianGrid, ReferenceArea, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
+import { divisionLines, fmtDay, RANKS } from "@/lib/game";
 
 export interface EloPoint {
   i: number;
@@ -43,6 +43,8 @@ export default function EloChart({ data }: { data: EloPoint[] }) {
   const bands = RANKS.map((r, idx) => ({ ...r, top: idx === 0 ? Infinity : RANKS[idx - 1].min }))
     .filter((r) => r.top > lo && r.min < hi)
     .map((r) => ({ ...r, y1: Math.max(r.min, lo), y2: Math.min(r.top, hi) }));
+  // séparations des divisions (Bronze 3 | Bronze 2 | Bronze 1), en pointillé fin
+  const divs = divisionLines().filter((y) => y > lo && y < hi);
 
   return (
     <div className="h-64 w-full sm:h-72">
@@ -63,6 +65,9 @@ export default function EloChart({ data }: { data: EloPoint[] }) {
               strokeOpacity={0}
               label={{ value: b.name, position: "insideTopRight", fill: b.color, fontSize: 11, fontWeight: 800, opacity: 0.8 }}
             />
+          ))}
+          {divs.map((y) => (
+            <ReferenceLine key={y} y={y} stroke="rgba(255,255,255,0.12)" strokeDasharray="2 4" />
           ))}
           <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.06)" />
           <XAxis dataKey="i" tick={false} axisLine={false} tickLine={false} height={6} />

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { nowSec } from "@/lib/game";
 import { ArrowRight, Brain, Globe2, Medal, Swords, Trophy, Users } from "lucide-react";
+import { DiscordIcon, DISCORD_URL } from "@/components/Discord";
 import DownloadButton, { DownloadButtonFallback } from "@/components/DownloadButton";
 import LogoOnline from "@/components/LogoOnline";
 import ServerStatus from "@/components/ServerStatus";
@@ -44,7 +45,7 @@ const FEATURES = [
     icon: Medal,
     title: "Progression",
     items: [
-      "Classement Elo et 7 rangs, de Bois à Challenger",
+      "Classement Elo, 7 rangs à 3 divisions, de Bois à Challenger",
       "Stats de match et écran Profil",
       "39 succès à débloquer",
       "Deux nouvelles équipes : Real Pandrid et Borussia Tigermund",
@@ -94,6 +95,9 @@ export default function Home() {
             <Link href="/classement" className="btn-ghost h-16 px-6 font-display text-xl">
               Classement <ArrowRight className="size-5" aria-hidden />
             </Link>
+            <a href={DISCORD_URL} target="_blank" rel="noreferrer" className="btn-ghost h-16 px-6 font-display text-xl">
+              <DiscordIcon className="size-6 text-[#8c96ff]" /> Discord
+            </a>
           </div>
         </div>
 
