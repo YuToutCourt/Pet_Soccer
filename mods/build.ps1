@@ -91,6 +91,17 @@ try {
 [IO.File]::WriteAllText((Join-Path $Dev 'code_inf.pak'), (($names | ForEach-Object { "$_`r`n" }) -join ''), [Text.Encoding]::ASCII)
 Write-Host "[index] code_inf.pak : $($names.Count) classes"
 
+# --- Fenêtre moderne : mods\native\winfix.c -> mods\data\dinput.dll (voir notes\window.md) ---
+# Le DLL compilé est versionné dans mods\data : sans le compilateur (tools\llvm-mingw), on garde celui-là.
+$winfixSrc = Join-Path $PSScriptRoot 'native\winfix.c'
+$winfixDll = Join-Path $DataSrc 'dinput.dll'
+$cc = Join-Path $Root 'tools\llvm-mingw\bin\i686-w64-mingw32-gcc.exe'
+if ((Test-Path $cc) -and (-not (Test-Path $winfixDll) -or (Get-Item $winfixSrc).LastWriteTime -gt (Get-Item $winfixDll).LastWriteTime)) {
+    Write-Host '[winfix] mods\native\winfix.c -> mods\data\dinput.dll'
+    & $cc -shared -O2 -Wall -Wno-dll-attribute-on-redeclaration -s -o $winfixDll $winfixSrc '-Wl,--kill-at' -ldxguid -lopengl32 -lgdi32
+    if ($LASTEXITCODE -ne 0) { throw 'La compilation de winfix.c a échoué' }
+}
+
 # --- Données : superpose mods\data sur game_dev ---
 if (Test-Path $DataSrc) {
     Write-Host '[data] mods\data -> game_dev'
