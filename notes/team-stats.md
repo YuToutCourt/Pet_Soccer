@@ -14,6 +14,8 @@ Libellés du menu (`texts.scr`) : Force / Précision / **Réflexe** (`m_nSkillsT
 ## Mod : stats branchées sur le gameplay
 Les valeurs sont lues dans `data\team_stats.scr` (`mods\data\Data\team_stats.scr`) au premier accès
 (`ETeams.LoadStats`). Si le fichier est absent, les valeurs d'origine sont gardées.
+**En ligne, ce sont celles du serveur** (`server\rules\team_stats.scr`, relu à chaud ; recopié depuis `mods\data` par
+`mods\build.ps1`) : voir `notes/online.md`, « Stats d'équipe imposées par le serveur ».
 Le menu affiche automatiquement les nouvelles valeurs.
 
 | Stat | Effet | Point d'accroche |

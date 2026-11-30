@@ -127,8 +127,9 @@ par l'état du salon : une perte se rattrape au paquet suivant.
   et la file d'attente ne réunit que des joueurs de même version. À augmenter dès que les paquets ou les règles du
   match changent.
 - **Version du dialogue** : `ModLobby._LOBBY_PROTO` et `protocol.LOBBY_PROTO` (3 depuis la phase 5, 4 depuis la
-  ligue en ligne, `notes/online-league.md`, 5 depuis `MATCH_STATS`, 6 depuis le secret de session). Le serveur
-  accepte les versions de `protocol.LOBBY_PROTOS` (6 seulement : un jeu sans secret de session laisserait la
+  ligue en ligne, `notes/online-league.md`, 5 depuis `MATCH_STATS`, 6 depuis le secret de session, 7 depuis les
+  spectateurs, 8 depuis l'empreinte des fichiers de règles). Le serveur
+  accepte les versions de `protocol.LOBBY_PROTOS` (la dernière seulement : un jeu sans secret de session laisserait la
   faille ouverte) ; un jeu d'une autre version voit « Le serveur n'a pas la même version ».
 - Même équipe et même tenue des deux côtés : l'invité prend la tenue suivante.
 - Le serveur ne lit pas les paquets du match. Il relaie `STATE` tel quel et en garde une copie lue
@@ -436,6 +437,58 @@ Tout match en ligne (partie classée, ligue entre amis, salon privé) est enregi
   équipes et schémas favoris, moyennes), page d'un match (frise, stats comparées, carte tactique prévu / réel,
   heatmaps, tirs, joueurs), méta (équipes, schémas, rôles, buteurs, équipe contre équipe).
 
+## Anti-triche (dialogue 8)
+
+L'hôte simule le match avec **ses** fichiers : en retouchant `Data\team_stats.scr`, il changeait les stats des
+équipes (les deux) pour tout le match. Deux parades :
+
+### Stats d'équipe imposées par le serveur
+
+- Le serveur lit `server\rules\team_stats.scr` (même format que le fichier du jeu, `server\team_rules.py`) et le
+  **relit tout seul quand il change** (toutes les 2 s, `--rules-check`) : l'équilibrage en ligne change sans relancer
+  le serveur ni mettre à jour les jeux. Un fichier abîmé (équipe manquante ou inconnue, stat hors de 1..300, ligne
+  illisible) est refusé, les stats d'avant restent (journal). Autre fichier : `server.py --team-stats chemin`.
+- Docker : `server/rules` est monté dans le conteneur (`docker-compose.yml`) : modifier
+  `server/rules/team_stats.scr` sur le VPS suffit. Penser à reporter le changement dans `mods\data\Data\team_stats.scr`
+  (hors ligne, les jeux gardent leur fichier), sinon le prochain build l'écrase : `mods\build.ps1` recopie celui de
+  `mods\data` dans `server\rules` (`game_files.py`).
+- `INFO` finit par la révision des stats (2 octets, CRC des stats encodées, jamais 0 ; 0 = pas de fichier, chacun
+  garde les siennes). Un jeu qui n'a pas cette révision envoie `RULES_ASK` (29) toutes les secondes ; le serveur
+  répond `RULES` (37 : révision, 7 floats `Effects` a b c, `ForceEffects` a c, `KeeperMinReach`, `KeeperMinWidth`,
+  puis chaque équipe : nom, Force, Précision, Réflexe), seulement à l'adresse vérifiée du jeu (la réponse est plus
+  grosse que la demande).
+- Le jeu les applique (`ETeams.ApplyServerStats`) tant qu'il est en ligne : match, barres du choix d'équipe, notes
+  des équipes d'une ligue en ligne créée. Retour au menu principal (`ModLobby.Close`) : ses stats reviennent
+  (`RestoreLocalStats`). **L'hôte ne peut pas lancer de match sans la révision du serveur** (`RulesReady` dans
+  `CanStart`). Les stats d'un match déjà lancé ne changent pas si le serveur change de fichier pendant ce match.
+- Journal du jeu : `stats d'equipe du serveur appliquees (revision 31959, 14 equipes ; Tiger 140/90/90)`.
+- Essayé en jeu le 2026-11-30 : fichier du jeu à Tigre 95/85/95, serveur à 140/90/90 → 140/90/90 appliqué.
+  Pas encore essayés en jeu : un match complet à deux jeux, le retour aux stats locales, le blocage du lancement.
+
+### Empreinte des autres fichiers de règles
+
+Le jeu envoie à la fin de `HELLO` le CRC32 de chaque fichier de règles, sans les `\r` (`ModLobby._RULE_FILES`,
+`RuleCrcs`) : `supers.scr`, `roles.scr`, `difficulty.scr`, `ai_params.scr`, `Animals_scr\AIFootballer.scr`,
+`Animals_scr\AIGoalkeeper.scr` (pas `team_stats.scr`, imposé par le serveur).
+
+- Le serveur compare à `server\game_files.json` (`game_files.Checker`). Un fichier différent : `INFO` état 4
+  (`STATUS_MODIFIED`) + masque des fichiers (bit n = fichier n). Le jeu n'entre pas : ni salon, ni file d'attente,
+  ni ligue, ni spectateur. L'écran « en ligne » affiche « Fichiers du jeu modifiés, réinstalle le mod : supers.scr »,
+  le journal du serveur `refusé : 'nom' (ip:port) a modifié supers.scr` (une ligne par jeu).
+- `game_files.json` est récrit par `python server\game_files.py` (fichiers de `mods\data`, sinon de `game_pristine`) ;
+  `mods\build.ps1` le lance à chaque build. **Après un changement d'équilibrage : commiter le JSON et redéployer le
+  serveur en même temps que la release**, sinon les joueurs à jour sont refusés (ou les anciens acceptés).
+- `"extra"` dans le JSON : empreintes acceptées en plus, à la main (par exemple l'`ai_params.scr` d'une autre
+  édition du jeu, si un ami est refusé alors qu'il n'a rien touché). `game_files.py` les garde.
+- `server.py --no-file-check` : contrôle coupé (essais d'équilibrage entre amis). Sans `game_files.json`, pas de
+  contrôle non plus (le serveur le dit au démarrage).
+- Mêmes fichiers, même ordre dans `ModLobby._RULE_FILES` et `game_files.FILES` : `test_server.py` le vérifie, ainsi
+  que le JSON à jour. Changer la liste = nouvelle version du dialogue.
+- Limite : un tricheur qui recompile `code.pak` peut envoyer les bonnes empreintes. Ça arrête la retouche des
+  fichiers de données, pas celle du code (voir « Limites actuelles »).
+- Essayé en jeu le 2026-11-30 (dossier à part, serveur local) : fichiers du mod acceptés (CRC Java = CRC Python),
+  fichier modifié refusé avec le message (essai fait quand `team_stats.scr` était encore dans la liste).
+
 ## Ce qui est coupé en ligne
 
 - Triches du menu Mods (vitesse, puissance de tir, supers infinis, super imposé) : sans effet pendant un match en
@@ -656,9 +709,9 @@ Outils de test dans `server\` :
 - En match, « recommencer » reste réservé à l'hôte. « Tactique » n'est ouvert qu'à la mi-temps, pour les deux.
 - Stades proposés : ceux des 12 équipes d'origine (pas les terrains bonus).
 - Manette non gérée côté client.
-- L'hôte simule : il peut tricher en modifiant son jeu. Le serveur ne contrôle que la version annoncée, et qu'un
-  score soit annoncé pareil par les deux jeux : un invité honnête refuse donc un faux score, mais pas un match
-  truqué en cours de route. Pas de vrai anti-triche.
+- L'hôte simule : il peut tricher en modifiant son code. Le serveur contrôle la version annoncée, l'empreinte des
+  fichiers de règles, impose les stats d'équipe (« Anti-triche ») et qu'un score soit annoncé pareil par les deux jeux : un invité honnête
+  refuse donc un faux score, mais pas un match truqué par un `code.pak` recompilé.
 - Partie classée : l'hôte joue sans retard, l'invité avec le sien. Seul le tirage au sort de l'hôte rééquilibre ;
   le « délai d'entrée de l'hôte » du plan n'est pas fait.
 - Dans un salon classé, rien ne presse un joueur qui ne se met pas prêt : l'autre quitte, sans rien perdre.

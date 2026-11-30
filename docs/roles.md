@@ -8,7 +8,7 @@ faire **quand tu ne les diriges pas**. Le joueur que tu contrôles, lui, fait ce
 
 | Rôle | Où il joue | En défense | En attaque |
 |---|---|---|---|
-| **Libéro** | Tout derrière, au milieu | Le dernier rempart, personne dans son dos | Ne monte presque pas |
+| **Libéro** | Tout derrière, au milieu, devant sa surface | Le dernier rempart, personne dans son dos | Ne monte presque pas |
 | **Stoppeur** | Derrière | Colle l'attaquant adverse le plus dangereux | Reste derrière |
 | **Défenseur** | Derrière | Garde sa zone, marque qui y entre | Monte un tout petit peu |
 | **Latéral** | Derrière, sur un côté | Défend son côté | Monte le long de la ligne |
@@ -20,7 +20,8 @@ faire **quand tu ne les diriges pas**. Le joueur que tu contrôles, lui, fait ce
 ## Les défenseurs
 
 ### Libéro
-Le **dernier défenseur**. Il reste tout près de son but, au milieu, et suit un peu le ballon de gauche à droite.
+Le **dernier défenseur**. Il reste au milieu, devant sa surface, et suit un peu le ballon de gauche à droite.
+Il ne recule jamais jusque dans son but : ce n'est pas un deuxième gardien.
 Sa mission : ne jamais laisser un attaquant adverse passer dans son dos. Il ne colle personne, il **couvre**
 derrière les autres. Quand ton équipe attaque, il bouge très peu.
 

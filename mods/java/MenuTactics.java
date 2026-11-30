@@ -376,7 +376,13 @@ public class MenuTactics extends SoccerUserInterface {
       this.MakeCustom();
       t = ModTactics.GetLayout(this.m_cComp, this.m_nSituation);
       float fMaxDepth = this.m_nSituation == ModTactics._SIT_KICKOFF ? ModTactics._KICKOFF_MAX_DEPTH : ModTactics._MAX_DEPTH;
-      t[2 * this.m_nSelected] = ModTactics.Clamp(fDepth, ModTactics._MIN_DEPTH, fMaxDepth);
+      // en jeu, un rôle à plancher (libéro) ne se place pas plus bas que là où il jouera vraiment
+      float fMinDepth = ModTactics._MIN_DEPTH;
+      if (this.m_nSituation == ModTactics._SIT_PLAY) {
+         fMinDepth = Math.max(fMinDepth, ModTactics.GetRole(this.FindRole(this.SlotRoleId(this.m_nSelected))).m_fFloor);
+      }
+
+      t[2 * this.m_nSelected] = ModTactics.Clamp(fDepth, fMinDepth, fMaxDepth);
       t[2 * this.m_nSelected + 1] = ModTactics.Clamp(fL, ModTactics._FIELD_MARGIN, 1.0F - ModTactics._FIELD_MARGIN);
       this.m_cComp.m_tLayouts[this.m_nSituation] = t;
       this.Refresh();

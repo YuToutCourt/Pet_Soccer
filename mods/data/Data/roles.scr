@@ -16,6 +16,7 @@
 !Marking(f)              // 0 = defense de zone, 1 = marquage serre (multiplie par Marking_level de difficulty.scr pour l'IA)
 !MarkRange(f)            // rayon de recherche d'un adversaire a marquer (fraction de la longueur du terrain)
 !Cover(i)                // 1 = reste toujours entre son but et l'attaquant adverse le plus avance
+!Floor(f)                // profondeur minimale absolue en jeu, meme si sa base est plus basse (0 = aucune)
 !Free(f)                 // quand l'equipe a le ballon : rayon du demarquage autour de sa place (fraction de la longueur, 0 = aucun)
 !Runs(f)                 // envie de faire des appels en profondeur dans le dos de la defense (0..1)
 !GiveGo(f)               // chance de repartir en une-deux apres une passe courte (0..1)
@@ -61,21 +62,23 @@
 !OriginAttacker(f,f,f,f) // Free, Runs, GiveGo, Drop des attaquants du schema ORIGINE
 !OriginDefender(f,f,f,f) // idem pour ses defenseurs
 
-// Dernier defenseur, dans l'axe, ne laisse jamais un attaquant dans son dos
+// Dernier defenseur, dans l'axe, devant sa surface : ne laisse jamais un attaquant dans son dos,
+// mais ne recule pas jusqu'a son but (Floor) pour ne pas faire un deuxieme gardien
 Role("LIBERO", "RoleLibero")
 {
    Engine(1)
-   Depth(0.15)
-   Follow(0.35)
+   Depth(0.17)
+   Follow(0.45)
    Push(0.05)
-   MinDepth(0.04)
+   MinDepth(0.1)
    MaxDepth(0.4)
    Width(0.0)
    Side(0)
-   FollowX(0.25)
+   FollowX(0.12)
    Marking(0.0)
    MarkRange(0.15)
    Cover(1)
+   Floor(0.14)
    Free(0.03)
    Runs(0.0)
    GiveGo(0.0)

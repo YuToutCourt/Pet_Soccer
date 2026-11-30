@@ -11,12 +11,24 @@ import java.nio.ByteBuffer;
 // redit tout ce que le joueur veut (« je crée un salon », « je suis dans ce salon avec cette équipe »), et le
 // serveur répond à chacun par l'état du salon. Une perte se rattrape donc au paquet suivant.
 class ModLobby {
-   static final int _LOBBY_PROTO = 7; // version du dialogue avec le serveur (server/protocol.py) ; 4 : ligue en ligne ; 5 : statistiques ;
+   static final int _LOBBY_PROTO = 8; // version du dialogue avec le serveur (server/protocol.py) ; 4 : ligue en ligne ; 5 : statistiques ;
    // 6 : secret de session (donné par PKT_INFO, redit dans chaque paquet), paquets complétés à _MIN_SIZE octets ;
-   // 7 : spectateurs (PKT_LIVE, PKT_SPECTATE, fin de PKT_INFO)
+   // 7 : spectateurs (PKT_LIVE, PKT_SPECTATE, fin de PKT_INFO) ; 8 : empreinte des fichiers de règles dans PKT_HELLO,
+   // stats d'équipe imposées par le serveur (révision à la fin de PKT_INFO, PKT_RULES_ASK, PKT_RULES)
    static final int _MIN_SIZE = 96; // LOBBY_MIN_SIZE de protocol.py : le serveur ignore un paquet plus court
    static final int _HEAD_SIZE = 17; // magie, type, identifiant, numéro, secret (PKT_HELLO : 13, le secret vient après la version)
    static final int _STATUS_BUSY = 3; // trop de jeux connectés au serveur (ou depuis notre adresse IP) : on réessaie
+   static final int _STATUS_MODIFIED = 4; // nos fichiers de règles ne sont pas ceux du mod (+ int : bit n = _RULE_FILES[n])
+   // [mod] anti-triche (notes/online.md, « Anti-triche ») : l'hôte simule le match avec SES fichiers. Le serveur refuse
+   // un jeu dont l'empreinte (CRC32 sans les \r) de ces fichiers n'est pas celle du mod (server/game_files.json).
+   // Même liste, dans le même ordre, que FILES de server/game_files.py. Pas team_stats.scr : en ligne, les stats
+   // d'équipe viennent du serveur (ReadRules).
+   static final String[] _RULE_FILES = new String[]{
+      "data\\supers.scr", "data\\roles.scr", "data\\difficulty.scr", "data\\ai_params.scr",
+      "data\\Animals_scr\\AIFootballer.scr", "data\\Animals_scr\\AIGoalkeeper.scr"
+   };
+   private static int[] m_tRuleCrcs = null; // calculées au premier bonjour
+   static int m_nModifiedMask = 0; // dernier refus _STATUS_MODIFIED : les fichiers en cause
    // jeu -> serveur
    static final int _PKT_FIRST = 16;
    static final int _PKT_HELLO = 16;
@@ -31,11 +43,17 @@ class ModLobby {
    static final int _PKT_LIVE = 26; // demande la liste des matchs qu'on peut regarder
    static final int _PKT_SPECTATE = 27; // + code du salon, match dont mon stade est chargé : je regarde ce match
    static final int _PKT_MATCH_LIVE = 28; // [mod] statistiques du match en cours (jeu de l'hôte), pour le direct du site
+   static final int _PKT_RULES_ASK = 29; // [mod] je n'ai pas les stats d'équipe de la révision du serveur : envoie-les
    // serveur -> jeu
    static final int _PKT_INFO = 32;
    static final int _PKT_PEER = 33;
    static final int _PKT_RANKS = 34;
    static final int _PKT_LIVE_LIST = 36; // matchs en cours qu'on peut regarder (parties classées, ligue)
+   static final int _PKT_RULES = 37; // [mod] stats d'équipe imposées par le serveur (server/team_rules.py)
+   // [mod] révision des stats d'équipe : celle du serveur (PKT_INFO, 0 = il n'en impose pas) et celle appliquée
+   static int m_nServerRulesRev = 0;
+   static int m_nRulesRev = 0;
+   private static long m_lNextRulesAsk = 0L;
    // phase d'un match classé annoncée au serveur (MATCH_* de protocol.py)
    static final int _MATCH_PLAYING = 1;
    static final int _MATCH_FINISHED = 2;
@@ -59,6 +77,7 @@ class ModLobby {
    static final int _NET_BAD_PROTO = 4; // le serveur parle une autre version
    static final int _NET_FAILED = 5; // adresse introuvable, canal impossible à ouvrir
    static final int _NET_FULL = 6; // le serveur est plein (ou trop de jeux depuis notre adresse IP) : nouvel essai toutes les 3 s
+   static final int _NET_MODIFIED = 7; // fichiers de règles modifiés : refusé par le serveur (m_nModifiedMask)
    // ce que le joueur demande au serveur
    static final int _WANT_NONE = 0;
    static final int _WANT_CREATE = 1;
@@ -537,6 +556,9 @@ class ModLobby {
    // MenuMain.Show : retour au menu principal, on quitte le salon et le serveur
    static void Close() {
       m_bMenu = false;
+      ETeams.RestoreLocalStats(); // hors ligne, nos stats d'équipe
+      m_nServerRulesRev = 0;
+      m_nRulesRev = 0;
       if (m_nNet == _NET_OFF) {
          return;
       }
@@ -838,7 +860,12 @@ class ModLobby {
    // match part tout seul (MenuOnline.Tick).
    static boolean CanStart() {
       return IsHost() && m_nNet == _NET_ONLINE && m_bPeerHere && m_bPeerState && m_bPeerReady && IsValidTeam(m_nPeerAnimal, m_nPeerClothes)
-         && (!m_bRanked || m_bReady);
+         && (!m_bRanked || m_bReady) && RulesReady();
+   }
+
+   // [mod] l'hôte ne lance pas de match sans les stats d'équipe du serveur (il simule : ce sont elles qui comptent)
+   static boolean RulesReady() {
+      return m_nServerRulesRev == m_nRulesRev;
    }
 
    // L'hôte clique sur « jouer »
@@ -1007,7 +1034,76 @@ class ModLobby {
       // mon adresse locale : le serveur la donne à l'autre joueur si nous sortons par la même box
       b.put(m_tLocalIp);
       b.putShort((short)ModNet.m_cChannel.socket().getLocalPort());
+      // dialogue 8 : empreinte des fichiers de règles
+      int[] tCrcs = RuleCrcs();
+      b.put((byte)tCrcs.length);
+
+      for (int i = 0; i < tCrcs.length; i++) {
+         b.putInt(tCrcs[i]);
+      }
+
       Send(b);
+   }
+
+   // CRC32 de chaque fichier de _RULE_FILES, sans les \r (un fichier passé en fins de ligne Unix reste le même) ;
+   // 0 pour un fichier absent ou illisible
+   static int[] RuleCrcs() {
+      if (m_tRuleCrcs != null) {
+         return m_tRuleCrcs;
+      }
+
+      int[] t = new int[_RULE_FILES.length];
+      byte[] tBuf = new byte[4096];
+
+      for (int i = 0; i < _RULE_FILES.length; i++) {
+         java.io.FileInputStream in = null;
+
+         try {
+            in = new java.io.FileInputStream(_RULE_FILES[i]);
+            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+
+            for (int n = in.read(tBuf); n >= 0; n = in.read(tBuf)) {
+               int k = 0;
+
+               for (int j = 0; j < n; j++) {
+                  if (tBuf[j] != 13) {
+                     tBuf[k++] = tBuf[j];
+                  }
+               }
+
+               crc.update(tBuf, 0, k);
+            }
+
+            t[i] = (int)crc.getValue();
+         } catch (Exception e) {
+            t[i] = 0;
+            Log("empreinte : " + _RULE_FILES[i] + " illisible (" + e + ")");
+         } finally {
+            try {
+               if (in != null) {
+                  in.close();
+               }
+            } catch (Exception e) {
+            }
+         }
+      }
+
+      m_tRuleCrcs = t;
+      return t;
+   }
+
+   // « team_stats.scr, roles.scr » : les fichiers d'un refus _STATUS_MODIFIED
+   static String ModifiedFiles() {
+      String s = "";
+
+      for (int i = 0; i < _RULE_FILES.length; i++) {
+         if ((m_nModifiedMask & 1 << i) != 0) {
+            String sName = _RULE_FILES[i].substring(_RULE_FILES[i].lastIndexOf('\\') + 1);
+            s = s.length() == 0 ? sName : s + ", " + sName;
+         }
+      }
+
+      return s;
    }
 
    // ------------------------------------------------------------------ match classé : ce que j'annonce au serveur
@@ -1246,6 +1342,12 @@ class ModLobby {
       }
 
       if (m_nNet == _NET_ONLINE && !m_bHelloNeeded) {
+         // stats d'équipe du serveur : redemandées toutes les secondes tant qu'on n'a pas sa révision
+         if (!RulesReady() && lNow >= m_lNextRulesAsk) {
+            m_lNextRulesAsk = lNow + 1000L;
+            Send(Begin(_PKT_RULES_ASK));
+         }
+
          ReportFrame(lNow);
          ModOnlineLeague.Frame(lNow); // ligue en ligne : seulement devant ses écrans, ou pour finir une commande
          // classement : relu toutes les 5 s tant que le joueur est devant l'écran « en ligne », hors salon
@@ -1267,7 +1369,7 @@ class ModLobby {
 
       if (m_nNet != _NET_ONLINE || m_bHelloNeeded) {
          SendHello();
-         m_lNextSend = lNow + (m_nNet == _NET_BAD_PROTO || m_bServerFull ? 3000L : 500L);
+         m_lNextSend = lNow + (m_nNet == _NET_BAD_PROTO || m_nNet == _NET_MODIFIED || m_bServerFull ? 3000L : 500L);
       } else if (m_nWant == _WANT_NONE) {
          if (m_bLeaveNeeded) {
             m_bLeaveNeeded = false;
@@ -1329,9 +1431,42 @@ class ModLobby {
          ReadRanks(b);
       } else if (nType == _PKT_LIVE_LIST) {
          ReadLive(b);
+      } else if (nType == _PKT_RULES) {
+         ReadRules(b);
       } else if (nType == ModOnlineLeague._PKT_LEAGUE_INFO) {
          ModOnlineLeague.ReadInfo(b);
       }
+   }
+
+   // [mod] stats d'équipe imposées par le serveur (format : server/team_rules.encode)
+   private static void ReadRules(ByteBuffer b) {
+      int nRev = b.getShort() & 0xFFFF;
+      float[] tEffects = new float[7];
+
+      for (int i = 0; i < tEffects.length; i++) {
+         tEffects[i] = b.getFloat();
+      }
+
+      int nCount = b.get() & 0xFF;
+      String[] tNames = new String[nCount];
+      int[][] tSkills = new int[nCount][3];
+
+      for (int t = 0; t < nCount; t++) {
+         tNames[t] = ModNet.GetString(b);
+
+         for (int k = 0; k < 3; k++) {
+            tSkills[t][k] = b.getShort();
+         }
+      }
+
+      ETeams.ApplyServerStats(tNames, tSkills, tEffects);
+      if (nRev != m_nRulesRev) {
+         int nLast = EAnimals.m_sNames.length - 1;
+         Log("stats d'equipe du serveur appliquees (revision " + nRev + ", " + nCount + " equipes ; " + EAnimals.m_sNames[nLast] + " "
+            + ETeams.GetSkillStrength(nLast) + "/" + ETeams.GetSkillAccuracy(nLast) + "/" + ETeams.GetSkillTurning(nLast) + ")");
+      }
+
+      m_nRulesRev = nRev;
    }
 
    private static void ReadRanks(ByteBuffer b) {
@@ -1417,6 +1552,17 @@ class ModLobby {
          return;
       }
 
+      if (nStatus == _STATUS_MODIFIED) {
+         int nMask = b.remaining() >= 4 ? b.getInt() : -1;
+         if (m_nNet != _NET_MODIFIED || nMask != m_nModifiedMask) {
+            m_nModifiedMask = nMask;
+            Log("refuse par le serveur : fichiers de regles modifies (" + ModifiedFiles() + ")");
+         }
+
+         m_nNet = _NET_MODIFIED;
+         return;
+      }
+
       if (nStatus != 0) {
          return; // état inconnu : la suite n'a sans doute pas le format attendu
       }
@@ -1451,6 +1597,7 @@ class ModLobby {
       int nSpectators = b.get() & 0xFF; // dialogue 7 : spectateurs du salon et compteur de leurs arrivées
       int nSpecJoins = b.get() & 0xFF;
       String sPeer2Name = ModNet.GetString(b); // spectateur : l'invité du match regardé (sPeerName : l'hôte)
+      m_nServerRulesRev = b.getShort() & 0xFFFF; // dialogue 8 : révision des stats d'équipe du serveur
       // Mon compte et l'issue de mon dernier match classé : vrais quelle que soit la demande en cours
       m_nMyElo = nElo;
       m_nMyGames = nGames;

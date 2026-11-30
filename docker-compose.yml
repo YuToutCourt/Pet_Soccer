@@ -36,6 +36,9 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "${GAME_PORT:-7777}:7777/udp"
+    volumes:
+      # stats d'équipe imposées aux jeux en ligne : modifier rules/team_stats.scr ici suffit, le serveur le relit seul
+      - ./server/rules:/app/rules:ro
     depends_on:
       postgres:
         condition: service_healthy

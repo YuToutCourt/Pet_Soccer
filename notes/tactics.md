@@ -18,6 +18,7 @@
   `Depth + Follow × (profondeur ballon − 0,5)` (+ `Push` si l'équipe a le ballon), borné par `MinDepth`/`MaxDepth` ;
   couloir `Width` (plusieurs joueurs du même rôle répartis de −Width à +Width, `Side(1)` = seul, garde son côté),
   `FollowX` = suit le ballon en largeur ; `Cover(1)` = reste derrière l'attaquant adverse le plus avancé ;
+  `Floor` = profondeur minimale absolue en jeu, appliquée après la base et Cover (libéro 0.14 : ne fait plus un deuxième gardien, même base posée au plus bas ; l'écran Tactique borne aussi son placement en jeu) ;
   `Engine` = type moteur donné au joueur (0/1). 8 rôles : Libéro, Stoppeur, Défenseur, Latéral, Milieu, Ailier, Attaquant, Pivot.
 - **Attribution** : chaque joueur de champ a une place 0..5 (joueurs 2 à 7 de la carte) ; la composition donne un rôle
   et des positions par place (voir « Carte et placements »). Un schéma range ses rôles du plus défensif au plus offensif

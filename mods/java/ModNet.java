@@ -390,6 +390,7 @@ class ModNet {
          m_cChannel.configureBlocking(false);
          m_cChannel.socket().bind(new InetSocketAddress(nPort));
          m_bResetLogged = false;
+         m_bBadNameLogged = false;
          return true;
       } catch (Throwable e) {
          Log("ECHEC ouverture du canal : " + e);
@@ -1911,6 +1912,50 @@ class ModNet {
       return s.toString();
    }
 
+   // [mod] sécurité en ligne : un hôte malveillant peut mettre n'importe quoi dans un nom d'anim, de FX, de son ou
+   // de wav. Le client le passe tel quel aux fonctions natives de ChromeEngine.dll, un binaire de 2003 sans ASLR,
+   // sans DEP ni cookies de pile : un nom trop long ou exotique pourrait y déborder un tampon et exécuter du code
+   // chez la victime. On n'accepte donc qu'un nom de ressource plausible. Les vrais noms sont de l'ASCII
+   // [A-Za-z0-9_./] et tiennent en ~35 caractères (le plus long d'origine : « data/sounds/wiatr_loop_rekiny.wav »).
+   static boolean m_bBadNameLogged = false;
+
+   static boolean SafeResName(String s) {
+      if (s == null) {
+         return false;
+      }
+
+      if (s.length() == 0) {
+         return true; // nom vide : arrêt d'anim / StopTalking, rien n'est passé à un tampon
+      }
+
+      if (s.length() > 64 || s.indexOf("..") >= 0) {
+         return false;
+      }
+
+      for (int i = 0; i < s.length(); i++) {
+         char c = s.charAt(i);
+         if (!(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '/')) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+   // Nom refusé : on l'ignore et on le signale une seule fois (sans écrire la chaîne elle-même au journal)
+   static boolean CheckResName(String s) {
+      if (SafeResName(s)) {
+         return true;
+      }
+
+      if (!m_bBadNameLogged) {
+         m_bBadNameLogged = true;
+         Log("securite : nom de ressource refuse de l'hote (" + (s == null ? -1 : s.length()) + " caracteres), ignore");
+      }
+
+      return false;
+   }
+
    static void HostQueueAnim(int nIndex, String sAnim, int nRep) {
       ByteBuffer b = EvBegin(_EV_ANIM);
       b.put((byte)nIndex);
@@ -2565,7 +2610,7 @@ class ModNet {
          int nRep = b.get(); // signé : -1 = en boucle
          String sName = GetString(b);
          FootBaller cFB = ObjFromIndex(nIndex);
-         if (cFB != null) {
+         if (cFB != null && CheckResName(sName)) {
             cFB.PlayAnim(sName, nRep);
          }
       } else if (nType == _EV_FX) {
@@ -2577,7 +2622,9 @@ class ModNet {
             vNormal = new Vector(b.getFloat(), b.getFloat(), b.getFloat());
          }
 
-         if (nIndex == _OBJ_BALL || nIndex == _OBJ_DECOY) {
+         if (!CheckResName(sName)) {
+            // nom de séquence FX refusé : on ne le donne pas au moteur
+         } else if (nIndex == _OBJ_BALL || nIndex == _OBJ_DECOY) {
             if (vNormal != null) {
                GameField.m_cBall.ExecuteFX(sName, vPos, vNormal);
             } else {
@@ -2597,7 +2644,9 @@ class ModNet {
          int nKind = b.get();
          FootBaller cFB = ObjFromIndex(b.get());
          String sName = GetString(b);
-         if (nKind == _SND_BALL) {
+         if (!CheckResName(sName)) {
+            // nom de son refusé : rien n'est joué
+         } else if (nKind == _SND_BALL) {
             GameField.m_cBall.PlaySound(sName);
          } else if (nKind == _SND_MODULE) {
             cModule.PlaySound(sName);
@@ -2643,7 +2692,9 @@ class ModNet {
       } else if (nType == _EV_SAY) {
          String sWav = GetString(b);
          Commentator cComm = SoccerGame.game.GetCommentator();
-         if (sWav.length() > 0) {
+         if (!CheckResName(sWav)) {
+            // nom de wav refusé : on ne le donne pas au commentateur
+         } else if (sWav.length() > 0) {
             cComm.Say(sWav);
          } else {
             cComm.StopTalking();

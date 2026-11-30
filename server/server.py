@@ -29,7 +29,9 @@ import struct
 import sys
 import time
 
+import game_files
 import protocol as P
+import team_rules
 from rooms import Lobby
 from leagues import Leagues
 from store import DatabaseError, Store, clean_name, valid_token
@@ -61,8 +63,12 @@ class RateLimit:
 
 
 class Server:
-    def __init__(self, sock, lobby, lag=0.0, jitter=0.0, loss=0.0, verbose=False, ip_rate=60.0, ip_hello=2.0):
+    def __init__(self, sock, lobby, lag=0.0, jitter=0.0, loss=0.0, verbose=False, ip_rate=60.0, ip_hello=2.0, files=None,
+                 rules=None):
         self.sock = sock
+        self.rules = rules  # team_rules.TeamRules : stats d'équipe imposées aux jeux (None : chacun garde les siennes)
+        self.files = files  # game_files.Checker : empreintes acceptées des fichiers de règles (None : pas de contrôle)
+        self.modified = {}  # identifiant du jeu -> masque : refus pour fichiers modifiés déjà écrits au journal
         self.lobby = lobby
         self.packets = RateLimit(ip_rate, ip_rate * 2)  # paquets de salon par adresse IP
         self.hellos = RateLimit(ip_hello, ip_hello * 10)  # nouveaux jeux et lectures du compte dans la base, par IP
@@ -114,6 +120,7 @@ class Server:
         player = session.player
         queued = session in self.lobby.queue
         own = dict(join_error=join_error, flags=P.INFO_QUEUED if queued else 0,
+                   rules_rev=self.rules.rev if self.rules is not None else 0,
                    elo=player.elo if player else 0, games=player.games if player else 0,
                    online=len(self.lobby.sessions), result=session.result,
                    queue_range=self.lobby.accepted_gap(session, self.lobby.now) if queued else 0, secret=session.secret)
@@ -159,15 +166,32 @@ class Server:
             return session.player
         return store.login(token, name, mod_version)
 
+    def modified_refused(self, client_id, addr, name, mask, now):
+        """Journal d'un jeu refusé pour fichiers de règles modifiés : une ligne par jeu (il redit son bonjour)."""
+        if self.modified.get(client_id) == mask:
+            return
+        if len(self.modified) > 10000:
+            self.modified.clear()
+        self.modified[client_id] = mask
+        self.log("refusé : %r (%s:%d) a modifié %s" % (clean_name(name), addr[0], addr[1],
+                                                     ", ".join(game_files.Checker.names(mask))))
+
     def hello(self, data, addr, now, client_id, seq):
         """PKT_HELLO : un jeu se présente, reste connu du serveur, ou revient d'une autre adresse avec son secret."""
         lobby = self.lobby
-        proto, secret, mod_version, name, token, local_addr = P.read_hello(data)
+        proto, secret, mod_version, name, token, local_addr, crcs = P.read_hello(data)
         if proto not in P.LOBBY_PROTOS:
             self.reply(data, P.make_info(seq, P.STATUS_BAD_PROTO), addr)
             return
         if len(data) < P.LOBBY_MIN_SIZE:
             return  # le jeu complète son bonjour : ainsi la réponse n'est jamais plus grosse (pas d'amplification)
+        if self.files is not None:
+            # anti-triche : l'hôte simule le match avec ses fichiers de règles, ils doivent être ceux du mod
+            mask = self.files.check(crcs)
+            if mask:
+                self.modified_refused(client_id, addr, name, mask, now)
+                self.reply(data, P.make_modified(seq, mask), addr)
+                return
         session = lobby.sessions.get(client_id)
         if session is not None and secret != session.secret:
             # Sans le bon secret, on ne touche à rien. Depuis l'adresse du jeu, c'est sans doute qu'il n'a pas reçu
@@ -226,7 +250,7 @@ class Server:
                 self.relay(data, spectator.addr, now)
             return
 
-        if ptype not in (P.PKT_HELLO, P.PKT_CREATE, P.PKT_JOIN, P.PKT_LEAVE, P.PKT_STATE, P.PKT_QUEUE, P.PKT_MATCH,
+        if ptype not in (P.PKT_HELLO, P.PKT_RULES_ASK, P.PKT_CREATE, P.PKT_JOIN, P.PKT_LEAVE, P.PKT_STATE, P.PKT_QUEUE, P.PKT_MATCH,
                          P.PKT_TOP, P.PKT_LEAGUE, P.PKT_MATCH_STATS, P.PKT_LIVE, P.PKT_SPECTATE, P.PKT_MATCH_LIVE):
             return
         if not self.packets.allow(addr[0], now):
@@ -257,6 +281,11 @@ class Server:
             return
         if ptype == P.PKT_MATCH_LIVE:
             lobby.match_live(session, P.read_match_live(data))  # pas de réponse non plus
+            return
+        if ptype == P.PKT_RULES_ASK:
+            # stats d'équipe imposées : seulement à l'adresse vérifiée du jeu (la réponse est plus grosse que la demande)
+            if self.rules is not None and self.rules.rev:
+                self.send(P.make_rules(self.rules.rev, self.rules.body), addr)
             return
 
         join_error = P.JOIN_OK
@@ -363,6 +392,8 @@ class Server:
                     self.lobby.expire(now)
                     if self.lobby.leagues is not None:
                         self.lobby.leagues.tick(self.lobby.leagues.clock(), self.lobby.league_busy())
+                if self.rules is not None:
+                    self.rules.refresh(now)  # équilibrage changé à chaud : fichier relu
                 if now >= next_status:
                     next_status = now + 10.0
                     self.write_status()
@@ -439,6 +470,12 @@ def main():
     ap.add_argument("--ip-hello", type=float, default=2,
                     help="nouveaux jeux (et lectures de compte dans la base) par seconde et par adresse IP (dix fois plus"
                          " d'un coup) ; 0 : sans limite")
+    ap.add_argument("--team-stats", default=team_rules.DEFAULT_FILE,
+                    help="stats d'équipe imposées aux jeux en ligne (format de Data\\team_stats.scr), relues quand le"
+                         " fichier change (rules/team_stats.scr par défaut)")
+    ap.add_argument("--rules-check", type=float, default=2.0, help="secondes entre deux regards sur le fichier de stats")
+    ap.add_argument("--no-file-check", action="store_true",
+                    help="accepte les jeux aux fichiers de règles modifiés (anti-triche coupé : essais d'équilibrage)")
     ap.add_argument("-v", "--verbose", action="store_true", help="statistiques toutes les 10 s, paquets illisibles")
     args = ap.parse_args()
     if not args.db:
@@ -454,10 +491,15 @@ def main():
                   max_sessions=args.max_sessions, ip_sessions=args.ip_sessions, max_spectators=args.max_spectators)
     lobby.leagues = Leagues(store.db, fixed_code=args.league_code.strip().upper() if args.league_code else None,
                             delay_scale=args.league_minute, grace=args.league_grace * 60)
+    files = None if args.no_file_check else game_files.Checker.load()
+    rules = team_rules.TeamRules(args.team_stats, log=lambda text: print(time.strftime("%H:%M:%S ") + text, flush=True),
+                                 check_every=args.rules_check)
     sock = open_socket(args.host, args.port)
     server = Server(sock, lobby, args.lag / 1000.0, args.jitter / 1000.0, args.loss / 100.0, args.verbose,
-                    ip_rate=args.ip_rate, ip_hello=args.ip_hello)
+                    ip_rate=args.ip_rate, ip_hello=args.ip_hello, files=files, rules=rules)
     extras = []
+    if files is None:
+        extras.append("fichiers de règles non contrôlés" + ("" if args.no_file_check else " : game_files.json absent"))
     if not lobby.direct:
         extras.append("sans liaison directe")
     if args.lag or args.jitter:

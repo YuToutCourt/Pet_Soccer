@@ -1,7 +1,9 @@
 # Menu « Mods » (mod)
 
-Bouton « mods » au menu principal (`ID_MODS` dans `Main*.scr`, sous « profil ») → `MenuMods` (`_UI_MODS = 20`).
+Bouton « mods » dans l'écran Options depuis le 2026-11-29 (`ID_MODS` dans `Options*.scr`, `mods/ui/rework_main_menu.py`) → `MenuMods` (`_UI_MODS = 20`).
 Réglages globaux (pas par profil), enregistrés par OK dans `game_dev\mods.dat`. Annuler ne garde rien.
+
+Même écran, depuis le 2026-11-30 : « multi local » (`ID_LOCAL`, `MenuOptions.OnLocal`) rouvre l'ancien multijoueur à deux sur un PC (écran 16, `MenuMultiplayer`), puisque « multijoueur » au menu principal mène en ligne.
 
 ## Réglages
 

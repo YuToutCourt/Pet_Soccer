@@ -13,9 +13,11 @@ import socket
 import struct
 
 MAGIC = 0x50534E31  # "PSN1"
-LOBBY_PROTO = 7  # version du dialogue jeu <-> serveur (ModLobby._LOBBY_PROTO) ; 4 : ligue en ligne ; 5 : statistiques ;
-#                   6 : secret de session, paquets complétés à LOBBY_MIN_SIZE ; 7 : spectateurs
-LOBBY_PROTOS = (7,)  # versions acceptées : un jeu d'une autre version voit « pas la même version »
+LOBBY_PROTO = 8  # version du dialogue jeu <-> serveur (ModLobby._LOBBY_PROTO) ; 4 : ligue en ligne ; 5 : statistiques ;
+#                   6 : secret de session, paquets complétés à LOBBY_MIN_SIZE ; 7 : spectateurs ;
+#                   8 : empreinte des fichiers de règles à la fin de PKT_HELLO (game_files.py), stats d'équipe
+#                       imposées par le serveur (team_rules.py : révision à la fin de PKT_INFO, PKT_RULES_ASK, PKT_RULES)
+LOBBY_PROTOS = (8,)  # versions acceptées : un jeu d'une autre version voit « pas la même version »
 LOBBY_MIN_SIZE = 96  # taille minimale d'un paquet jeu -> serveur (le jeu complète par des zéros) ; plus court : ignoré
 
 # Paquets du match (ModNet) : le serveur les recopie tels quels vers l'autre joueur du salon
@@ -57,11 +59,13 @@ PKT_MATCH_LIVE = 28  # mod v13, le jeu de l'hôte pendant un match en ligne, tou
 #                      « En direct » du site ; jamais enregistrées avec le match. Pas de réponse.
 
 # Serveur -> jeu
+PKT_RULES_ASK = 29  # le jeu n'a pas les stats d'équipe de la révision annoncée par PKT_INFO : réponse PKT_RULES
 PKT_INFO = 32  # réponse à chaque paquet ci-dessus
 PKT_PEER = 33  # le contenu du dernier PKT_STATE de l'autre joueur
 PKT_RANKS = 34  # le classement, en réponse à PKT_TOP
 PKT_LEAGUE_INFO = 35  # réponse à PKT_LEAGUE : la ligue du joueur (make_league_info)
 PKT_LIVE_LIST = 36  # réponse à PKT_LIVE : les matchs en cours qu'on peut regarder (make_live_list)
+PKT_RULES = 37  # réponse à PKT_RULES_ASK : révision (short) + stats d'équipe (team_rules.encode)
 
 # PKT_LEAGUE, commandes. Chacune est redite par le jeu jusqu'à ce que la réponse la confirme : elles ne font
 # rien de plus quand on les répète.
@@ -108,6 +112,7 @@ STATUS_OK = 0
 STATUS_BAD_PROTO = 1  # jeu et serveur ne parlent pas la même version
 STATUS_UNKNOWN = 2  # le serveur ne connaît pas ce jeu (ou pas ce secret, pas à cette adresse) : il doit renvoyer PKT_HELLO
 STATUS_BUSY = 3  # trop de jeux connectés (en tout, ou depuis cette adresse IP) : réessayer plus tard
+STATUS_MODIFIED = 4  # fichiers de règles du jeu modifiés (anti-triche, game_files.py) ; + int : bit n = game_files.FILES[n]
 
 # PKT_INFO, rôle dans le salon
 ROLE_NONE = 0
@@ -223,16 +228,25 @@ def get_addr(data, off):
 
 
 def read_hello(data):
-    """Renvoie (version du dialogue, secret, version du mod, nom, jeton, adresse locale). Un jeu d'une autre version
-    n'est lu que jusqu'à sa version : la suite peut avoir un autre format."""
+    """Renvoie (version du dialogue, secret, version du mod, nom, jeton, adresse locale, empreintes des fichiers de
+    règles). Un jeu d'une autre version n'est lu que jusqu'à sa version : la suite peut avoir un autre format."""
     (proto,) = struct.unpack_from(">h", data, HELLO_HEAD_SIZE)
     if proto not in LOBBY_PROTOS:
-        return proto, 0, 0, "", "", NO_ADDR
+        return proto, 0, 0, "", "", NO_ADDR, []
     secret, mod_version = struct.unpack_from(">Ii", data, HELLO_HEAD_SIZE + 2)
     name, off = get_string(data, HELLO_HEAD_SIZE + 10)
     token, off = get_string(data, off)
-    local, _ = get_addr(data, off)
-    return proto, secret, mod_version, name, token, local
+    local, off = get_addr(data, off)
+    count = data[off]
+    if off + 1 + 4 * count > len(data):
+        raise ValueError("empreintes tronquées")
+    crcs = list(struct.unpack_from(">%dI" % count, data, off + 1))
+    return proto, secret, mod_version, name, token, local, crcs
+
+
+def make_modified(seq, mask):
+    """Refus d'un PKT_HELLO : fichiers de règles modifiés (bit n = game_files.FILES[n])."""
+    return _HEAD.pack(MAGIC, PKT_INFO) + struct.pack(">iBI", seq, STATUS_MODIFIED, mask)
 
 
 def read_join(data):
@@ -412,17 +426,23 @@ def make_match_stats(match_id, teams, golden_goal=False, heat_size=(12, 8)):
 def make_info(seq, status, code="", role=ROLE_NONE, members=0, peer_name="", join_error=JOIN_OK, flags=0,
               elo=0, games=0, peer_elo=0, online=0, result=(0, RESULT_NONE, 0, 0),
               key=0, peer_addr=NO_ADDR, peer_local=NO_ADDR, queue_range=0, secret=0, spectators=0, spectator_joins=0,
-              peer2_name=""):
+              peer2_name="", rules_rev=0):
     """result = (numéro du match, issue RESULT_*, façon HOW_*, variation d'Elo).
     key, peer_addr, peer_local : liaison directe (rooms.Lobby.link). queue_range : écart d'Elo accepté.
     secret : secret de session du jeu (0 dans un refus). spectators, spectator_joins : spectateurs du salon et
-    compteur de leurs arrivées. peer2_name : pour un spectateur, le nom de l'invité (peer_name est celui de l'hôte)."""
+    compteur de leurs arrivées. peer2_name : pour un spectateur, le nom de l'invité (peer_name est celui de l'hôte).
+    rules_rev : révision des stats d'équipe du serveur (team_rules.py), 0 s'il n'en impose pas."""
     return (_HEAD.pack(MAGIC, PKT_INFO) + struct.pack(">iB", seq, status) + put_string(code)
             + bytes([role, members]) + put_string(peer_name)
             + _INFO_TAIL.pack(join_error, flags, elo, games, peer_elo, online, result[0], result[1], result[2], result[3])
             + struct.pack(">i", key) + put_addr(peer_addr) + put_addr(peer_local)
             + struct.pack(">hI", max(0, min(32767, int(queue_range))), secret)
-            + bytes([min(255, spectators), spectator_joins & 0xFF]) + put_string(peer2_name))
+            + bytes([min(255, spectators), spectator_joins & 0xFF]) + put_string(peer2_name)
+            + struct.pack(">H", rules_rev))
+
+
+def make_rules(rev, body):
+    return _HEAD.pack(MAGIC, PKT_RULES) + struct.pack(">H", rev) + body
 
 
 def make_peer(payload):
@@ -535,9 +555,11 @@ def make_lobby(ptype, client_id, seq, body=b"", secret=0):
     return pad(_LOBBY_HEAD.pack(MAGIC, ptype, client_id, seq, secret) + body)
 
 
-def make_hello(client_id, seq, name, mod_version, token="", proto=LOBBY_PROTO, local=NO_ADDR, secret=0):
+def make_hello(client_id, seq, name, mod_version, token="", proto=LOBBY_PROTO, local=NO_ADDR, secret=0, crcs=()):
+    """crcs : empreintes des fichiers de règles (game_files.compute(), dans l'ordre de game_files.FILES)."""
     return pad(_HELLO_HEAD.pack(MAGIC, PKT_HELLO, client_id, seq) + struct.pack(">hIi", proto, secret, mod_version)
-               + put_string(name) + put_string(token) + put_addr(local))
+               + put_string(name) + put_string(token) + put_addr(local)
+               + bytes([len(crcs)]) + struct.pack(">%dI" % len(crcs), *crcs))
 
 
 def make_match(match_id, phase, score_host, score_guest, flags=0):
@@ -557,7 +579,8 @@ def read_info(data):
     queue_range, secret = struct.unpack_from(">hI", data, off)
     spectators, spectator_joins = data[off + 6], data[off + 7]
     peer2_name, off = get_string(data, off + 8)
-    return dict(spectators=spectators, spectator_joins=spectator_joins, peer2_name=peer2_name, secret=secret, key=key, peer_addr=peer_addr, peer_local=peer_local, queue_range=queue_range, seq=seq, status=status, code=code, role=role, members=members, peer_name=peer_name,
+    (rules_rev,) = struct.unpack_from(">H", data, off)
+    return dict(rules_rev=rules_rev, spectators=spectators, spectator_joins=spectator_joins, peer2_name=peer2_name, secret=secret, key=key, peer_addr=peer_addr, peer_local=peer_local, queue_range=queue_range, seq=seq, status=status, code=code, role=role, members=members, peer_name=peer_name,
                 join_error=join_error, queued=bool(flags & INFO_QUEUED), ranked=bool(flags & INFO_RANKED),
                 league=bool(flags & INFO_LEAGUE),
                 elo=elo, games=games, peer_elo=peer_elo, online=online,

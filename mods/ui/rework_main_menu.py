@@ -1,6 +1,7 @@
 # Menu principal revu (2026-11-29) :
 #  - « multijoueur » (avec sa manette 3D) mène au serveur en ligne ; le bouton « en ligne » (ID_ONLINE) disparaît ;
 #  - « mods » (ID_MODS) quitte le menu principal pour l'écran Options (data/menu/scr/Options*.scr) ;
+#  - « multi local » (ID_LOCAL, ajouté le 2026-11-30) dans Options : l'ancien multijoueur local ;
 #  - deux icônes à côté de options / quitter : site web (ID_SITE) et Discord (ID_DISCORD), texture P_Liens.png
 #    (mods/art/make_link_icons.py).
 # Relançable. Les Options*.scr sont repris de game_pristine à chaque fois.
@@ -97,8 +98,15 @@ def options(res):
     k = next(k for k in range(len(copy)) if copy[k].strip().startswith("LogicPos("))
     copy[k] = re.sub(r"LogicPos\([^)]*\)", "LogicPos(0.0,0.45)", copy[k])
     lines = lines[:j + 1] + [" ", "      // [mod] ecran Mods (MenuMods), deplace du menu principal"] + copy + lines[j + 1:]
+    # « multi local » : l'ancien multijoueur sur un seul PC (écran 16), le bouton du menu principal menant en ligne
+    i, j = button_block(lines, "ID_MODS")
+    local = [l.replace("ID_MODS", "ID_LOCAL").replace("&&MenuMainMods&&", "&&MenuOptionsLocal&&") for l in lines[i:j + 1]
+             if not l.strip().startswith("// [mod]")]
+    k = next(k for k in range(len(local)) if local[k].strip().startswith("LogicPos("))
+    local[k] = re.sub(r"LogicPos\([^)]*\)", "LogicPos(0.0,0.6)", local[k])
+    lines = lines[:j + 1] + [" ", "      // [mod] multijoueur local (MenuOptions.OnLocal)"] + local + lines[j + 1:]
     i, j = button_block(lines, "ID_BACK")
-    set_first(lines, i, j, "LogicPos", "0.0,0.6")
+    set_first(lines, i, j, "LogicPos", "0.0,0.75")
     save(os.path.join(SCR_DIR, "Options%s.scr" % res), lines)
 
 

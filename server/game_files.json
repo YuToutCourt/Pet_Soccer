@@ -1,0 +1,20 @@
+{
+  "_": "écrit par server/game_files.py : empreintes CRC32 (sans les \\r) des fichiers de règles du mod",
+  "files": [
+    "Data/supers.scr",
+    "Data/roles.scr",
+    "Data/difficulty.scr",
+    "Data/ai_params.scr",
+    "Data/Animals_scr/AIFootballer.scr",
+    "Data/Animals_scr/AIGoalkeeper.scr"
+  ],
+  "current": {
+    "Data/supers.scr": "9e79cde7",
+    "Data/roles.scr": "a83458b7",
+    "Data/difficulty.scr": "038d0f29",
+    "Data/ai_params.scr": "9dc1844e",
+    "Data/Animals_scr/AIFootballer.scr": "5a155c2b",
+    "Data/Animals_scr/AIGoalkeeper.scr": "029004ce"
+  },
+  "extra": {}
+}

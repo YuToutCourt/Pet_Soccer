@@ -18,6 +18,15 @@ public class ETeams {
    private static int[] m_nSkillsStrength = new int[]{90, 100, 80, 95, 85, 95, 90, 90, 90, 95, 90, 80, 100, 90};
    private static int[] m_nSkillsAccuracy = new int[]{90, 90, 90, 85, 85, 95, 90, 100, 100, 90, 100, 95, 85, 90};
    private static int[] m_nSkillsTurning = new int[]{90, 80, 100, 90, 100, 80, 90, 80, 80, 85, 80, 95, 85, 100};
+   // [mod] valeurs du code (avant team_stats.scr) : une équipe que le serveur ne donne pas les reprend
+   private static final int[] _DEF_STRENGTH = (int[])m_nSkillsStrength.clone();
+   private static final int[] _DEF_ACCURACY = (int[])m_nSkillsAccuracy.clone();
+   private static final int[] _DEF_TURNING = (int[])m_nSkillsTurning.clone();
+   // [mod] en ligne : stats imposées par le serveur (ModLobby.ReadRules, server/team_rules.py) ; les nôtres attendent
+   // ici le retour au menu principal (RestoreLocalStats)
+   private static boolean m_bServerStats = false;
+   private static int[][] m_tLocalSkills = null;
+   private static float[] m_tLocalEffects = null;
    private static TeamData[] tTeams = null;
    // [mod] Stats lues dans data\team_stats.scr et appliquées en match (voir notes/team-stats.md)
    static final String _STATS_FILE = "data\\team_stats.scr";
@@ -87,6 +96,62 @@ public class ETeams {
       }
 
       GameObject.CrashLog("[mod] stats chargees depuis " + _STATS_FILE + "\n");
+   }
+
+   // [mod] en ligne : les stats du serveur remplacent celles de data\\team_stats.scr. tNames, tSkills : équipes données
+   // (Force, Précision, Réflexe) ; tEffects : Effects a b c, ForceEffects a c, KeeperMinReach, KeeperMinWidth (en %).
+   static void ApplyServerStats(String[] tNames, int[][] tSkills, float[] tEffects) {
+      LoadStats();
+      if (!m_bServerStats) {
+         m_tLocalSkills = new int[][]{(int[])m_nSkillsStrength.clone(), (int[])m_nSkillsAccuracy.clone(), (int[])m_nSkillsTurning.clone()};
+         m_tLocalEffects = new float[]{
+            m_fShotPowerPerPoint, m_fShotDeviationPerPoint, m_fSpeedPerPoint, m_fShotRangePerPoint, m_fLobThresholdPerPoint,
+            m_fKeeperMinReach, m_fKeeperMinWidth
+         };
+      }
+
+      m_bServerStats = true;
+      System.arraycopy(_DEF_STRENGTH, 0, m_nSkillsStrength, 0, m_nSkillsStrength.length);
+      System.arraycopy(_DEF_ACCURACY, 0, m_nSkillsAccuracy, 0, m_nSkillsAccuracy.length);
+      System.arraycopy(_DEF_TURNING, 0, m_nSkillsTurning, 0, m_nSkillsTurning.length);
+
+      for (int t = 0; t < tNames.length; t++) {
+         for (int i = 0; i < m_nSkillsStrength.length; i++) {
+            if (EAnimals.m_sNames[i].equalsIgnoreCase(tNames[t])) {
+               m_nSkillsStrength[i] = tSkills[t][0];
+               m_nSkillsAccuracy[i] = tSkills[t][1];
+               m_nSkillsTurning[i] = tSkills[t][2];
+            }
+         }
+      }
+
+      m_fShotPowerPerPoint = tEffects[0] / 100.0F;
+      m_fShotDeviationPerPoint = tEffects[1] / 100.0F;
+      m_fSpeedPerPoint = tEffects[2] / 100.0F;
+      m_fShotRangePerPoint = tEffects[3] / 100.0F;
+      m_fLobThresholdPerPoint = tEffects[4] / 100.0F;
+      m_fKeeperMinReach = tEffects[5];
+      m_fKeeperMinWidth = tEffects[6];
+   }
+
+   // [mod] retour hors ligne (ModLobby.Close) : nos stats reviennent
+   static void RestoreLocalStats() {
+      if (!m_bServerStats) {
+         return;
+      }
+
+      m_bServerStats = false;
+      System.arraycopy(m_tLocalSkills[0], 0, m_nSkillsStrength, 0, m_nSkillsStrength.length);
+      System.arraycopy(m_tLocalSkills[1], 0, m_nSkillsAccuracy, 0, m_nSkillsAccuracy.length);
+      System.arraycopy(m_tLocalSkills[2], 0, m_nSkillsTurning, 0, m_nSkillsTurning.length);
+      m_fShotPowerPerPoint = m_tLocalEffects[0];
+      m_fShotDeviationPerPoint = m_tLocalEffects[1];
+      m_fSpeedPerPoint = m_tLocalEffects[2];
+      m_fShotRangePerPoint = m_tLocalEffects[3];
+      m_fLobThresholdPerPoint = m_tLocalEffects[4];
+      m_fKeeperMinReach = m_tLocalEffects[5];
+      m_fKeeperMinWidth = m_tLocalEffects[6];
+      GameObject.CrashLog("[mod] stats d'equipe locales remises\n");
    }
 
    private static boolean IsTeamAnimal(int nAnimal) {

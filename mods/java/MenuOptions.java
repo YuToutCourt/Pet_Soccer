@@ -33,6 +33,12 @@ public class MenuOptions extends SoccerUserInterface {
          return;
       }
 
+      // [mod] multijoueur local : le bouton « multijoueur » du menu principal mène en ligne
+      if (nCommand == 0 && "ID_LOCAL".equals(cSender.m_sId)) {
+         this.OnLocal();
+         return;
+      }
+
       if (nCommand == 0) {
          int nID = this.TranslateIdToInt(cSender.m_sId);
          switch (nID) {
@@ -98,6 +104,14 @@ public class MenuOptions extends SoccerUserInterface {
       }
    }
 
+   // [mod] l'ancien MenuMain.OnMultiplayer : écran 16 (MenuMultiplayer), deux joueurs sur ce PC
+   void OnLocal() {
+      CoreLogic.m_bMultiplayer = true;
+      MenuBackground.SetPlayerType(-1);
+      ((SoccerMainMenuModule)this.GetModule()).GetUI(16).Reset();
+      ((SoccerMainMenuModule)this.GetModule()).ShowUI(16);
+   }
+
    void OnMatch() {
       ((SoccerMainMenuModule)this.GetModule()).ShowUI(8);
    }
@@ -108,7 +122,8 @@ public class MenuOptions extends SoccerUserInterface {
       this.AddToSlideIn((UIButton)this.GetElem("ID_CONTROLS"), 0.075F);
       this.AddToSlideIn((UIButton)this.GetElem("ID_MATCH"), 0.15F);
       this.AddToSlideIn((UIButton)this.GetElem("ID_MODS"), 0.22500001F); // [mod]
-      this.AddToSlideIn((UIButton)this.GetElem("ID_BACK"), 0.3F);
+      this.AddToSlideIn((UIButton)this.GetElem("ID_LOCAL"), 0.3F); // [mod]
+      this.AddToSlideIn((UIButton)this.GetElem("ID_BACK"), 0.375F);
    }
 
    void OnControls() {

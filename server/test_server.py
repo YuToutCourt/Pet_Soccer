@@ -7,6 +7,7 @@ pet_soccer_test (testdb.py, ou la variable TEST_DATABASE_URL), jamais celle des 
 
 Affiche « OK » pour chaque point vérifié et sort avec le code 1 au premier échec.
 """
+import json
 import os
 import random
 import socket
@@ -18,20 +19,27 @@ import types
 
 import psycopg
 
+import game_files
 import protocol as P
+import team_rules
 import rooms
 import store
 import testdb
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOD_VERSION = 4
+# empreintes des fichiers de règles d'un jeu honnête : celles que le serveur accepte (game_files.json)
+with open(game_files.JSON_FILE, encoding="utf-8") as f:
+    _current = json.load(f)["current"]
+CRCS = [int(_current[name], 16) for name in game_files.FILES]
 
 
 class Game:
     """Un faux jeu : une socket UDP et un identifiant."""
 
-    def __init__(self, port, client_id, name, mod_version=MOD_VERSION, token=None, local=P.NO_ADDR):
+    def __init__(self, port, client_id, name, mod_version=MOD_VERSION, token=None, local=P.NO_ADDR, crcs=None):
         self.server = ("127.0.0.1", port)
+        self.crcs = list(CRCS if crcs is None else crcs)  # empreintes des fichiers de règles (anti-triche)
         self.local = local  # adresse que le jeu annonce pour son réseau local
         self.client_id = client_id
         self.name = name
@@ -83,7 +91,7 @@ class Game:
     def hello(self, proto=P.LOBBY_PROTO):
         self.seq += 1
         self.sock.sendto(P.make_hello(self.client_id, self.seq, self.name, self.mod_version, self.token, proto, self.local,
-                                      self.secret), self.server)
+                                      self.secret, self.crcs), self.server)
         data = self.recv(P.PKT_INFO)
         return self.info(data) if data else None
 
@@ -1014,7 +1022,7 @@ def test_security(port):
           data is not None and len(data) <= P.LOBBY_MIN_SIZE and pirate.recv(P.PKT_RANKS) is None)
     biggest = P.make_info(2 ** 31 - 1, P.STATUS_OK, "ABCD", P.ROLE_GUEST, 2, "N" * store.NAME_MAX, flags=7, elo=3000,
                           games=9999, peer_elo=3000, online=9999, key=1, peer_addr=("1.2.3.4", 5), peer_local=("1.2.3.4", 5),
-                          queue_range=9999, secret=2 ** 32 - 1)
+                          queue_range=9999, secret=2 ** 32 - 1, peer2_name="N" * store.NAME_MAX, rules_rev=0xFFFF)
     check("la plus grosse réponse à un bonjour (%d octets) tient dans un bonjour complété" % len(biggest),
           len(biggest) <= P.LOBBY_MIN_SIZE)
 
@@ -1035,7 +1043,7 @@ def test_limits(port):
     games = [Game(port, 410 + i, "J%d" % i) for i in range(15)]
     for x in games:
         x.seq += 1
-        x.sock.sendto(P.make_hello(x.client_id, x.seq, x.name, MOD_VERSION, x.token), x.server)
+        x.sock.sendto(P.make_hello(x.client_id, x.seq, x.name, MOD_VERSION, x.token, crcs=CRCS), x.server)
     replies = [x.recv(P.PKT_INFO) for x in games]
     infos = [games[i].info(d) for i, d in enumerate(replies) if d is not None]
     ok = sum(1 for i in infos if i["status"] == P.STATUS_OK)
@@ -1050,7 +1058,7 @@ def test_hello_rate(port):
     games = [Game(port, 500 + i, "J%d" % i) for i in range(20)]
     for x in games:
         x.seq += 1
-        x.sock.sendto(P.make_hello(x.client_id, x.seq, x.name, MOD_VERSION, x.token), x.server)
+        x.sock.sendto(P.make_hello(x.client_id, x.seq, x.name, MOD_VERSION, x.token, crcs=CRCS), x.server)
     ok = sum(1 for x in games if x.recv(P.PKT_INFO) is not None)
     check("20 nouveaux comptes d'un coup depuis une adresse IP : %d acceptés (la base n'est pas inondée)" % ok, 7 <= ok <= 12)
 
@@ -1177,6 +1185,173 @@ print("--- liaison directe : adresses")
 test_link_scope()
 
 LEAGUE_ARGS = ["--league-code", "LIGA", "--league-minute", "0.05", "--league-grace", "0.1"]
+def test_game_files():
+    """La liste des fichiers de règles est la même dans le jeu et le serveur, et game_files.json est à jour."""
+    java = open(os.path.join(os.path.dirname(HERE), "mods", "java", "ModLobby.java"), encoding="utf-8").read()
+    start = java.index("_RULE_FILES = new String[]{")
+    listed = [x.replace("\\\\", "/") for x in java[start:java.index("};", start)].split('"')[1::2]]
+    check("ModLobby._RULE_FILES et game_files.FILES : mêmes fichiers, même ordre",
+          [x.lower() for x in listed] == [x.lower() for x in game_files.FILES])
+    current = game_files.compute()
+    check("game_files.json à jour avec mods\\data (sinon : python server\\game_files.py)",
+          [current[name] for name in game_files.FILES] == CRCS)
+    check("CRC sans les \\r : fins de ligne Windows ou Unix, même empreinte",
+          game_files.crc(b"Team(1)\r\nX(2)\r\n") == game_files.crc(b"Team(1)\nX(2)\n"))
+
+
+def test_modified(port):
+    """Anti-triche : un jeu dont un fichier de règles n'est pas celui du mod est refusé dès son bonjour."""
+    crcs = list(CRCS)
+    crcs[0] ^= 1  # supers.scr retouché
+    cheat = Game(port, 11, "Tricheur", crcs=crcs)
+    info = cheat.hello()
+    check("supers.scr modifié : bonjour refusé (STATUS_MODIFIED)", info and info["status"] == P.STATUS_MODIFIED)
+    cheat.seq += 1
+    hello = P.make_hello(cheat.client_id, cheat.seq, cheat.name, MOD_VERSION, cheat.token, crcs=crcs)
+    cheat.sock.sendto(hello, cheat.server)
+    data = cheat.recv(P.PKT_INFO)
+    check("le refus dit quels fichiers (bit 0 = supers.scr) et n'est pas plus gros que la demande",
+          data is not None and struct.unpack_from(">I", data, P.HEAD_SIZE + 5)[0] == 1 and len(data) <= len(hello))
+    info = cheat.ask(P.PKT_CREATE)
+    check("... il ne peut pas créer de salon", info and info["status"] == P.STATUS_UNKNOWN)
+    info = cheat.ask(P.PKT_QUEUE)
+    check("... ni entrer dans la file d'attente classée", info and info["status"] == P.STATUS_UNKNOWN)
+
+    crcs = list(CRCS)
+    crcs[1] ^= 1
+    crcs[3] ^= 1
+    two = Game(port, 12, "Deux", crcs=crcs)
+    two.seq += 1
+    two.sock.sendto(P.make_hello(two.client_id, two.seq, two.name, MOD_VERSION, two.token, crcs=crcs), two.server)
+    data = two.recv(P.PKT_INFO)
+    check("roles.scr et ai_params.scr modifiés : bits 1 et 3",
+          data is not None and struct.unpack_from(">I", data, P.HEAD_SIZE + 5)[0] == (1 << 1) | (1 << 3))
+    short = Game(port, 13, "Court", crcs=CRCS[:-1])
+    info = short.hello()
+    check("liste d'empreintes incomplète : refusé", info and info["status"] == P.STATUS_MODIFIED)
+    none = Game(port, 14, "Rien", crcs=[])
+    info = none.hello()
+    check("aucune empreinte : refusé", info and info["status"] == P.STATUS_MODIFIED)
+
+    honest = Game(port, 15, "Honnête")
+    info = honest.hello()
+    check("fichiers du mod : accepté", info and info["status"] == P.STATUS_OK)
+    info = honest.ask(P.PKT_CREATE)
+    check("... et peut créer un salon", info and len(info["code"]) == 4)
+
+    # un tricheur déjà connu (secret de session) qui change ses fichiers en cours de route : refusé aussi
+    crcs = list(CRCS)
+    crcs[2] ^= 1
+    honest.crcs = crcs
+    info = honest.hello()
+    check("bonjour suivant avec difficulty.scr modifié : refusé", info and info["status"] == P.STATUS_MODIFIED)
+
+
+def read_rules(data):
+    """PKT_RULES -> (révision, dict comme team_rules.parse)."""
+    (rev,) = struct.unpack_from(">H", data, P.HEAD_SIZE)
+    f = struct.unpack_from(">7f", data, P.HEAD_SIZE + 2)
+    off = P.HEAD_SIZE + 30
+    count = data[off]
+    off += 1
+    teams = {}
+    for _ in range(count):
+        name, off = P.get_string(data, off)
+        teams[name] = struct.unpack_from(">3h", data, off)
+        off += 6
+    return rev, dict(teams=teams, effects=f[0:3], force_effects=f[3:5], keeper_min_reach=f[5], keeper_min_width=f[6])
+
+
+def ask_rules(game):
+    game.seq += 1
+    game.sock.sendto(P.make_lobby(P.PKT_RULES_ASK, game.client_id, game.seq, secret=game.secret), game.server)
+    data = game.recv(P.PKT_RULES)
+    return read_rules(data) if data else None
+
+
+def write_stats(text):
+    with open(RULES_FILE, "w", encoding="cp1252", newline="\r\n") as f:
+        f.write(text)
+
+
+def test_team_rules_file():
+    """Le fichier de stats du serveur : 14 équipes, mêmes noms que le jeu, lu comme lui."""
+    java = open(os.path.join(os.path.dirname(HERE), "mods", "java", "EAnimals.java"), encoding="utf-8").read()
+    start = java.index("m_sNames = new String[]{")
+    names = java[start:java.index("};", start)].split('"')[1::2]
+    check("team_rules.ANIMALS = EAnimals.m_sNames", names == team_rules.ANIMALS)
+    with open(team_rules.DEFAULT_FILE, "rb") as f:
+        served = f.read()
+    with open(game_files.source("Data/team_stats.scr"), "rb") as f:
+        check("server\\rules\\team_stats.scr = mods\\data (sinon : python server\\game_files.py)", f.read() == served)
+    rules = team_rules.parse(served.decode("cp1252"))
+    check("stats du mod lues : 14 équipes, Tigre 95/85/95, Effects(1.0, 2.5, 0.7), KeeperMinReach 95",
+          len(rules["teams"]) == 14 and rules["teams"]["Tiger"] == (95, 85, 95) and rules["effects"] == (1.0, 2.5, 0.7)
+          and rules["keeper_min_reach"] == 95.0)
+    for bad, why in (('Team("Bear", 90, 90)', "deux stats"), ('Team("Ours", 90, 90, 90)', "équipe inconnue"),
+                     ('Team("Bear", 900, 90, 90)', "stat hors bornes")):
+        try:
+            team_rules.parse(served.decode("cp1252") + "\n" + bad + "\n")
+            ok = False
+        except team_rules.RulesError:
+            ok = True
+        check("fichier refusé : %s" % why, ok)
+
+
+def test_rules(port):
+    """Stats d'équipe imposées par le serveur (--team-stats RULES_FILE, relu toutes les 0,2 s : --rules-check)."""
+    g = Game(port, 21, "Hote")
+    info = g.hello()
+    first = info["rules_rev"]
+    check("PKT_INFO porte la révision des stats du serveur (%d)" % first, first != 0)
+    rev, rules = ask_rules(g)
+    check("PKT_RULES_ASK : les stats du fichier du serveur, même révision",
+          rev == first and rules["teams"]["Tiger"] == (95, 85, 95) and len(rules["teams"]) == 14
+          and abs(rules["effects"][1] - 2.5) < 1e-6 and rules["keeper_min_width"] == 90.0)
+    info = g.ask(P.PKT_CREATE)
+    check("... la révision est dans toutes les réponses (salon créé)", info["rules_rev"] == first and len(info["code"]) == 4)
+
+    pirate = Game(port, 22, "Pirate")
+    pirate.seq += 1
+    pirate.sock.sendto(P.make_lobby(P.PKT_RULES_ASK, pirate.client_id, pirate.seq), pirate.server)
+    check("PKT_RULES_ASK d'un jeu inconnu (adresse pas vérifiée) : pas de stats (réponse plus grosse que la demande)",
+          pirate.recv(P.PKT_RULES) is None)
+
+    # équilibrage changé à chaud : le serveur relit le fichier, sans être relancé
+    write_stats(TEST_STATS.replace('Team("Tiger",       95,     85,       95)', 'Team("Tiger",       90,     90,       90)'))
+    time.sleep(1.0)
+    info = g.hello()
+    second = info["rules_rev"]
+    check("fichier changé : nouvelle révision (%d -> %d)" % (first, second), second not in (0, first))
+    rev, rules = ask_rules(g)
+    check("... et les nouvelles stats (Tigre 90/90/90)", rev == second and rules["teams"]["Tiger"] == (90, 90, 90))
+
+    write_stats('Team("Tiger", 999, 1, 1)\n')  # abîmé : 13 équipes manquent, stat hors bornes
+    time.sleep(1.0)
+    info = g.hello()
+    rev, rules = ask_rules(g)
+    check("fichier abîmé : les stats d'avant restent", info["rules_rev"] == second and rules["teams"]["Tiger"] == (90, 90, 90))
+    write_stats(TEST_STATS)
+
+
+def test_no_file_check(port):
+    """Serveur lancé avec --no-file-check : essais d'équilibrage, fichiers modifiés acceptés."""
+    crcs = list(CRCS)
+    crcs[0] ^= 1
+    info = Game(port, 16, "Equilibreur", crcs=crcs).hello()
+    check("--no-file-check : supers.scr modifié accepté", info and info["status"] == P.STATUS_OK)
+
+
+print("--- empreintes des fichiers de règles")
+test_game_files()
+print("--- stats d'équipe du serveur : fichier")
+test_team_rules_file()
+# fichier de stats propre aux tests de test_rules (il le change en cours de route)
+RULES_FILE = os.path.join(HERE, "..", "build", "test_team_stats.scr")
+os.makedirs(os.path.dirname(RULES_FILE), exist_ok=True)
+with open(team_rules.DEFAULT_FILE, encoding="cp1252") as f:
+    TEST_STATS = f.read()
+write_stats(TEST_STATS)
 DB_URL = testdb.fresh_test_db()  # la base de test, vidée : jamais celle des vrais joueurs
 for name, test, args in (("salons", test_rooms, []), ("silence", test_timeout, ["--timeout", "2", "--code", "test"]),
                          ("invité muet", test_stale, ["--stale", "1.5"]),
@@ -1190,6 +1365,10 @@ for name, test, args in (("salons", test_rooms, []), ("silence", test_timeout, [
                          ("ligue en ligne", test_league, LEAGUE_ARGS),
                          ("ligue gardée", test_league_persist, LEAGUE_ARGS),
                          ("sécurité : secret de session, amplification", test_security, []),
+                         ("anti-triche : fichiers de règles modifiés", test_modified, []),
+                         ("anti-triche coupé (--no-file-check)", test_no_file_check, ["--no-file-check"]),
+                         ("stats d'équipe imposées par le serveur", test_rules,
+                          ["--team-stats", RULES_FILE, "--rules-check", "0.2"]),
                          ("sécurité : jeux par adresse IP, débit", test_limits, ["--ip-sessions", "4", "--ip-rate", "20"]),
                          ("sécurité : nouveaux comptes par adresse IP", test_hello_rate, ["--ip-hello", "1"])):
     print("--- " + name)

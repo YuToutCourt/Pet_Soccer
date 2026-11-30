@@ -109,6 +109,11 @@ if (Test-Path $DataSrc) {
     if ($LASTEXITCODE -ge 8) { throw "robocopy a échoué ($LASTEXITCODE)" }
 }
 
+# --- Anti-triche : empreintes des fichiers de règles que le serveur accepte (server\game_files.json) ---
+# À commiter et redéployer avec le serveur quand elles changent (voir notes\online.md, « Anti-triche »).
+& python (Join-Path $Root 'server\game_files.py')
+if ($LASTEXITCODE -ne 0) { throw 'server\game_files.py a échoué' }
+
 # --- Autres dossiers de jeu (multijoueur en ligne sur un seul PC) ---
 function Copy-GameDir([string]$Name) {
     $DevB = Join-Path $Root $Name

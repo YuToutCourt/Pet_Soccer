@@ -56,6 +56,7 @@ class ModTactics {
       float m_fMarking = 0.0F; // 0 = défense de zone, 1 = marquage serré
       float m_fMarkRange = 0.2F; // rayon de recherche d'un adversaire à marquer (fraction de la longueur)
       boolean m_bCover = false; // reste derrière l'attaquant adverse le plus avancé
+      float m_fFloor = 0.0F; // profondeur minimale absolue en jeu, même si sa base est plus basse (0 = aucune)
       // déplacements quand l'équipe a le ballon (ModMovement)
       float m_fFree = 0.0F; // rayon du démarquage autour de sa place (fraction de la longueur), 0 = aucun
       float m_fRuns = 0.0F; // envie de faire des appels en profondeur (0..1)
@@ -188,6 +189,8 @@ class ModTactics {
                   cRole.m_fPush = p.GetFParam(0);
                } else if (p.Equals("MinDepth")) {
                   cRole.m_fMinDepth = p.GetFParam(0);
+               } else if (p.Equals("Floor")) {
+                  cRole.m_fFloor = p.GetFParam(0);
                } else if (p.Equals("MaxDepth")) {
                   cRole.m_fMaxDepth = p.GetFParam(0);
                } else if (p.Equals("Width")) {
@@ -1092,6 +1095,9 @@ class ModTactics {
             fDepth = Math.max(fDeepest - 0.04F, 0.03F);
          }
       }
+
+      // plancher du rôle (libéro) : ne campe pas devant son but comme un deuxième gardien
+      fDepth = Math.max(fDepth, r.m_fFloor);
 
       Vector vPos = FieldPos(nSide, fDepth, LToX(p[1]), cFB.GetPosition().fY);
       if (!SoccerModule.m_cMatch.IsWaiting()) {
