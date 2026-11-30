@@ -62,6 +62,14 @@ def build(res):
         label_w = value(lines, label_start, "LogicSize")[0] * keys_w
         k_size = find_line(lines, label_start, "LogicSize(")
         lines[k_size] = re.sub(r"LogicSize\(([^,]*),[^)]*\)", lambda m: "LogicSize(%s,%s)" % (m.group(1), ROW_HEIGHT), lines[k_size])
+        # la ligne ajoutée est l'enfant de « Spécial », lui-même au bout de la chaîne « Bas » > « Gauche »... ; ces
+        # libellés sont en Mouse(0), et le moteur ne donne pas la souris aux enfants d'une fenêtre qui ne la prend pas :
+        # les 6 cases restaient sans effet au clic (todo.md, 2026-11-30). On passe toute la chaîne en Mouse(1),
+        # comme « Haut » (libellé seul, sans action au clic).
+        for lab in ("DOWN", "LEFT", "RIGHT", "PASS", "SHOT", "HEAD", "SUPER"):
+            k_lab = find_line(lines, start, 'Static("UIStatic","ID_LABEL_KEY_%s"' % lab)
+            k_mouse = find_line(lines, k_lab, "Mouse(")
+            lines[k_mouse] = lines[k_mouse].replace("Mouse(0)", "Mouse(1)")
         edit = edit_template(lines, start)
         label, k_end, indent = label_template(lines, start)
 

@@ -1225,12 +1225,16 @@ class ModTactics {
       }
 
       PlayerInfo info = (PlayerInfo)m_tPlayers.get(cFB);
-      if (info == null) {
+      if (!AIMatch.IsMatchState(0)) {
+         if (info != null) {
+            SetPiecePos(cFB, info);
+         }
+
+         KeepOutOfBox(cFB);
          return;
       }
 
-      if (!AIMatch.IsMatchState(0)) {
-         SetPiecePos(cFB, info);
+      if (info == null) {
          return;
       }
 
@@ -1344,6 +1348,49 @@ class ModTactics {
             info.m_fPieceLog = fNow;
             GameObject.CrashLog("[mod] arret " + nState + " " + cFB.m_cTeam.m_sName + " j" + (info.m_nSlot + 2) + " cible "
                + (int)(Clamp(fDepth, _MIN_DEPTH, _MAX_DEPTH) * 100.0F) + "/" + (int)(fL * 100.0F) + " (profondeur/lateral, 0 = haut)\n");
+         }
+      }
+   }
+
+   // surface de réparation (proportions de la mini-carte du HUD : 16 % de la longueur, moitié de la largeur)
+   private static final float _BOX_DEPTH = 0.16F;
+   private static final float _BOX_HALF_WIDTH = 0.25F;
+   private static final float _BOX_MARGIN = 0.04F;
+   private static float m_fBoxLog = -100.0F;
+
+   // dégagement (état 6) : les adversaires de l'équipe qui dégage se placent hors de sa surface de réparation, toutes
+   // compositions (ORIGINE compris). Les joueurs sont posés sur m_vValidPos pendant le fondu au noir
+   // (AIMatch.RestoreSpecialBallPositions), puis la cible reste bornée jusqu'au dégagement.
+   private static void KeepOutOfBox(AIFootBaller cFB) {
+      AIMatch cMatch = SoccerModule.m_cMatch;
+      if (!AIMatch.IsMatchState(6) || cFB.m_vValidPos == null || cMatch.m_nTeamToStart < 0
+         || cMatch.GetTeam(cMatch.m_nTeamToStart) == cFB.m_cTeam) {
+         return;
+      }
+
+      int nSide = cFB.m_nTeam;
+      Vector vPos = cFB.m_vValidPos;
+      if (Math.abs(LateralOf(vPos) - 0.5F) >= _BOX_HALF_WIDTH + _BOX_MARGIN) {
+         return;
+      }
+
+      // la surface est du côté du ballon (devant le but de l'équipe qui dégage)
+      Vector vBall = cMatch.m_cStrategy.GetGoalKeeperOutPos(cMatch.m_nSpecialGoalSide);
+      boolean bFar = vBall == null || Depth(nSide, vBall) > 0.5F;
+      float fDepth = Depth(nSide, vPos);
+      float fLine = bFar ? 1.0F - _BOX_DEPTH - _BOX_MARGIN : _BOX_DEPTH + _BOX_MARGIN;
+      if (bFar ? fDepth > fLine : fDepth < fLine) {
+         Vector v = new Vector(vPos);
+         v.fZ = FieldZ(nSide, fLine);
+         cFB.SetValidPos(v);
+         float fNow = SoccerGame.GetSoccerModule().GetTime();
+         if (fNow - m_fBoxLog > 3.0F || fNow < m_fBoxLog) {
+            m_fBoxLog = fNow;
+         }
+
+         if (m_bDebugLog && fNow - m_fBoxLog < 0.2F) {
+            GameObject.CrashLog("[mod] degagement " + cFB.m_cTeam.m_sName + " " + cFB + " sorti de la surface ("
+               + (int)(fDepth * 100.0F) + " -> " + (int)(fLine * 100.0F) + ")\n");
          }
       }
    }

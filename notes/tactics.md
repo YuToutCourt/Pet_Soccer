@@ -95,6 +95,7 @@
   latéral inversé si la touche est en bas. **Dégagement** (état 6, notre gardien) : positions fixes.
   Touches/dégagements adverses, corners, ou placement automatique : `RolePlace` autour du ballon (`GetSpecialBallPos` /
   `GetGoalKeeperOutPos`), avec `Push` si c'est à nous. Jeu d'origine : placement d'origine inchangé.
+- **Dégagement adverse** (2026-11-30, toutes compositions, ORIGINE compris) : `ModTactics.KeepOutOfBox` ramène la cible des adversaires de l'équipe qui dégage hors de sa surface de réparation (16 % de la longueur, moitié de la largeur, d'après la mini-carte du HUD, + marge de 4 %) : profondeur bornée à la ligne de la surface. Les joueurs sont posés sur cette cible pendant le fondu au noir (`RestoreSpecialBallPositions`). Trace `[mod] degagement ... sorti de la surface` avec `DebugLog(1)`.
 - `DebugLog(1)` écrit aussi `[mod] arret <état> <équipe> j<n> cible profondeur/latéral` (toutes les 3 s par joueur).
 - Test du 2026-11-11 (match direct, composition de test) : coup d'envoi, touche (en bas, donc inversée) et dégagement
   conformes au placement ; le 7 placé en haut reste en haut en jeu (X ≈ 92 %).
@@ -233,6 +234,8 @@ k + 2, `ModTactics.GetNumbered`, repli sur l'ordre des points d'apparition en co
 - Par défaut touches 1 à 6 de la rangée du haut pour le joueur 1, aucune pour le joueur 2.
 - Réglées dans Options > Commandes, ligne « Joueurs 1-6 » (6 cases `ID_EDIT_KEY_SEL2..7`, `MenuOptionsControls`,
   `OptionsControls*.scr` générés par `mods/ui/make_controls_scr.py`, lignes un peu resserrées pour tenir dans le cadre).
+  Les libellés « Bas » à « Spécial » (parents en chaîne de la ligne) passent en `Mouse(1)` : en `Mouse(0)`, le moteur
+  ne donnait pas la souris aux 6 cases, qui restaient sans effet au clic (corrigé et validé par l'utilisateur le 2026-11-30).
   Doublons vidés avec les autres touches. Manette : boutons acceptés, retirés en repassant au clavier.
 - Enregistrées dans `mods.dat` (`SelKey<jeu>_<numéro>`), pas dans la sauvegarde du profil (`KbSettings` inchangé).
 - `TeamController.OnInputKey` / `OnInputJoyButton` → `ModSwitch.OnKey` (jeu de touches = `m_nKeySet`, fixé dans `Init`).
