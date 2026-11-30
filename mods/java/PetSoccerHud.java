@@ -20,6 +20,7 @@ public class PetSoccerHud extends SoccerUserInterface {
       }
 
       ModSwitch.UpdateNumbers(this); // [mod] numéros au-dessus des joueurs humains
+      ModNet.UpdatePingLabel(this); // [mod] ping en ligne
    }
 
    void UpdateFBPosition(FootBaller cFB) {
