@@ -33,6 +33,11 @@ class ModNet {
    // Copie de l'état pour les spectateurs : hôte -> serveur -> chaque spectateur. Comme _PKT_SNAP, avec l'état durable
    // quand un spectateur vient d'arriver, et tous les événements récents (un spectateur ne confirme rien à l'hôte).
    static final int _PKT_SPEC_SNAP = 5;
+   // Mesure du ping, invité -> hôte -> invité, par le serveur et en direct : session (int), heure de l'invité en ms
+   // (int), chemin (octet : 0 relais, 1 direct), ping affiché chez l'invité en ms (short, -1 : inconnu). L'hôte renvoie
+   // le paquet tel quel en _PKT_PONG, par où il est venu. Un jeu ou un serveur plus ancien les ignore.
+   static final int _PKT_PING = 6;
+   static final int _PKT_PONG = 7;
    static final long _SPEC_WINDOW_MS = 500L; // événements redits aux spectateurs pendant ce temps
    static final long _SPEC_RESYNC_MS = 1500L; // état durable redit pendant ce temps après une arrivée
    static final long _SPEC_END_MS = 3000L; // spectateur : retour à l'écran « en ligne » après ce temps sans hôte
@@ -76,10 +81,23 @@ class ModNet {
    static final int _MAX_EVENT = 600;
    static final int _EVENT_RING = 512;
    static final int _INPUT_RING = 16;
-   static final long _SNAP_MS = 33L;
+   static final long _SNAP_MS = 16L; // 60 états/s vers l'invité
+   static final long _SPEC_SNAP_MS = 33L; // 30/s vers les spectateurs : le serveur en renvoie une copie à chacun
    static final long _INPUT_MS = 33L;
    static final long _TIMEOUT_MS = 5000L;
-   static final float _INTERP_DELAY = 0.1F; // le client affiche avec ce retard, en secondes
+   static final float _INTERP_DELAY = 0.1F; // le spectateur affiche avec ce retard, en secondes (l'invité : ClientDelay)
+   // Retard d'affichage de l'invité, réglé sur la gigue du chemin (ClientDelay) : un état + gigue + marge, borné
+   static final float _DELAY_MIN = 0.03F;
+   static final float _DELAY_MAX = 0.2F;
+   static final float _DELAY_MARGIN = 0.012F;
+   static final float _JITTER_FADE = 0.995F; // par état reçu : un pic de gigue s'oublie en ~5 s à 30 états/s
+   static final long _SNAP_SOON_MS = 10L; // hôte : après une touche de l'invité, l'état suivant part sans attendre
+   // Ping de l'invité, mesuré par chemin (0 : relais du serveur, 1 : direct) avec _PKT_PING / _PKT_PONG
+   static final long _PING_MS = 1000L;
+   static final long _PING_FRESH_MS = 4000L; // une mesure plus vieille ne compte plus
+   static final int _PING_MIN_COUNT = 3; // mesures avant de comparer les deux chemins
+   static final int _PING_RELAY_BETTER = 15; // le relais doit battre le direct de tant de ms pour qu'on le prenne
+   static final int _PING_DIRECT_BACK = 5; // ... et le direct le rebattre de tant pour y revenir
    static final int _SNAP_RING = 32;
    static final int _CAM_NONE = -1; // cible de la caméra : rien, un joueur (son index), le ballon, le viseur
    static final int _CAM_BALL = 100;
@@ -173,6 +191,7 @@ class ModNet {
    // --- hôte ---
    static int m_nSnapSeq = 0;
    static long m_lNextSnap = 0L;
+   static long m_lNextSpecSnap = 0L;
    static int m_nInputApplied = 0; // dernier changement de touche du client déjà joué
    static byte[][] m_tEvents = new byte[_EVENT_RING][];
    static int m_nEventNext = 1; // numéro du prochain événement
@@ -196,6 +215,12 @@ class ModNet {
    static int m_nLoggedMenu = 0;
    static int m_nLoggedScore = 0;
    static boolean m_bLoggedReplay = false;
+   static int m_nPeerPing = -1; // ping que l'invité affiche, d'après son dernier _PKT_PING
+   static long m_lPeerPingAt = 0L;
+   // HUD : affichage du ping (UpdatePingLabel)
+   static PetSoccerHud m_cPingHud = null;
+   static UIStatic m_cPingLabel = null;
+   static int m_nPingShown = -2;
 
    // --- client ---
    static byte[] m_tInput = new byte[_INPUT_RING];
@@ -207,6 +232,16 @@ class ModNet {
    static int m_nLastSnapSeq = 0;
    static float m_fTimeOffset = 0.0F; // horloge de l'hôte - horloge locale
    static boolean m_bOffsetSet = false;
+   static float m_fJitter = 0.0F; // retard des états sur le plus rapide, pic qui s'efface (ClientDelay)
+   static float m_fDelay = _INTERP_DELAY; // retard d'affichage en cours
+   static int m_nJitterSnap = 0; // états déjà mesurés
+   static float m_fDelayLocal = -1.0F; // heure du module à la frame précédente
+   static long m_lNextPing = 0L;
+   static int[] m_tPing = new int[2]; // ping moyen par chemin, en ms
+   static int[] m_tPingCount = new int[2];
+   static long[] m_tPingAt = new long[2];
+   static boolean m_bRelayFaster = false; // le relais a un meilleur ping que le direct : on y reste
+   static ByteBuffer m_cPing = ByteBuffer.allocate(32);
    static boolean m_bPuppets = false; // les objets du match ont été figés
    static int m_nShownScoreLeft = -1;
    static int m_nShownScoreRight = -1;
@@ -252,6 +287,7 @@ class ModNet {
    static int m_nStatIn = 0;
    static int m_nStatOut = 0;
    static int m_nStatEvents = 0;
+   static int m_nPingLogTick = 0; // la ligne « ping » part une fois sur deux tours de la ligne « stat » (10 s)
 
    static void Log(String s) {
       GameObject.CrashLog("[mod] net " + s + "\n");
@@ -389,6 +425,7 @@ class ModNet {
       // hôte
       m_nSnapSeq = 0;
       m_lNextSnap = 0L;
+      m_lNextSpecSnap = 0L;
       m_nInputApplied = 0;
       m_nEventNext = 1;
       m_nEventAcked = 0;
@@ -412,6 +449,7 @@ class ModNet {
       m_nBotDir = -1;
       m_lBotNext = 0L;
       m_bBotTactics = false;
+      PingReset();
       if (bHost) {
          m_cPeer = null; // connu au premier paquet du client
          m_nSession = 0;
@@ -499,6 +537,18 @@ class ModNet {
                + (m_nRole != _ROLE_NONE && bLobby ? (m_bOnDirect ? " (direct)" : " (relais)") : "") + sMatch);
          }
 
+         // Ping, même hors du mode debug (toutes les 10 s) : un joueur qui se plaint du lag a de quoi montrer
+         if (++m_nPingLogTick >= 2 && !m_bLeft && m_nRole != _ROLE_NONE && !m_bSpectator && MatchReady()) {
+            m_nPingLogTick = 0;
+            String sPath = bLobby ? (m_bOnDirect ? "direct" : "relais") : "sans serveur";
+            if (m_nRole == _ROLE_CLIENT) {
+               Log("ping : " + sPath + ", relais " + (m_tPingCount[0] > 0 ? m_tPing[0] + " ms" : "?") + ", direct " + (m_tPingCount[1] > 0 ? m_tPing[1] + " ms" : "?")
+                  + ", affichage " + (int)(m_fDelay * 1000.0F + 0.5F) + " ms (gigue " + (int)(m_fJitter * 1000.0F + 0.5F) + " ms)");
+            } else {
+               Log("ping : " + sPath + ", " + ShownPing(lNow) + " ms d'apres l'invite");
+            }
+         }
+
          m_nStatIn = 0;
          m_nStatOut = 0;
          m_nStatEvents = 0;
@@ -579,6 +629,10 @@ class ModNet {
                ReadBye();
             } else if (m_nRole == _ROLE_HOST && nType == _PKT_INPUT) {
                HostReadInput(cFrom, lNow);
+            } else if (m_nRole == _ROLE_HOST && nType == _PKT_PING) {
+               HostReadPing(cFrom, lNow);
+            } else if (m_nRole == _ROLE_CLIENT && !m_bSpectator && nType == _PKT_PONG) {
+               ClientReadPong(lNow);
             } else if (m_nRole == _ROLE_CLIENT && nType == (m_bSpectator ? _PKT_SPEC_SNAP : _PKT_SNAP)) {
                ClientReadSnap(lNow);
             }
@@ -609,6 +663,7 @@ class ModNet {
       m_lDirectAck = 0L;
       m_lNextPunch = 0L;
       m_bOnDirect = false;
+      m_tPingCount[1] = 0; // le ping du direct est à refaire
    }
 
    static boolean DirectUp(long lNow) {
@@ -717,6 +772,11 @@ class ModNet {
          Log("liaison directe muette depuis " + (lNow - m_lLastRecv) + " ms");
       }
 
+      // les deux chemins marchent : on garde le plus rapide (le relais gagne parfois, entre opérateurs mal reliés)
+      if (bUp && RelayFaster(lNow)) {
+         bUp = false;
+      }
+
       if (bUp != m_bOnDirect) {
          m_bOnDirect = bUp;
          m_lDirectSince = lNow;
@@ -724,6 +784,186 @@ class ModNet {
       }
 
       m_cPeer = m_bOnDirect ? m_cDirect : ModLobby.m_cServer;
+   }
+
+   // ------------------------------------------------------------------ ping
+   //
+   // L'invité envoie chaque seconde un _PKT_PING par le serveur, et un autre en direct quand l'autre jeu répond aux
+   // sondes. L'hôte les renvoie par où ils sont venus, sans rien changer au match. L'invité en tire le ping de chaque
+   // chemin (pour le choisir et l'afficher) ; l'hôte lit dans le paquet le ping que l'invité affiche.
+
+   static void PingReset() {
+      for (int i = 0; i < 2; i++) {
+         m_tPing[i] = 0;
+         m_tPingCount[i] = 0;
+         m_tPingAt[i] = 0L;
+      }
+
+      m_bRelayFaster = false;
+      m_lNextPing = 0L;
+      m_nPeerPing = -1;
+      m_lPeerPingAt = 0L;
+   }
+
+   static boolean PingFresh(int nPath, long lNow) {
+      return m_tPingCount[nPath] >= _PING_MIN_COUNT && lNow - m_tPingAt[nPath] < _PING_FRESH_MS;
+   }
+
+   // Client : le relais est-il nettement plus rapide que le direct ? Avec un écart pour ne pas changer sans arrêt.
+   static boolean RelayFaster(long lNow) {
+      boolean bWas = m_bRelayFaster;
+      if (!PingFresh(0, lNow)) {
+         m_bRelayFaster = false; // le relais ne répond plus : rien ne prouve qu'il soit meilleur
+      } else if (PingFresh(1, lNow)) {
+         if (!m_bRelayFaster && m_tPing[1] > m_tPing[0] + _PING_RELAY_BETTER) {
+            m_bRelayFaster = true;
+         } else if (m_bRelayFaster && m_tPing[1] + _PING_DIRECT_BACK < m_tPing[0]) {
+            m_bRelayFaster = false;
+         }
+      }
+
+      if (m_bRelayFaster != bWas) {
+         Log("ping : direct " + m_tPing[1] + " ms, relais " + m_tPing[0] + " ms : " + (m_bRelayFaster ? "le relais est plus rapide" : "le direct repasse devant"));
+      }
+
+      return m_bRelayFaster;
+   }
+
+   // Ping à afficher, en ms, -1 si inconnu. Client : celui du chemin en cours ; hôte : celui que l'invité affiche.
+   static int ShownPing(long lNow) {
+      if (m_nRole == _ROLE_HOST) {
+         return m_cPeer != null && m_nPeerPing >= 0 && lNow - m_lPeerPingAt < _PING_FRESH_MS ? m_nPeerPing : -1;
+      }
+
+      if (m_nRole != _ROLE_CLIENT || m_bSpectator) {
+         return -1;
+      }
+
+      int nPath = m_bOnDirect ? 1 : 0;
+      return m_tPingCount[nPath] > 0 && lNow - m_tPingAt[nPath] < _PING_FRESH_MS ? m_tPing[nPath] : -1;
+   }
+
+   static void SendPing(int nType, SocketAddress cTo, int nSession, int nStamp, int nPath, int nShown) {
+      ByteBuffer b = m_cPing;
+      b.clear();
+      b.putInt(_MAGIC);
+      b.put((byte)nType);
+      b.putInt(nSession);
+      b.putInt(nStamp);
+      b.put((byte)nPath);
+      b.putShort((short)nShown);
+      b.flip();
+
+      try {
+         m_cChannel.send(b, cTo);
+         m_nStatOut++;
+      } catch (Throwable e) {
+         // chemin injoignable : sa mesure vieillit et ne compte plus
+      }
+   }
+
+   // Client, chaque frame du match
+   static void ClientPing(long lNow) {
+      if (lNow < m_lNextPing) {
+         return;
+      }
+
+      m_lNextPing = lNow + _PING_MS;
+      int nShown = ShownPing(lNow);
+      if (!ModLobby.IsOpen()) {
+         if (m_cPeer != null) {
+            SendPing(_PKT_PING, m_cPeer, m_nSession, (int)lNow, 0, nShown); // NetJoin : un seul chemin
+         }
+
+         return;
+      }
+
+      SendPing(_PKT_PING, ModLobby.m_cServer, m_nSession, (int)lNow, 0, nShown);
+      if (ModLobby.CanLink() && m_cDirect != null && lNow - m_lDirectSeen < _DIRECT_FRESH_MS) {
+         SendPing(_PKT_PING, m_cDirect, m_nSession, (int)lNow, 1, nShown);
+      }
+   }
+
+   static void HostReadPing(SocketAddress cFrom, long lNow) {
+      ByteBuffer b = m_cIn;
+      if (b.remaining() < 11) {
+         return;
+      }
+
+      int nSession = b.getInt();
+      int nStamp = b.getInt();
+      int nPath = b.get();
+      int nShown = b.getShort();
+      if (nSession != m_nSession || m_nSession == 0) {
+         return; // l'hôte ne connaît pas encore ce client : ses touches le présenteront
+      }
+
+      m_nPeerPing = nShown;
+      m_lPeerPingAt = lNow;
+      SendPing(_PKT_PONG, cFrom, nSession, nStamp, nPath, nShown);
+   }
+
+   static void ClientReadPong(long lNow) {
+      ByteBuffer b = m_cIn;
+      if (b.remaining() < 9) {
+         return;
+      }
+
+      int nSession = b.getInt();
+      int nStamp = b.getInt();
+      int nPath = b.get() & 1;
+      int nRtt = (int)lNow - nStamp;
+      if (nSession != m_nSession || nRtt < 0 || nRtt > (int)_TIMEOUT_MS) {
+         return;
+      }
+
+      if (nPath == 1 && ModLobby.m_nDebugDirect == 3) {
+         nRtt += 60; // debugconf.scr, NetDirect(3) : direct ralenti pour de faux (test du choix du relais)
+      }
+
+      m_tPing[nPath] = m_tPingCount[nPath] == 0 ? nRtt : (m_tPing[nPath] * 3 + nRtt) / 4;
+      m_tPingCount[nPath]++;
+      m_tPingAt[nPath] = lNow;
+   }
+
+   // PetSoccerHud.OnFrame : le ping en haut, à droite de l'horloge (vert, orange, rouge)
+   static void UpdatePingLabel(PetSoccerHud cHud) {
+      if (m_cPingHud != cHud) {
+         m_cPingHud = cHud;
+         UIWindow cWnd = cHud.GetElem("ID_PING");
+         m_cPingLabel = cWnd instanceof UIStatic ? (UIStatic)cWnd : null;
+         m_nPingShown = -2;
+         // déclaré visible dans Hud*.scr, sinon Show() ne le dessine pas : caché ici
+         if (cWnd != null) {
+            cWnd.Hide();
+         }
+      }
+
+      if (m_cPingLabel == null) {
+         return;
+      }
+
+      int nPing = m_bLeft || !cHud.m_bVisible || CoreLogic.m_bDemo ? -1 : ShownPing(System.currentTimeMillis());
+      if (nPing == m_nPingShown) {
+         return;
+      }
+
+      m_nPingShown = nPing;
+      if (nPing < 0) {
+         m_cPingLabel.Hide();
+         return;
+      }
+
+      m_cPingLabel.SetText("ping " + nPing + " ms");
+      if (nPing < 60) {
+         m_cPingLabel.SetTextColor(0.6F, 1.0F, 0.5F);
+      } else if (nPing < 120) {
+         m_cPingLabel.SetTextColor(1.0F, 0.75F, 0.3F);
+      } else {
+         m_cPingLabel.SetTextColor(1.0F, 0.45F, 0.4F);
+      }
+
+      m_cPingLabel.Show();
    }
 
    // ModLobby.SendReport : mon terrain est chargé et j'envoie des paquets de match à l'autre joueur. En liaison
@@ -1044,6 +1284,8 @@ class ModNet {
          if (nSeq > m_nInputApplied) {
             m_nInputApplied = nSeq;
             HostApplyKey(nCode & 0x7F, (nCode & 0x80) != 0);
+            // l'état qui montre l'effet de la touche part à la frame suivante, sans attendre son tour
+            m_lNextSnap = Math.min(m_lNextSnap, lNow + _SNAP_SOON_MS);
          }
       }
    }
@@ -1334,7 +1576,9 @@ class ModNet {
          HostSpecResync(lNow);
       }
 
-      if (m_cPeer == null && !bWatched || lNow < m_lNextSnap) {
+      // les spectateurs n'ont qu'un état sur deux
+      boolean bSpecNow = bWatched && lNow >= m_lNextSpecSnap;
+      if (m_cPeer == null && !bSpecNow || lNow < m_lNextSnap) {
          return;
       }
 
@@ -1416,7 +1660,8 @@ class ModNet {
          Send();
       }
 
-      if (bWatched) {
+      if (bSpecNow) {
+         m_lNextSpecSnap = lNow + _SPEC_SNAP_MS;
          // Même état, puis l'état durable (après une arrivée) et les événements récents : envoyé une fois au
          // serveur, qui le distribue à chaque spectateur
          b.limit(b.capacity());
@@ -2142,6 +2387,7 @@ class ModNet {
          ClientBot(lNow);
       }
 
+      ClientPing(lNow);
       if (lNow < m_lNextInput) {
          return;
       }
@@ -2486,6 +2732,45 @@ class ModNet {
       Log("client : objets du match figes");
    }
 
+   // Retard d'affichage de l'invité, en secondes. Il faut qu'un état plus récent que l'instant affiché soit arrivé :
+   // un intervalle entre deux états, plus le retard des paquets lents sur le plus rapide (la gigue), plus une marge.
+   // Il monte vite quand la gigue grandit (sinon l'image se fige) et redescend lentement (invisible).
+   static float ClientDelay(float fLocal) {
+      if (m_nJitterSnap > m_nSnapCount || m_nSnapCount - m_nJitterSnap > _SNAP_RING) {
+         m_nJitterSnap = m_nSnapCount;
+      }
+
+      // états arrivés depuis la frame précédente : leur retard sur le décalage d'horloge du plus rapide, plus le
+      // trou laissé par un état perdu (l'image attendrait le suivant)
+      for (; m_nJitterSnap < m_nSnapCount; m_nJitterSnap++) {
+         NetSnap s = m_tSnaps[m_nJitterSnap % _SNAP_RING];
+         float fLate = m_fTimeOffset - (s.fTime - fLocal);
+         if (m_nJitterSnap > 0) {
+            NetSnap cPrev = m_tSnaps[(m_nJitterSnap - 1) % _SNAP_RING];
+            fLate += Math.max(0.0F, s.fTime - cPrev.fTime - _SNAP_MS / 1000.0F);
+         }
+
+         if (s.nSpeed == 100 && fLate >= 0.0F && fLate < 0.5F) { // pas pendant un ralenti
+            m_fJitter = Math.max(fLate, m_fJitter * _JITTER_FADE);
+         }
+      }
+
+      float fTarget = Math.max(_DELAY_MIN, Math.min(_DELAY_MAX, _SNAP_MS / 1000.0F + m_fJitter + _DELAY_MARGIN));
+      float fDt = m_fDelayLocal < 0.0F ? 0.0F : fLocal - m_fDelayLocal;
+      m_fDelayLocal = fLocal;
+      if (fDt < 0.0F || fDt > 0.5F) {
+         fDt = 0.0F;
+      }
+
+      if (fTarget > m_fDelay) {
+         m_fDelay = Math.min(fTarget, m_fDelay + fDt * 0.5F); // l'image avance à mi-vitesse le temps de rattraper
+      } else {
+         m_fDelay = Math.max(fTarget, m_fDelay - fDt * 0.03F); // 3 % plus vite : ~0,5 ms par frame
+      }
+
+      return m_fDelay;
+   }
+
    // Appelé par SoccerModule.OnFrame à la place de la logique du match. Applique l'état reçu.
    static void ClientMatchFrame(SoccerModule cModule) {
       if (m_bLeft || !MatchReady() || m_nSnapCount == 0) {
@@ -2517,7 +2802,7 @@ class ModNet {
          m_fTimeOffset -= 0.0005F;
       }
 
-      float fRender = fLocal + m_fTimeOffset - _INTERP_DELAY;
+      float fRender = fLocal + m_fTimeOffset - (m_bSpectator ? _INTERP_DELAY : ClientDelay(fLocal));
       // Cherche les deux états qui encadrent l'instant affiché
       NetSnap cA = null;
       NetSnap cB = null;
@@ -2972,6 +3257,10 @@ class ModNet {
       m_tTeam[1] = null;
       m_nSnapCount = 0;
       m_bOffsetSet = false;
+      m_fJitter = 0.0F;
+      m_fDelay = _INTERP_DELAY;
+      m_nJitterSnap = 0;
+      m_fDelayLocal = -1.0F;
       m_bStarted = false;
 
       for (int i = 0; i < _LOOPS; i++) {

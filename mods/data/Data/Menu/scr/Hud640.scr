@@ -811,6 +811,26 @@ Interface("UI_HUD")
       }// [UIWindow] ID_POINT_BALL
    }// [HudField] ID_FIELD
  
+   // [mod] ping en ligne, a droite de l'horloge (ModNet.UpdatePingLabel)
+   Static("UIStatic","ID_PING","Specific")
+   {
+      Text("")
+      TextColor(0.6,1.0,0.5)
+      Font("FLRoman16")
+      TextPosFlags(34)
+      LogicSize(0.16,0.045833334)
+      LogicPos(0.58,0.0040)
+      Mouse(0)
+      Keyboard(0)
+      Joy(0)
+      Visible(1)
+      ParentPositioning(1)
+      ParentCenteringX(0)
+      ParentCenteringY(0)
+      ParentSizingX(0)
+      ParentSizingY(0)
+   }// [UIStatic] ID_PING
+ 
    // [mod] numeros des joueurs humains (ModSwitch.UpdateNumbers)
    Static("UIStatic","ID_NUM_0_2","Specific")
    {

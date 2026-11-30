@@ -258,8 +258,13 @@ ne garde que le salon et l'Elo. Il reste le secours : rien n'est à régler chez
 - **Partie classée** : en direct, le serveur ne voit plus passer les paquets du match. Chaque jeu lui dit donc
   « j'envoie des paquets de match » dans son `MATCH` : c'est ce qui prouve que le match a commencé et qu'un joueur
   est encore là.
+- **Le plus rapide des deux** : l'invité mesure le ping de chaque chemin (`PING`/`PONG` ci-dessous). Si
+  le direct est plus lent que le relais de plus de 15 ms (3 mesures récentes de chaque côté), il reste sur le
+  relais ; il revient au direct quand celui-ci repasse devant de 5 ms. Les sondes continuent, le direct reste
+  ouvert. Journal : `ping : direct 60 ms, relais 2 ms : le relais est plus rapide`. Test : `online-test.ps1
+  -SlowDirect` (`NetDirect(3)` : l'invité ajoute 60 ms au ping du direct).
 - Journal : `[mod] net liaison directe avec …`, `relais par le serveur`, et `(direct)` ou `(relais)` dans la ligne
-  `net stat` du mode debug. Rien à l'écran.
+  `net stat` du mode debug.
 - Pour la couper : `Direct(0)` dans `online.scr` (un seul des deux joueurs suffit), ou `--no-direct` au serveur.
 
 ## Pause de mi-temps (phase 5)
@@ -456,8 +461,14 @@ Tout match en ligne (partie classée, ligue entre amis, salon privé) est enregi
 | Sens | Contenu |
 |---|---|
 | Client → hôte, 30/s et à chaque touche | session, dernier événement reçu, les 15 derniers changements de touches numérotés |
-| Hôte → client, 30/s | état du match (environ 530 octets) + événements pas encore confirmés |
+| Hôte → client, 60/s (`_SNAP_MS` 16 ms ; 30/s vers les spectateurs, `_SPEC_SNAP_MS`) | état du match (environ 530 octets) + événements pas encore confirmés |
 | Les deux sens | « au revoir » quand un joueur quitte le match |
+| Client → hôte → client, 1/s par chemin | `PING` (6) puis `PONG` (7) : session, heure de l'invité (ms), chemin (0 relais, 1 direct), ping affiché chez l'invité. L'hôte renvoie le paquet par où il est venu, sans toucher au match |
+
+- **Ping** : relayé par le serveur comme les paquets du match, mais sans compter comme « le match se joue »
+  (`match_packet`). Un vieux jeu ou un vieux serveur l'ignore : pas de changement de `_MOD_VERSION`.
+- **État plus tôt après une touche** : quand l'hôte joue une nouvelle touche de l'invité, l'état suivant part
+  10 ms après (`_SNAP_SOON_MS`) au lieu d'attendre son tour.
 
 - **État** : horloge de l'hôte, état du match, mi-temps, score, chrono, ballon (position, vitesse, porteur), cible
   de caméra, joueur actif et marqueur de chaque équipe, caméra de l'hôte, 14 joueurs + arbitre (position, direction).
@@ -504,7 +515,16 @@ Tout match en ligne (partie classée, ligue entre amis, salon privé) est enregi
 - `SoccerModule.OnFrame` n'appelle plus `m_cMatch.Update()` : `ModNet.ClientMatchFrame` applique l'état.
 - Objets figés comme dans `Recorder.Replay()` : `ClearFlag(1)`, `ClearFlag(32)`, `SetCollFlags(8192)`, ballon
   sans physique.
-- Interpolation entre deux états, avec 100 ms de retard (`_INTERP_DELAY`).
+- Interpolation entre deux états, avec un retard réglé sur la liaison (`ClientDelay`) : un intervalle entre deux
+  états (16 ms) + la gigue + 12 ms, borné entre 30 et 200 ms. La gigue est le retard de chaque état sur le plus
+  rapide, plus le trou d'un état perdu ; un pic s'oublie en ~5 s. Le retard monte vite, redescend de 3 %
+  (invisible). Mesuré hors ralentis. Les spectateurs gardent 100 ms (`_INTERP_DELAY`). Sur ce PC, avec
+  `-Lag 40 -Loss 2` : 38 à 45 ms (contre 100 ms fixes avant).
+- **Ping à l'écran** : en haut, à droite de l'horloge (`ID_PING` dans `Hud*.scr`, `ModNet.UpdatePingLabel`), chez
+  l'invité (chemin en cours) et chez l'hôte (valeur que l'invité lui envoie). Vert < 60 ms, orange < 120, rouge
+  au-delà. Pas chez les spectateurs. Le journal a toutes les 10 s, même sans le mode debug, une ligne
+  `[mod] net ping : relais, relais 91 ms, direct ?, affichage 76 ms (gigue 31 ms)` (invité) ou
+  `ping : direct, 1 ms d'apres l'invite` (hôte).
 - `FootBaller.PlayAnim` ne joue que les animations venues de l'hôte.
 - Caméra : en jeu, chaque joueur a la sienne (mode F1-F4, zoom, souris) : elle suit la cible envoyée par l'hôte
   (ballon, joueur…). L'hôte marque son état « caméra libre » (bit 2 de l'octet du ralenti) quand la sienne suit

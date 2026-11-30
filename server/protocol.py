@@ -25,6 +25,9 @@ PKT_BYE = 3
 PKT_PUNCH = 4  # sonde de la liaison directe : va d'un jeu à l'autre, jamais par le serveur
 PKT_SPEC_SNAP = 5  # copie de l'état du match pour les spectateurs : jeu de l'hôte -> serveur -> chaque spectateur.
 #                    Même format que PKT_SNAP, avec les événements récents, confirmés ou pas (ModNet)
+PKT_PING = 6  # mesure du ping, invité -> hôte, par le serveur et en direct (ModNet). Relayé comme les paquets du match,
+#               mais ne prouve pas que le match se joue
+PKT_PONG = 7  # le PKT_PING renvoyé par l'hôte, par où il est venu
 
 # Jeu -> serveur. Tous commencent par : identifiant du jeu (int), numéro du paquet (int), secret de session (int non
 # signé, donné par PKT_INFO) ; sauf PKT_HELLO, où le secret vient après la version du dialogue (elle reste au même

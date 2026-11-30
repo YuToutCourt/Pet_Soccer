@@ -31,6 +31,7 @@
   -NoDirect : avec -Server, -Menus ou -Ranked, pas de liaison directe : tout le match passe par le serveur.
              -Lag et -Loss la coupent aussi, puisqu'ils n'agissent que sur les paquets relayés.
   -CutDirect : la liaison directe casse 20 s après le début du match : les jeux doivent revenir au relais
+  -SlowDirect : l'invité compte 60 ms de plus au ping du direct : il doit garder le relais, plus rapide
   -NoCode  : avec -League, game_dev_b rejoint sans code (la dernière ligue ouverte)
   -Golden  : avec -League, but en or à égalité dans les matchs entre les deux jeux, même hors playoffs
   -NoSkip  : les jeux automatiques (-Bot, -HostBot) ne cliquent pas « continuer » à la mi-temps : la pause va
@@ -52,7 +53,7 @@
 param([switch]$Bot, [switch]$HostBot, [int]$Port = 7777, [int]$Half = 0, [switch]$Server, [switch]$Menus,
       [switch]$Ranked, [int]$Lag = 0, [int]$Loss = 0, [int]$Matches = 1, [string]$TeamA = '', [string]$TeamB = '',
       [int]$QuitAt = 0, [switch]$NoDirect, [switch]$NoSkip, [switch]$CutDirect, [switch]$League, [switch]$Golden, [switch]$NoCode,
-      [switch]$ResetDb, [switch]$Spectate, [int]$SpectateAt = 0)
+      [switch]$ResetDb, [switch]$Spectate, [int]$SpectateAt = 0, [switch]$SlowDirect)
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -149,6 +150,7 @@ try {
     if ($NoSkip) { $hostLines += 'NetNoSkip(1)'; $client += 'NetNoSkip(1)' }
     if ($Golden) { $hostLines += 'NetGolden(1)'; $client += 'NetGolden(1)' }
     if ($CutDirect) { $hostLines += 'NetDirect(2)'; $client += 'NetDirect(2)' }
+    if ($SlowDirect) { $hostLines += 'NetDirect(3)'; $client += 'NetDirect(3)' }
     Write-DebugConf $Dev $hostLines
     Write-DebugConf $DevB $client
     Set-Windowed $Dev

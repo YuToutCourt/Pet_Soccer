@@ -197,14 +197,16 @@ class Server:
         self.stats["recv"] += 1
         lobby = self.lobby
 
-        if ptype in (P.PKT_INPUT, P.PKT_SNAP, P.PKT_BYE):
+        if ptype in (P.PKT_INPUT, P.PKT_SNAP, P.PKT_BYE, P.PKT_PING, P.PKT_PONG):
             # Paquet de match : recopié tel quel à l'autre joueur du salon. En liaison directe les deux jeux se
-            # les envoient sans passer par ici, et y reviennent si ce chemin casse.
+            # les envoient sans passer par ici, et y reviennent si ce chemin casse. La mesure du ping passe aussi par
+            # ici pendant une liaison directe : elle ne dit donc pas que le match se joue.
             session = lobby.by_addr.get(addr)
             if session is None or session.room is None:
                 return
             session.last_seen = now
-            lobby.match_packet(session, now)
+            if ptype not in (P.PKT_PING, P.PKT_PONG):
+                lobby.match_packet(session, now)
             peer = lobby.peer(session)
             if peer is not None:
                 session.room.relayed += 1

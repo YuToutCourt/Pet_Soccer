@@ -206,6 +206,14 @@ def test_rooms(port):
     check("les touches sont relayées tel quel", data == struct.pack(">IB", P.MAGIC, P.PKT_INPUT) + b"touches")
     c.match(P.PKT_INPUT, b"intrus")
     check("un joueur hors du salon n'est pas relayé", a.recv(P.PKT_INPUT) is None)
+    b.match(P.PKT_PING, b"ping")
+    data = a.recv(P.PKT_PING)
+    check("la mesure du ping de l'invité est relayée telle quelle", data == struct.pack(">IB", P.MAGIC, P.PKT_PING) + b"ping")
+    a.match(P.PKT_PONG, b"pong")
+    data = b.recv(P.PKT_PONG)
+    check("... et la réponse de l'hôte aussi", data == struct.pack(">IB", P.MAGIC, P.PKT_PONG) + b"pong")
+    c.match(P.PKT_PING, b"intrus")
+    check("... mais pas celle d'un joueur hors du salon", a.recv(P.PKT_PING) is None)
 
     b.new_socket()  # la box de l'invité change son port de sortie
     old_secret = b.secret
