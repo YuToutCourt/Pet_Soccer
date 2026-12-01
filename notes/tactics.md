@@ -149,6 +149,19 @@ sur S** (pas de nouvelle touche), pour **les deux équipes**, réglée **par le 
   `ThroughTurn` s de retard (il se retourne). Vaut pour **S** (le coéquipier visé avec les flèches) et pour
   l'IA. Le porteur IA sert un coureur tout frais avec la chance `AIThroughChance` toutes les 0,3 s
   (`ModMovement.AIThroughPass`, avant `AITeam.PassAndShotChance`).
+- **Correctifs du 2026-12-01** (signalés par l'utilisateur : passe en profondeur ratée vers un coéquipier proche,
+  ballon qui file en touche ou en sortie de but) :
+  - coéquipier à moins de `ThroughMinDist` (900) du passeur : passe dans les pieds, jamais dans la course ;
+  - cause de la sortie : le ballon file à vitesse constante (800 / 1200 / 1500) jusqu'au point visé et ne freine
+    (`Ball.fFrictionDeceleration`, 500/s²) qu'**après** ce point. Il roulait donc encore 600 à 2 200 unités derrière,
+    alors que le receveur s'arrêtait au point visé. Désormais `ThroughPoint` calcule le point de rencontre puis vise
+    **avant** lui, de la longueur du freinage. `Ball.KickTo` reconnaît ce tir (`ModMovement.KickSpeed`, point visé à
+    moins de 150 d'un calcul de moins de 2,5 s) et choisit la vitesse pour que le ballon arrive au rendez-vous à
+    `ThroughEndSpeed` (250, il s'arrête 60 unités plus loin). Le receveur court au point de rencontre, pas au point visé
+    (`ModMovement.ReceiverDest` dans `AIFootBaller.SetPassActive`) ; c'est vrai aussi pour l'équipe humaine tant qu'on
+    ne touche pas aux flèches. Une passe dans la course n'a plus d'erreur de passe longue (`ModTactics.LongPassError`).
+  - `DebugLog(1)` : `passe dans la course vers n<x> vitesse <avant> -> <après>`. Test IA contre IA (Polska-Holandia,
+    niveau 9, 2 × 150 s) : passe reconnue et ralentie, pas d'exception. À valider au clavier (passes sur **S**).
 - **Une-deux** (`ModMovement.OnPass`, dans `AIFootBaller.Pass`) : après une passe de moins de `GiveGoMaxDist`, le passeur
   repart vers l'avant (+0,12, au plus ligne + 0,06) avec la chance `GiveGo` de son rôle, pendant `GiveGoDuration` s. Une
   passe en retour lui arrive dans la course.

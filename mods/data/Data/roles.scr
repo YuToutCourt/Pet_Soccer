@@ -56,6 +56,8 @@
 !ThroughMargin(f)        // un adversaire qui arriverait plus de ThroughMargin s avant le coureur annule la passe dans la course
 !ThroughTurn(f)          // retard (secondes) d'un adversaire qui doit courir vers son propre but pour couper la passe
 !KickDelay(f)            // temps de la frappe ajoute au trajet du ballon
+!ThroughMinDist(f)       // coequipier plus proche que ca (unites du jeu) : passe dans les pieds, pas dans la course
+!ThroughEndSpeed(f)      // vitesse du ballon au point de rencontre d'une passe dans la course (il s'arrete peu apres)
 !AIThroughChance(f)      // chance qu'un porteur IA serve un coureur, tous les 0,3 s
 !GiveGoMaxDist(f)        // passe plus longue que ca : pas de une-deux
 !GiveGoDuration(f)       // duree de la course du une-deux
@@ -302,6 +304,8 @@ RunSpeed(0)
 ThroughLead(900)
 ThroughMargin(0.1)
 ThroughTurn(0.5)
+ThroughMinDist(900)
+ThroughEndSpeed(250)
 KickDelay(0.25)
 AIThroughChance(0.6)
 GiveGoMaxDist(1200)

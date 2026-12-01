@@ -35,6 +35,17 @@ class ModSupers {
    static float m_fDoubleSpread = 0.3F;
    static float m_fDoubleFoolChance = 50.0F;
    static float m_fDoubleTime = 2.5F;
+   // tir double en l'air : chance (%) et hauteur visée aux cages, en fraction de leur hauteur (au hasard entre min et max)
+   static float m_fDoubleLiftChance = 60.0F;
+   static float m_fDoubleHeightMin = 0.35F;
+   static float m_fDoubleHeightMax = 0.85F;
+   // ballon fou : nombre d'adversaires (hors gardien) écartés sans arrêter le zigzag, et distance de l'écart
+   static int m_nCrazyPushes = 2;
+   static float m_fCrazyPushDist = 250.0F;
+   // le gardien est écarté aussi, s'il est le premier touché
+   static boolean m_bCrazyPushKeeper = true;
+   // durée de la poussée (s), pour un glissé plutôt qu'une téléportation
+   static final float _PUSH_TIME = 0.2F;
    // secondes de possession par lettre de la jauge (Strategy.m_fSuperUpgradeTime) ; 0 = valeur du jeu (6)
    static float m_fFillTime = 10.0F;
    // autres sources de lettres (AddAction) : une lettre toutes les X actions de l'équipe ; 0 = source désactivée
@@ -69,6 +80,14 @@ class ModSupers {
    static float m_fCrazyT = 0.0F;
    static float m_fCrazySmoke = 0.0F;
    static int m_nCrazySound = -1;
+   // adversaires écartés par le ballon fou : poussée en cours (joueur, direction, distance restante)
+   static int m_nCrazyPushed = 0;
+   static AIFootBaller[] m_cPushFB = new AIFootBaller[4];
+   static Vector[] m_vPushDir = new Vector[4];
+   static float[] m_fPushLeft = new float[4];
+   // vitesse du ballon fou avant un contact, remise à l'image suivante (le choc physique l'a déviée)
+   static Vector m_vCrazyLastSpeed = null;
+   static boolean m_bCrazyRestore = false;
    // leurre du tir double (créé une fois par match)
    static MeshObject m_cDecoy = null;
    static Ball m_cDecoyBall = null;
@@ -127,6 +146,17 @@ class ModSupers {
             m_fDoubleFoolChance = key.GetFParam(0);
          } else if (key.Equals("DoubleTime")) {
             m_fDoubleTime = key.GetFParam(0);
+         } else if (key.Equals("DoubleLiftChance")) {
+            m_fDoubleLiftChance = key.GetFParam(0);
+         } else if (key.Equals("DoubleHeight")) {
+            m_fDoubleHeightMin = Math.max(0.0F, key.GetFParam(0));
+            m_fDoubleHeightMax = Math.max(m_fDoubleHeightMin, key.GetFParam(1));
+         } else if (key.Equals("CrazyPushes")) {
+            m_nCrazyPushes = Math.max(0, Math.min(m_cPushFB.length, key.GetIParam(0)));
+         } else if (key.Equals("CrazyPushDist")) {
+            m_fCrazyPushDist = Math.max(0.0F, key.GetFParam(0));
+         } else if (key.Equals("CrazyPushKeeper")) {
+            m_bCrazyPushKeeper = key.GetIParam(0) != 0;
          } else if (key.Equals("FillTime")) {
             m_fFillTime = Math.max(0.0F, key.GetFParam(0));
          } else if (key.Equals("ShotsPerLetter")) {
@@ -453,6 +483,7 @@ class ModSupers {
 
       UpdateCatchUp(fDelta);
       UpdateCrazy(b, fDelta);
+      UpdatePushes(fDelta);
       UpdateMagnet(b, fDelta);
       UpdateDecoy(b, fDelta);
    }
@@ -470,8 +501,19 @@ class ModSupers {
       }
 
       EndCrazy();
+      ClearPushes();
       EndDouble(false);
       m_fPrevTime = -1.0F;
+   }
+
+   static void ClearPushes() {
+      for (int i = 0; i < m_cPushFB.length; i++) {
+         m_cPushFB[i] = null;
+      }
+
+      m_nCrazyPushed = 0;
+      m_vCrazyLastSpeed = null;
+      m_bCrazyRestore = false;
    }
 
    // Ball.OnDestroy : fin du match, les objets du module disparaissent avec lui
@@ -488,10 +530,137 @@ class ModSupers {
       m_fPrevTime = -1.0F;
    }
 
-   // Ball.OnCollisionFullInfo : le ballon fou s'arrête de zigzaguer au premier contact
-   static void OnBallHit() {
-      if (m_cCrazyTeam != null) {
-         EndCrazy();
+   // Ball.OnCollisionFullInfo : un adversaire de champ touché par le ballon fou est écarté (CrazyPushes premiers),
+   // le contact est alors ignoré (true) ; tout autre contact arrête le zigzag
+   static boolean OnBallHit(ControlObject obj) {
+      if (m_cCrazyTeam == null) {
+         return false;
+      }
+
+      if (obj instanceof AIFootBaller && CanPush((AIFootBaller)obj)) {
+         PushAway((AIFootBaller)obj, GameField.m_cBall);
+         m_bCrazyRestore = m_vCrazyLastSpeed != null;
+         return true;
+      }
+
+      if (obj instanceof AIFootBaller && IsPushed((AIFootBaller)obj)) {
+         // déjà écarté : il glisse encore, on ne s'arrête pas sur lui
+         m_bCrazyRestore = m_vCrazyLastSpeed != null;
+         return true;
+      }
+
+      EndCrazy();
+      return false;
+   }
+
+   static boolean IsPushed(AIFootBaller fb) {
+      for (int i = 0; i < m_nCrazyPushed; i++) {
+         if (m_cPushFB[i] == fb) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   static boolean CanPush(AIFootBaller fb) {
+      return m_nCrazyPushed < m_nCrazyPushes
+         && fb.m_cTeam != m_cCrazyTeam
+         // le gardien n'est écarté que si personne ne l'a été avant lui
+         && (!fb.IsGoalKeeper() || m_bCrazyPushKeeper && m_nCrazyPushed == 0)
+         && !fb.IsReferee()
+         && !IsPushed(fb);
+   }
+
+   // écarte le joueur de la trajectoire, sur le côté où il se trouve déjà
+   static void PushAway(AIFootBaller fb, Ball b) {
+      Vector vPos = fb.GetPosition();
+      Vector vBall = b.GetPosition();
+      float fSide = (vPos.fX - vBall.fX) * m_vCrazySide.fX + (vPos.fZ - vBall.fZ) * m_vCrazySide.fZ;
+      float fSign;
+      if (Math.abs(fSide) > 1.0F) {
+         fSign = fSide > 0.0F ? 1.0F : -1.0F;
+      } else {
+         // pile sur la ligne : du côté opposé au virage en cours
+         fSign = -m_fCrazySign;
+      }
+
+      // au bord du terrain, pousser vers l'intérieur (les lignes de touche sont en coordonnées terrain)
+      float fEndX = GameField.WorldToField(vPos).fX + m_vCrazySide.fX * fSign * m_fCrazyPushDist;
+      if (fEndX > GameField.GetLineOutTopPos() - 50.0F || fEndX < GameField.GetLineOutBottomPos() + 50.0F) {
+         fSign = -fSign;
+      }
+
+      int i = m_nCrazyPushed++;
+      m_cPushFB[i] = fb;
+      m_vPushDir[i] = new Vector(m_vCrazySide.fX * fSign, 0.0F, m_vCrazySide.fZ * fSign);
+      m_fPushLeft[i] = m_fCrazyPushDist;
+      fb.ExecuteFX("FXHit", vBall);
+      b.PlayBounceSound(0);
+      Log("ballon fou : " + fb + " ecarte (" + m_nCrazyPushed + "/" + m_nCrazyPushes + ")");
+   }
+
+   // glissé des joueurs écartés ; continue même si le zigzag s'est arrêté entre-temps
+   static void UpdatePushes(float fDelta) {
+      float fSpeed = m_fCrazyPushDist / _PUSH_TIME;
+      for (int i = 0; i < m_nCrazyPushed; i++) {
+         if (m_cPushFB[i] == null || m_fPushLeft[i] <= 0.0F) {
+            continue;
+         }
+
+         float fStep = Math.min(m_fPushLeft[i], fSpeed * fDelta);
+         m_fPushLeft[i] -= fStep;
+         // en coordonnées terrain (simple translation du monde) pour rester entre les lignes de touche
+         Vector vPos = new Vector(m_cPushFB[i].GetPosition());
+         float fOffX = vPos.fX - GameField.WorldToField(vPos).fX;
+         float fFieldX = vPos.fX - fOffX + m_vPushDir[i].fX * fStep;
+         fFieldX = Math.max(GameField.GetLineOutBottomPos() + 30.0F, Math.min(GameField.GetLineOutTopPos() - 30.0F, fFieldX));
+         vPos.fX = fFieldX + fOffX;
+         vPos.fZ += m_vPushDir[i].fZ * fStep;
+         m_cPushFB[i].SetPosition(vPos);
+      }
+   }
+
+   // repère les adversaires sur le chemin du ballon (prochain 0,1 s) avant qu'ils ne le contrôlent
+   static void PushOnPath(Ball b, Vector vVel) {
+      if (m_nCrazyPushed >= m_nCrazyPushes) {
+         return;
+      }
+
+      Team cOpp = GetTeam(1 - (m_cCrazyTeam.m_nSide & 1));
+      if (cOpp == null) {
+         return;
+      }
+
+      Vector vBall = b.GetPosition();
+      float fAX = vVel.fX * 0.1F;
+      float fAZ = vVel.fZ * 0.1F;
+      float fLen2 = fAX * fAX + fAZ * fAZ;
+      for (int i = 0; i < cOpp.GetFootBallerCount() && m_nCrazyPushed < m_nCrazyPushes; i++) {
+         AIFootBaller fb = (AIFootBaller)cOpp.GetFootBaller(i);
+         if (!CanPush(fb)) {
+            continue;
+         }
+
+         Vector vPos = fb.GetPosition();
+         float fPX = vPos.fX - vBall.fX;
+         float fPZ = vPos.fZ - vBall.fZ;
+         float fT = fLen2 > 0.0F ? Math.max(0.0F, Math.min(1.0F, (fPX * fAX + fPZ * fAZ) / fLen2)) : 0.0F;
+         float fDX = fPX - fAX * fT;
+         float fDZ = fPZ - fAZ * fT;
+         float fR;
+         float fReach;
+         if (fb.IsGoalKeeper()) {
+            fR = ETeams.GetKeeperCatchDistance(fb) * 1.2F;
+            fReach = ETeams.GetKeeperReach(fb) + 20.0F;
+         } else {
+            fR = fb.GetReceiveDistance() * 1.2F;
+            fReach = fb.fHeight;
+         }
+
+         if (fDX * fDX + fDZ * fDZ <= fR * fR && vBall.fY <= vPos.fY + fReach + b.fBallRadius * 2.0F) {
+            PushAway(fb, b);
+         }
       }
    }
 
@@ -629,6 +798,11 @@ class ModSupers {
 
    // tir réel vers vDest ; le gardien adverse plonge vers vGKDest (null = vers le vrai tir)
    static void Shoot(AIFootBaller fb, Vector vDest, Vector vGKDest) {
+      Shoot(fb, vDest, vGKDest, false);
+   }
+
+   // bLift : tir en l'air (Ball.KickToLob), vDest.fY donne la hauteur visée aux cages
+   static void Shoot(AIFootBaller fb, Vector vDest, Vector vGKDest, boolean bLift) {
       Ball b = GameField.m_cBall;
       AIFootBaller.Shot cShot = new AIFootBaller.Shot();
       cShot.m_vStartPos = fb.GetPosition();
@@ -637,7 +811,7 @@ class ModSupers {
       // Ball.KickTo tire du m_cShot du tireur la description du tir donnée au gardien
       fb.m_cShot = cShot;
       GameField.m_fDistToDest = vDest.Distance(fb.GetPositionVectorVolatile());
-      AIFootBaller.Shot cDefence = b.KickTo(vDest, true, false);
+      AIFootBaller.Shot cDefence = bLift ? b.KickToLob(vDest, true) : b.KickTo(vDest, true, false);
       fb.m_cShot = null;
       if (cDefence != null && vGKDest != null) {
          cDefence.m_vDest.fX = vGKDest.fX;
@@ -671,6 +845,7 @@ class ModSupers {
       m_fCrazySign = GameObject.RandomInt(2) == 0 ? -1.0F : 1.0F;
       m_fCrazyZigLeft = 0.0F;
       NextCrazyZig(0.5F);
+      ClearPushes();
       m_fCrazyT = 0.0F;
       m_fCrazySmoke = 0.0F;
       m_cCrazyTeam = fb.m_cTeam;
@@ -717,6 +892,13 @@ class ModSupers {
       }
 
       Vector vSpeed = b.GetSpeedVectorVolatile();
+      if (m_bCrazyRestore && m_vCrazyLastSpeed != null) {
+         // un adversaire vient d'être écarté : on oublie le rebond physique
+         m_bCrazyRestore = false;
+         vSpeed = m_vCrazyLastSpeed;
+         b.SetFallSpeed(Vector.Zero);
+      }
+
       float fForward = vSpeed.fX * m_vCrazyDir.fX + vSpeed.fZ * m_vCrazyDir.fZ;
       if (fForward < 300.0F) {
          EndCrazy();
@@ -737,7 +919,10 @@ class ModSupers {
       float fTarget = m_fCrazySign * m_fCrazyZigAmp * fEnv;
       float fSide = (fTarget - fOff) / Math.max(m_fCrazyZigLeft, 0.05F);
       fSide = Math.max(-fForward, Math.min(fForward, fSide));
-      b.SetSpeed(new Vector(m_vCrazyDir.fX * fForward + m_vCrazySide.fX * fSide, 0.0F, m_vCrazyDir.fZ * fForward + m_vCrazySide.fZ * fSide));
+      Vector vNew = new Vector(m_vCrazyDir.fX * fForward + m_vCrazySide.fX * fSide, 0.0F, m_vCrazyDir.fZ * fForward + m_vCrazySide.fZ * fSide);
+      m_vCrazyLastSpeed = new Vector(vNew);
+      b.SetSpeed(vNew);
+      PushOnPath(b, vNew);
       m_fCrazySmoke -= fDelta;
       if (m_fCrazySmoke <= 0.0F) {
          m_fCrazySmoke = _SMOKE_PERIOD;
@@ -760,8 +945,18 @@ class ModSupers {
       Vector vFake = new Vector(vGate);
       vFake.fX -= fSign * fWidth * m_fDoubleSpread;
       boolean bFooled = GameObject.RandomFloat(100.0F) < m_fDoubleFoolChance;
+      // pas toujours au ras du sol : les deux ballons montent à la même hauteur (le leurre copie le vrai)
+      boolean bLift = GameObject.RandomFloat(100.0F) < m_fDoubleLiftChance && GameField.m_fGateHeight > 0.0F;
+      float fHeight = 0.0F;
+      if (bLift) {
+         fHeight = GameField.m_fGateHeight
+            * (m_fDoubleHeightMin + GameObject.RandomFloat(Math.max(0.0F, m_fDoubleHeightMax - m_fDoubleHeightMin)));
+         vReal.fY = b.TerrainHeight(vReal.fX, vReal.fZ) + fHeight;
+         vFake.fY = b.TerrainHeight(vFake.fX, vFake.fZ) + fHeight;
+      }
+
       Vector vStart = b.GetPosition();
-      Shoot(fb, vReal, bFooled ? vFake : null);
+      Shoot(fb, vReal, bFooled ? vFake : null, bLift);
       Vector vSpeed = b.GetSpeedVectorVolatile();
       float fSpeed = (float)Math.sqrt(vSpeed.fX * vSpeed.fX + vSpeed.fZ * vSpeed.fZ);
       if (!ShowDecoy(b, vStart)) {
@@ -779,7 +974,8 @@ class ModSupers {
          m_nDecoySound = m_cDecoy.AttachSound(_DOUBLE_SOUND);
       }
 
-      Log("tir double : gardien trompe " + bFooled + ", vitesse " + fSpeed + ", echelle du leurre " + m_fDecoyScale);
+      Log("tir double : gardien trompe " + bFooled + ", en l'air " + bLift + " (" + fHeight + "), vitesse " + fSpeed
+         + ", echelle du leurre " + m_fDecoyScale);
    }
 
    // crée le leurre au premier tir double du match, puis le place sur le ballon
@@ -836,7 +1032,7 @@ class ModSupers {
       EndEffect(t);
    }
 
-   // le leurre file en ligne droite au ras du sol et disparaît en franchissant la ligne de but
+   // le leurre file en ligne droite à la même hauteur que le vrai ballon et disparaît en franchissant la ligne de but
    static void UpdateDecoy(Ball b, float fDelta) {
       if (m_cDoubleTeam == null || m_cDecoy == null) {
          return;
@@ -846,7 +1042,13 @@ class ModSupers {
       float fStep = m_vDecoyVel.Len() * fDelta;
       m_vDecoyPos.fX += m_vDecoyVel.fX * fDelta;
       m_vDecoyPos.fZ += m_vDecoyVel.fZ * fDelta;
-      m_vDecoyPos.fY = b.TerrainHeight(m_vDecoyPos.fX, m_vDecoyPos.fZ) + b.fBallRadius;
+      float fLift = b.fBallRadius;
+      if (!b.HasOwner()) {
+         Vector vBall = b.GetPosition();
+         fLift = Math.max(fLift, vBall.fY - b.TerrainHeight(vBall.fX, vBall.fZ));
+      }
+
+      m_vDecoyPos.fY = b.TerrainHeight(m_vDecoyPos.fX, m_vDecoyPos.fZ) + fLift;
       m_cDecoy.SetPosition(m_vDecoyPos);
       if (fStep > 0.0F && b.fBallRadius > 0.0F) {
          Vector vDir = new Vector(m_vDecoyVel);

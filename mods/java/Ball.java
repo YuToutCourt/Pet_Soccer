@@ -1041,6 +1041,8 @@ public class Ball extends FieldObject {
       float fPower = Strategy.CalcSpeed(GameField.m_fDistToDest);
       if (this.IsSuperShot()) {
          fPower = this.fSuperShotPowerMul * this.fMaxKickSpeed;
+      } else {
+         fPower = ModMovement.KickSpeed(fPower, vNewPos, bShoot); // [mod] passe dans la course : le ballon freine au rendez-vous
       }
 
       AIFootBaller.Shot cDefence = null;
@@ -1196,7 +1198,11 @@ public class Ball extends FieldObject {
    public void OnCollisionFullInfo(ControlObject obj, Vector vPoint, Vector vNormal) {
       this.ClearDestReached();
       if (obj != null) {
-         ModSupers.OnBallHit(); // [mod] le ballon fou cesse de zigzaguer au premier contact
+         // [mod] ballon fou : les premiers adversaires touchés sont écartés et le zigzag continue ; sinon il s'arrête
+         if (ModSupers.OnBallHit(obj)) {
+            return;
+         }
+
          if ((!(obj instanceof FootBaller) || obj != this.m_cPrevOwner) && this.m_cPrevOwner != null) {
             this.m_cPrevOwner.m_bLastBallTouched = false;
          }

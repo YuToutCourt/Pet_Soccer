@@ -1477,7 +1477,7 @@ class ModTactics {
    // appelé au début d'AIFootBaller.Pass : une passe longue en jeu courant arrive un peu à côté du point visé
    static Vector LongPassError(AIFootBaller cFB, Vector vDest) {
       Load();
-      if (m_fLongPassError <= 0.0F || vDest == null || !AIMatch.IsMatchState(0) || cFB.IsGoalKeeper()) {
+      if (m_fLongPassError <= 0.0F || vDest == null || !AIMatch.IsMatchState(0) || cFB.IsGoalKeeper() || ModMovement.IsThroughAim(vDest)) {
          return vDest;
       }
 

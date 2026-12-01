@@ -477,7 +477,7 @@ public class AIFootBaller extends FootBaller {
       AITeam cTeam = (AITeam)super.m_cTeam;
       cTeam.SetActive(cFBaller);
       cFBaller.SetPassDest();
-      this.m_cAISystem.RequestEvent(cFBaller, 2, GameField.GetDestPos());
+      this.m_cAISystem.RequestEvent(cFBaller, 2, ModMovement.ReceiverDest(cFBaller, GameField.GetDestPos())); // [mod] passe dans la course : au rendez-vous
    }
 
    void SetReactType(String sType) {

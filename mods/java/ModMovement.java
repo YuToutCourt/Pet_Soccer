@@ -38,6 +38,17 @@ class ModMovement {
    private static float m_fThroughMargin = 0.1F; // un défenseur peut arriver jusqu'à ce temps avant le coureur (il doit se retourner)
    private static float m_fThroughTurn = 0.5F; // retard d'un défenseur qui doit se retourner
    private static float m_fKickDelay = 0.25F;
+   private static float m_fThroughMinDist = 900.0F; // coéquipier plus proche : passe dans les pieds, pas dans la course
+   private static float m_fThroughEndSpeed = 250.0F; // vitesse du ballon au point de rencontre (il s'arrête peu après)
+   // passes dans la course calculées (Strategy.ChosePassPosition), reconnues au tir par leur point visé
+   private static Vector[] m_tPendAim = new Vector[4];
+   private static Vector[] m_tPendMeet = new Vector[4];
+   private static AIFootBaller[] m_tPendFB = new AIFootBaller[4];
+   private static float[] m_fPendTime = new float[4];
+   // dernière passe dans la course tirée : le receveur va au rendez-vous (AIFootBaller.SetPassActive)
+   private static AIFootBaller m_cMeetFB = null;
+   private static Vector m_vMeet = null;
+   private static float m_fMeetTime = -100.0F;
    private static float m_fAIThroughChance = 0.6F;
    private static float m_fGiveGoMaxDist = 1200.0F;
    private static float m_fGiveGoDuration = 1.6F;
@@ -103,6 +114,10 @@ class ModMovement {
             m_fThroughMargin = key.GetFParam(0);
          } else if (key.Equals("ThroughTurn")) {
             m_fThroughTurn = key.GetFParam(0);
+         } else if (key.Equals("ThroughMinDist")) {
+            m_fThroughMinDist = key.GetFParam(0);
+         } else if (key.Equals("ThroughEndSpeed")) {
+            m_fThroughEndSpeed = key.GetFParam(0);
          } else if (key.Equals("KickDelay")) {
             m_fKickDelay = key.GetFParam(0);
          } else if (key.Equals("AIThroughChance")) {
@@ -140,6 +155,13 @@ class ModMovement {
       if (SoccerModule.m_cMatch != m_cMatch) {
          m_cMatch = SoccerModule.m_cMatch;
          m_tStates.clear();
+         m_cMeetFB = null;
+
+         for (int i = 0; i < m_tPendAim.length; i++) {
+            m_tPendAim[i] = null;
+            m_tPendFB[i] = null;
+         }
+
          m_fNextAIThrough[0] = m_fNextAIThrough[1] = -100.0F;
       }
 
@@ -560,10 +582,22 @@ class ModMovement {
       vDir.Normalize();
       float fSpeed = RunSpeed();
       Vector vPasser = cPasser.GetPosition();
+      // coéquipier proche : passe dans les pieds (une passe devant lui partait trop loin et se perdait)
+      if (Dist2D(vPasser, vRunner) < m_fThroughMinDist) {
+         return null;
+      }
+
+      // Le ballon file à vitesse constante jusqu'au point visé, puis freine (Ball.UpdateSpeed). On vise donc un point
+      // avant la rencontre, à une vitesse qui le fait mourir dans la course du coureur (Ball.KickTo -> KickSpeed).
+      float fA = Friction();
+      float fEnd = m_fThroughEndSpeed;
       Vector v = null;
+      float fBallV = 0.0F;
+      float fRoll = 0.0F;
+      float fL = 0.0F;
       float t = 0.5F;
 
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < 4; i++) {
          float fLead = Math.min(fSpeed * t, m_fThroughLead);
          v = new Vector(vRunner);
          v.fX = v.fX + vDir.fX * fLead;
@@ -573,8 +607,12 @@ class ModMovement {
             v.fZ = ZOf(nSide, 0.9F);
          }
 
-         float d = Dist2D(vPasser, v);
-         t = d / Strategy.CalcSpeed(d) + m_fKickDelay;
+         fL = Math.max(Dist2D(vPasser, v), 1.0F);
+         // vitesse d'une passe de cette longueur, bornée pour que le freinage tienne dans les 3/4 du trajet
+         fBallV = Math.min(Strategy.CalcSpeed(fL), (float)Math.sqrt(fEnd * fEnd + 2.0F * fA * 0.75F * fL));
+         fBallV = Math.max(fBallV, fEnd + 50.0F);
+         fRoll = (fBallV * fBallV - fEnd * fEnd) / (2.0F * fA);
+         t = (fL - fRoll) / fBallV + (fBallV - fEnd) / fA + m_fKickDelay;
       }
 
       // le coureur doit arriver avant tout adversaire (gardien compris)
@@ -591,7 +629,113 @@ class ModMovement {
       }
 
       v.fY = vRunner.fY;
-      return v;
+      // point visé par le tir : avant la rencontre, de la longueur du freinage
+      Vector vAim = new Vector(vPasser);
+      float k = (fL - fRoll) / fL;
+      vAim.fX = vAim.fX + (v.fX - vPasser.fX) * k;
+      vAim.fZ = vAim.fZ + (v.fZ - vPasser.fZ) * k;
+      vAim.fY = vRunner.fY;
+      AddPending(vAim, v, cDest, fNow);
+
+      return vAim;
+   }
+
+   // ---------------------------------------------------------------- passe dans la course : ballon freiné, receveur au rendez-vous
+
+   private static float Friction() {
+      Ball b = GameField.m_cBall;
+      return b != null && b.fFrictionDeceleration > 0.0F ? b.fFrictionDeceleration : 500.0F;
+   }
+
+   private static void AddPending(Vector vAim, Vector vMeet, AIFootBaller cDest, float fNow) {
+      // remplace l'entrée la plus ancienne (une passe IA peut partir un peu après le calcul)
+      int n = -1;
+      for (int i = 0; i < m_tPendAim.length && n < 0; i++) {
+         if (m_tPendAim[i] == null) {
+            n = i;
+         }
+      }
+
+      if (n < 0) {
+         n = 0;
+         for (int i = 1; i < m_tPendAim.length; i++) {
+            if (m_fPendTime[i] < m_fPendTime[n]) {
+               n = i;
+            }
+         }
+      }
+
+      m_tPendAim[n] = new Vector(vAim);
+      m_tPendMeet[n] = new Vector(vMeet);
+      m_tPendFB[n] = cDest;
+      m_fPendTime[n] = fNow;
+   }
+
+   private static int FindPending(Vector vAim) {
+      float fNow = Now();
+      int nBest = -1;
+      float fBest = 150.0F;
+
+      for (int i = 0; i < m_tPendAim.length; i++) {
+         if (m_tPendAim[i] != null) {
+            float fAge = fNow - m_fPendTime[i];
+            if (fAge < 0.0F || fAge > 2.5F) {
+               m_tPendAim[i] = null;
+            } else {
+               float d = Dist2D(vAim, m_tPendAim[i]);
+               if (d < fBest) {
+                  fBest = d;
+                  nBest = i;
+               }
+            }
+         }
+      }
+
+      return nBest;
+   }
+
+   // ModTactics.LongPassError : une passe dans la course garde sa précision (l'erreur l'envoyait souvent dehors)
+   static boolean IsThroughAim(Vector vAim) {
+      return IsEnabled() && vAim != null && FindPending(vAim) >= 0;
+   }
+
+   // Ball.KickTo : vitesse d'une passe dans la course = elle arrive à ThroughEndSpeed au point de rencontre
+   static float KickSpeed(float fPower, Vector vAim, boolean bShoot) {
+      m_cMeetFB = null;
+      if (bShoot || !IsEnabled() || vAim == null || !AIMatch.IsMatchState(0)) {
+         return fPower;
+      }
+
+      int n = FindPending(vAim);
+      if (n < 0) {
+         return fPower;
+      }
+
+      Vector vMeet = m_tPendMeet[n];
+      AIFootBaller cFB = m_tPendFB[n];
+      m_tPendAim[n] = null;
+      float fEnd = m_fThroughEndSpeed;
+      float fV = (float)Math.sqrt(fEnd * fEnd + 2.0F * Friction() * Dist2D(vAim, vMeet));
+      m_cMeetFB = cFB;
+      m_vMeet = vMeet;
+      m_fMeetTime = Now();
+      if (ModTactics.IsDebug()) {
+         GameObject.CrashLog("[mod] " + cFB.m_cTeam.m_sName + " passe dans la course vers n" + cFB.m_nNumberInTeam + " vitesse " + (int)fPower + " -> " + (int)fV + "\n");
+      }
+
+      return fV;
+   }
+
+   // AIFootBaller.SetPassActive : le receveur d'une passe dans la course court au point de rencontre
+   static Vector ReceiverDest(AIFootBaller cFB, Vector vDefault) {
+      if (cFB != null && cFB == m_cMeetFB && m_vMeet != null) {
+         float fAge = Now() - m_fMeetTime;
+         if (fAge >= 0.0F && fAge < 0.5F) {
+            return new Vector(m_vMeet);
+         }
+      }
+
+      return vDefault;
    }
 
    // AITeam : le porteur IA sert un coureur dans sa course (à la place de sa décision de passe habituelle)

@@ -25,6 +25,11 @@
 !CatchUpPerGoal(f)
 !CatchUpMax(f)
 !GoalLetter(i)
+!DoubleLiftChance(f)
+!DoubleHeight(f,f)
+!CrazyPushes(i)
+!CrazyPushDist(f)
+!CrazyPushKeeper(i)
 
 // Remplissage de la jauge : secondes de possession par lettre (5 lettres = 1 super).
 // Jeu d'origine : 6 (30 s pour un super). 0 = garder la valeur du jeu. Vaut pour les deux equipes.
@@ -76,6 +81,12 @@ CrazyFrequency(2.5)
 CrazyAim(0.25)
 // duree maximale du zigzag
 CrazyTime(3)
+// adversaires (hors gardien) ecartes sur le cote sans arreter le zigzag ; le suivant l arrete (0 = comme avant)
+CrazyPushes(2)
+// distance de l ecart
+CrazyPushDist(250)
+// 1 = le gardien est ecarte aussi, mais seulement si personne ne l a ete avant lui
+CrazyPushKeeper(1)
 
 // Aimant : les ballons libres (ou touches en dernier par l'adversaire) filent vers le joueur le plus proche.
 MagnetTime(6)
@@ -88,8 +99,13 @@ MagnetMinSpeed(600)
 
 // Tir double : le vrai ballon d'un cote, un leurre de l'autre.
 // ecart de chaque ballon au centre des cages, en fraction de leur largeur
-DoubleSpread(0.3)
+DoubleSpread(0.25)
 // chance (%) que le gardien plonge vers le leurre
 DoubleFoolChance(50)
 // duree de vie maximale du leurre
 DoubleTime(2.5)
+// chance (%) que le tir parte en l air (les deux ballons a la meme hauteur), sinon au ras du sol
+DoubleLiftChance(60)
+// hauteur visee aux cages, en fraction de leur hauteur : au hasard entre min et max
+DoubleHeight(0.3, 0.65)
+
