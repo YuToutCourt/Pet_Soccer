@@ -62,13 +62,6 @@ const SCREENS = [
   { src: "menu.jpg", label: "Menu principal avec ton rang" },
 ];
 
-const STEPS = [
-  { title: "Télécharge le zip", text: "Le bouton en haut de la page récupère la dernière version." },
-  { title: "Décompresse tout", text: "Ferme le jeu, puis extrais tout le zip dans un dossier." },
-  { title: "Lance Installer.bat", text: "Il trouve le dossier du jeu (ou te le demande) et garde une copie des fichiers d'origine." },
-  { title: "Joue !", text: "Lance le jeu comme d'habitude, puis bouton « en ligne » au menu principal." },
-];
-
 export default function Home() {
   return (
     <div className="space-y-20">
@@ -158,27 +151,14 @@ export default function Home() {
       {/* --- Installation --- */}
       <section id="installation">
         <SectionTitle sub="Deux minutes, et tu es sur le terrain.">Installation</SectionTitle>
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="card relative p-5 pt-7">
-              <span className="btn-pill absolute -top-4 left-5 size-10 text-xl">{i + 1}</span>
-              <h3 className="title-game text-lg">{s.title}</h3>
-              <p className="mt-1 text-sm text-ink-dim">{s.text}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-4 grid gap-3 text-sm text-ink-dim sm:grid-cols-3">
-          <p className="rounded-2xl border border-line bg-black/15 p-4">
-            <strong className="text-ink">Windows bloque le script ?</strong> « Informations complémentaires » puis « Exécuter quand même ».
-            Le script est lisible : ouvre <code className="text-gold-100">install.ps1</code> dans le Bloc-notes.
-          </p>
-          <p className="rounded-2xl border border-line bg-black/15 p-4">
-            <strong className="text-ink">Mise à jour :</strong> relance <code className="text-gold-100">Installer.bat</code> du nouveau zip, tes sauvegardes sont gardées.
-          </p>
-          <p className="rounded-2xl border border-line bg-black/15 p-4">
-            <strong className="text-ink">Désinstallation :</strong> <code className="text-gold-100">Desinstaller.bat</code> remet le jeu exactement comme avant.
-          </p>
-        </div>
+        <video
+          src="/video/tuto_pet_soccer.mp4"
+          controls
+          muted
+          playsInline
+          preload="metadata"
+          className="aspect-video w-full rounded-2xl border border-line bg-black"
+        />
       </section>
 
       {/* --- Aperçu des stats --- */}
