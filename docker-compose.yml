@@ -1,4 +1,5 @@
-# Pet Soccer en ligne : base Postgres, serveur de jeu (server/, UDP 7777) et site (web/, Next.js : présentation du mod, téléchargement, stats).
+# Pet Soccer en ligne : base Postgres, serveur de jeu (server/, UDP 7777), site (web/, Next.js : présentation du mod,
+# téléchargement, stats) et bot Discord (discord_bot/).
 #
 #   cp .env.example .env        # puis mettre un vrai mot de passe dans .env
 #   docker compose up -d --build
@@ -57,6 +58,29 @@ services:
     depends_on:
       game:
         condition: service_started
+
+  # Bot Discord (dossier discord_bot/), en lecture seule sur la base. Lancé seulement avec COMPOSE_PROFILES=discord
+  # dans .env (et DISCORD_TOKEN).
+  discord:
+    profiles: [discord]
+    build: ./discord_bot
+    container_name: pet-soccer-discord
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://pet-soccer@postgres:5432/pet-soccer
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      DISCORD_TOKEN: ${DISCORD_TOKEN:-}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      RESULTS_CHANNELS: ${RESULTS_CHANNELS:-}
+      RESULTS_KINDS: ${RESULTS_KINDS:-ranked,league}
+      SITE_URL: ${SITE_URL:-}
+      IMG_DIR: /app/img
+    volumes:
+      # logos d'équipe et badges de rang, envoyés une fois comme émojis du bot
+      - ./web/public/img:/app/img:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   pet_soccer_postgres_data:
