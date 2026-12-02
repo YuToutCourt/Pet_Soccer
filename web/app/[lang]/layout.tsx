@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Lilita_One, Nunito } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
-import { DiscordBadge, DiscordIcon, DISCORD_URL } from "@/components/Discord";
+import { DiscordIcon, DISCORD_URL } from "@/components/Discord";
 import LangSwitch, { LangSwitchView } from "@/components/LangSwitch";
 import LogoOnline from "@/components/LogoOnline";
 import NavLinks, { NavLinksView } from "@/components/NavLinks";
@@ -98,7 +98,6 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
               <Suspense fallback={<LangSwitchView lang={lang} path="/" />}>
                 <LangSwitch />
               </Suspense>
-              <DiscordBadge lang={lang} />
             </div>
           </div>
         </header>
