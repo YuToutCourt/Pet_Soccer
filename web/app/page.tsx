@@ -112,6 +112,19 @@ export default function Home() {
         <Totals />
       </Suspense>
 
+      {/* --- Installation --- */}
+      <section id="installation">
+        <SectionTitle sub="Deux minutes, et tu es sur le terrain.">Installation</SectionTitle>
+        <video
+          src="/video/tuto_pet_soccer.mp4"
+          controls
+          muted
+          playsInline
+          preload="metadata"
+          className="aspect-video w-full rounded-2xl border border-line bg-black"
+        />
+      </section>
+
       {/* --- Fonctionnalités --- */}
       <section>
         <SectionTitle sub="Tout ce que le mod ajoute au jeu d'origine.">Ce que le mod ajoute</SectionTitle>
@@ -146,19 +159,6 @@ export default function Home() {
             </figure>
           ))}
         </div>
-      </section>
-
-      {/* --- Installation --- */}
-      <section id="installation">
-        <SectionTitle sub="Deux minutes, et tu es sur le terrain.">Installation</SectionTitle>
-        <video
-          src="/video/tuto_pet_soccer.mp4"
-          controls
-          muted
-          playsInline
-          preload="metadata"
-          className="aspect-video w-full rounded-2xl border border-line bg-black"
-        />
       </section>
 
       {/* --- Aperçu des stats --- */}
