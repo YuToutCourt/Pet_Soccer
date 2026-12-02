@@ -3,14 +3,27 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Empty, KindTabs, MatchLine, PageSkeleton, Pagination } from "@/components/ui";
 import { fmtDay, nowSec, parseKind } from "@/lib/game";
+import { count, dict, href as langHref, type PluralForms } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
 import { getMatches, type MatchRow } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Matchs" };
+const T = dict(
+  { title: "Matchs", matches: { one: "match", other: "matchs" } as PluralForms, empty: "Aucun match pour le moment." },
+  {
+    en: { title: "Matches", matches: { one: "match", other: "matches" } as PluralForms, empty: "No matches yet." },
+    pl: { title: "Mecze", matches: { one: "mecz", few: "mecze", many: "meczów", other: "meczu" }, empty: "Na razie brak meczów." },
+  },
+);
 
-export default function Page({ searchParams }: PageProps<"/matches">) {
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: T[await getLang()].title };
+}
+
+export default async function Page({ searchParams }: PageProps<"/[lang]/matches">) {
+  const t = T[await getLang()];
   return (
     <div className="space-y-6">
-      <h1 className="title-game text-4xl">Matchs</h1>
+      <h1 className="title-game text-4xl">{t.title}</h1>
       <Suspense fallback={<PageSkeleton />}>
         <MatchList searchParams={searchParams} />
       </Suspense>
@@ -18,8 +31,10 @@ export default function Page({ searchParams }: PageProps<"/matches">) {
   );
 }
 
-async function MatchList({ searchParams }: { searchParams: PageProps<"/matches">["searchParams"] }) {
+async function MatchList({ searchParams }: { searchParams: PageProps<"/[lang]/matches">["searchParams"] }) {
   await connection();
+  const lang = await getLang();
+  const t = T[lang];
   const sp = await searchParams;
   const kind = parseKind(sp.kind);
   const page = Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1;
@@ -29,7 +44,7 @@ async function MatchList({ searchParams }: { searchParams: PageProps<"/matches">
   // regroupés par jour
   const days: { day: string; rows: MatchRow[] }[] = [];
   for (const m of res.rows) {
-    const day = fmtDay(m.played);
+    const day = fmtDay(m.played, lang);
     if (days.at(-1)?.day !== day) days.push({ day, rows: [] });
     days.at(-1)!.rows.push(m);
   }
@@ -39,17 +54,18 @@ async function MatchList({ searchParams }: { searchParams: PageProps<"/matches">
     if (kind) q.set("kind", kind);
     if (p > 1) q.set("p", String(p));
     const s = q.toString();
-    return s ? `/matches?${s}` : "/matches";
+    const base = langHref(lang, "/matches");
+    return s ? `${base}?${s}` : base;
   };
 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <KindTabs base="/matches" kind={kind} />
-        <span className="text-sm font-bold text-ink-muted tabular">{res.total.toLocaleString("fr-FR")} matchs</span>
+        <span className="text-sm font-bold text-ink-muted tabular">{count(lang, res.total, t.matches)}</span>
       </div>
       {res.rows.length === 0 ? (
-        <div className="card"><Empty>Aucun match pour le moment.</Empty></div>
+        <div className="card"><Empty>{t.empty}</Empty></div>
       ) : (
         <div className="space-y-6">
           {days.map((d) => (

@@ -27,5 +27,10 @@ Service `web` de `docker-compose.yml` : image construite depuis ce dossier (`out
 - `lib/release.ts` : version, taille et téléchargements lus sur l'API GitHub (gardés 1 h en mémoire).
 - Chaque page affiche une coquille statique et ses données en streaming dans un `<Suspense>`, après `connection()`
   (obligatoire avec Cache Components).
+- Langues : français, anglais, polonais. Toutes les pages sont sous `app/[lang]/` (`/fr`, `/en`, `/pl`) ; `proxy.ts`
+  redirige une adresse sans langue vers le cookie `lang`, sinon la langue du navigateur, sinon le français. Les textes
+  sont à côté de leur composant (`const T = dict({ fr }, { en, pl })`, `lib/i18n.ts`) ; le vocabulaire du jeu (rangs,
+  rôles, schémas, supers, types de match) est dans `lib/game.ts`. Langue : `getLang()` côté serveur (`lib/lang.ts`),
+  `useLang()` côté client (`lib/use-lang.ts`).
 - Logo : `public/img/logo-petsoccer.png` est produit par `mods/art/make_site_logo.py` ; « Online » est du texte SVG
   (`components/LogoOnline.tsx`).

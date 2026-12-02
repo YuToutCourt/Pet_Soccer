@@ -1,6 +1,31 @@
 "use client";
 
 import { CartesianGrid, ReferenceLine, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
+import { dict } from "@/lib/i18n";
+import { useLang } from "@/lib/use-lang";
+
+const T = dict(
+  {
+    picked: (pick: number, n: number) => <>Choisie dans <b className="text-ink">{pick} %</b> des cas ({n})</>,
+    wins: (win: number) => <>Gagne <b className="text-ink">{win} %</b> de ses matchs</>,
+    x: "Taux de choix",
+    y: "Victoires",
+  },
+  {
+    en: {
+      picked: (pick, n) => <>Picked in <b className="text-ink">{pick} %</b> of cases ({n})</>,
+      wins: (win) => <>Wins <b className="text-ink">{win} %</b> of its matches</>,
+      x: "Pick rate",
+      y: "Wins",
+    },
+    pl: {
+      picked: (pick, n) => <>Wybierana w <b className="text-ink">{pick} %</b> przypadków ({n})</>,
+      wins: (win) => <>Wygrywa <b className="text-ink">{win} %</b> meczów</>,
+      x: "Odsetek wyborów",
+      y: "Zwycięstwa",
+    },
+  },
+);
 
 export interface TeamPoint {
   animal: number;
@@ -28,19 +53,21 @@ function TeamDot(props: { cx?: number; cy?: number; payload?: TeamPoint }) {
 }
 
 function TeamTip({ active, payload }: { active?: boolean; payload?: { payload: TeamPoint }[] }) {
+  const tr = T[useLang()];
   if (!active || !payload?.length) return null;
   const t = payload[0].payload;
   return (
     <div className="rounded-xl border border-line-strong bg-card-strong px-3 py-2 text-sm shadow-xl">
       <div className="font-display text-base text-gold-100">{t.name}</div>
-      <div className="text-ink-dim">Choisie dans <b className="text-ink">{t.pick} %</b> des cas ({t.n})</div>
-      <div className="text-ink-dim">Gagne <b className="text-ink">{t.win} %</b> de ses matchs</div>
+      <div className="text-ink-dim">{tr.picked(t.pick, t.n)}</div>
+      <div className="text-ink-dim">{tr.wins(t.win)}</div>
     </div>
   );
 }
 
 /** Méta des équipes : popularité (x) contre efficacité (y), une pastille par logo. */
 export default function TeamScatter({ data }: { data: TeamPoint[] }) {
+  const t = T[useLang()];
   const maxPick = Math.max(10, ...data.map((d) => d.pick));
   return (
     <div className="h-80 w-full sm:h-96">
@@ -54,7 +81,7 @@ export default function TeamScatter({ data }: { data: TeamPoint[] }) {
             tick={{ fill: "var(--ink-muted)", fontSize: 11 }}
             axisLine={false}
             tickLine={false}
-            label={{ value: "Taux de choix", position: "insideBottom", offset: -16, fill: "var(--ink-dim)", fontSize: 12, fontWeight: 700 }}
+            label={{ value: t.x, position: "insideBottom", offset: -16, fill: "var(--ink-dim)", fontSize: 12, fontWeight: 700 }}
           />
           <YAxis
             type="number"
@@ -65,7 +92,7 @@ export default function TeamScatter({ data }: { data: TeamPoint[] }) {
             axisLine={false}
             tickLine={false}
             width={52}
-            label={{ value: "Victoires", angle: -90, position: "insideLeft", offset: 14, fill: "var(--ink-dim)", fontSize: 12, fontWeight: 700 }}
+            label={{ value: t.y, angle: -90, position: "insideLeft", offset: 14, fill: "var(--ink-dim)", fontSize: 12, fontWeight: 700 }}
           />
           <ZAxis range={[400, 400]} />
           <ReferenceLine y={50} stroke="rgba(255,244,160,0.35)" strokeDasharray="4 4" />

@@ -8,11 +8,89 @@ import EloChart from "@/components/charts/EloChart";
 import ResultDonut from "@/components/charts/ResultDonut";
 import { Delta, Empty, PageSkeleton, RankBadge, ResultTag, SectionTitle, StatTile, TeamLogo } from "@/components/ui";
 import { fmtAgo, fmtDate, KINDS, nextTier, nowSec, pct, SCHEMES, team, tierOf } from "@/lib/game";
+import { dict, href } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
 import { findPlayerByName, getPlayer } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Profil" };
+const T = dict(
+  {
+    meta: "Profil",
+    of: (pos: number, total: number) => `#${pos} sur ${total}`,
+    joined: (date: string, ago: string) => `Inscrit le ${date} · vu ${ago}`,
+    peak: "pic à",
+    next: (label: string, n: number) => `${label} dans ${n} Elo`,
+    form: "Forme récente",
+    tiles: ["Matchs classés", "Victoires", "Nuls", "Défaites"],
+    lastRanked: (n: number) => `${n} derniers matchs classés`,
+    elo: "Courbe Elo",
+    notEnough: "Pas encore assez de matchs classés.",
+    record: "Bilan",
+    noRanked: "Aucun match classé.",
+    avg: ["Buts / match", "Tirs / match", "Possession", "Précision passes", "Récupérations", "Record de buts"],
+    teams: "Équipes jouées",
+    noTeam: "Aucune équipe enregistrée.",
+    schemes: "Schémas tactiques",
+    noScheme: "Pas encore de tactique enregistrée.",
+    latest: "Derniers matchs",
+    noMatch: "Aucun match.",
+    vs: "contre",
+    forfeit: "forfait",
+  },
+  {
+    en: {
+      meta: "Profile",
+      of: (pos, total) => `#${pos} of ${total}`,
+      joined: (date, ago) => `Joined ${date} · seen ${ago}`,
+      peak: "peak",
+      next: (label, n) => `${label} in ${n} Elo`,
+      form: "Recent form",
+      tiles: ["Ranked matches", "Wins", "Draws", "Losses"],
+      lastRanked: (n) => `Last ${n} ranked matches`,
+      elo: "Elo history",
+      notEnough: "Not enough ranked matches yet.",
+      record: "Record",
+      noRanked: "No ranked matches.",
+      avg: ["Goals / match", "Shots / match", "Possession", "Pass accuracy", "Recoveries", "Most goals"],
+      teams: "Teams played",
+      noTeam: "No team recorded.",
+      schemes: "Formations",
+      noScheme: "No tactic recorded yet.",
+      latest: "Latest matches",
+      noMatch: "No matches.",
+      vs: "vs",
+      forfeit: "forfeit",
+    },
+    pl: {
+      meta: "Profil",
+      of: (pos, total) => `#${pos} z ${total}`,
+      joined: (date, ago) => `Dołączył(a) ${date} · widziany(a) ${ago}`,
+      peak: "szczyt",
+      next: (label, n) => `${label} za ${n} Elo`,
+      form: "Ostatnia forma",
+      tiles: ["Mecze rankingowe", "Zwycięstwa", "Remisy", "Porażki"],
+      lastRanked: (n) => `Ostatnie mecze rankingowe: ${n}`,
+      elo: "Wykres Elo",
+      notEnough: "Za mało meczów rankingowych.",
+      record: "Bilans",
+      noRanked: "Brak meczów rankingowych.",
+      avg: ["Gole / mecz", "Strzały / mecz", "Posiadanie piłki", "Celność podań", "Odbiory", "Rekord goli"],
+      teams: "Rozegrane drużyny",
+      noTeam: "Brak zapisanej drużyny.",
+      schemes: "Ustawienia taktyczne",
+      noScheme: "Na razie brak zapisanej taktyki.",
+      latest: "Ostatnie mecze",
+      noMatch: "Brak meczów.",
+      vs: "z",
+      forfeit: "walkower",
+    },
+  },
+);
 
-export default function Page({ params }: PageProps<"/player/[key]">) {
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: T[await getLang()].meta };
+}
+
+export default function Page({ params }: PageProps<"/[lang]/player/[key]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Profile params={params} />
@@ -20,22 +98,24 @@ export default function Page({ params }: PageProps<"/player/[key]">) {
   );
 }
 
-async function Profile({ params }: { params: PageProps<"/player/[key]">["params"] }) {
+async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["params"] }) {
   await connection();
+  const lang = await getLang();
+  const t = T[lang];
   const { key } = await params;
   const raw = decodeURIComponent(key);
   if (!/^\d+$/.test(raw)) {
     // ancien lien /player/<pseudo>
     const id = await findPlayerByName(raw);
     if (id == null) notFound();
-    redirect(`/player/${id}`);
+    redirect(href(lang, `/player/${id}`));
   }
   const data = await getPlayer(Number(raw));
   if (!data) notFound();
   const { p, matches, rankPos, totalPlayers, history, teams, schemes, averages, form } = data;
-  const tier = tierOf(p.elo);
+  const tier = tierOf(p.elo, lang);
   const r = tier.rank;
-  const next = nextTier(p.elo);
+  const next = nextTier(p.elo, lang);
   const fav = teams[0]?.animal ?? null;
   const now = nowSec();
 
@@ -46,7 +126,7 @@ async function Profile({ params }: { params: PageProps<"/player/[key]">["params"
         <div className="pointer-events-none absolute -right-20 -top-20 size-80 rounded-full blur-3xl" style={{ background: `${r.color}22` }} />
         <div className="relative flex flex-wrap items-center gap-6">
           <div className="relative">
-            <RankBadge elo={p.elo} size={112} />
+            <RankBadge elo={p.elo} lang={lang} size={112} />
             {fav != null && (
               <span className="absolute -bottom-2 -right-3 rounded-full border-2 border-grass-900 bg-grass-850 p-1">
                 <TeamLogo animal={fav} size={38} />
@@ -58,17 +138,17 @@ async function Profile({ params }: { params: PageProps<"/player/[key]">["params"
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="chip" style={{ color: r.color, background: `${r.color}1f`, border: `1px solid ${r.color}55` }}>{tier.label}</span>
               <span className="font-display text-2xl tabular">{p.elo} <span className="text-base text-ink-dim">Elo</span></span>
-              <span className="text-sm text-ink-dim">#{rankPos} sur {totalPlayers}</span>
+              <span className="text-sm text-ink-dim">{t.of(rankPos, totalPlayers)}</span>
             </div>
             <p className="mt-2 text-sm text-ink-muted">
-              Inscrit le {fmtDate(p.created)} · vu {fmtAgo(p.last_seen, now)}
-              {p.peak > p.elo && <> · pic à <b className="text-gold-300">{p.peak}</b></>}
+              {t.joined(fmtDate(p.created, lang), fmtAgo(p.last_seen, now, lang))}
+              {p.peak > p.elo && <> · {t.peak} <b className="text-gold-300">{p.peak}</b></>}
             </p>
             {next && (
               <div className="mt-3 max-w-sm">
                 <div className="mb-1 flex justify-between text-xs font-bold text-ink-muted">
                   <span>{tier.label}</span>
-                  <span>{next.label} dans {next.min - p.elo} Elo</span>
+                  <span>{t.next(next.label, next.min - p.elo)}</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-black/30">
                   <div className="h-full rounded-full" style={{ width: `${Math.max(4, ((p.elo - tier.min) / (next.min - tier.min)) * 100)}%`, background: `linear-gradient(90deg, ${r.color}, ${next.rank.color})` }} />
@@ -78,10 +158,10 @@ async function Profile({ params }: { params: PageProps<"/player/[key]">["params"
           </div>
           {form.length > 0 && (
             <div>
-              <div className="label mb-2">Forme récente</div>
+              <div className="label mb-2">{t.form}</div>
               <div className="flex flex-wrap gap-1.5">
                 {[...form].reverse().map((f) => (
-                  <Link key={f.id} href={`/match/${f.id}`}>
+                  <Link key={f.id} href={href(lang, `/match/${f.id}`)}>
                     <ResultTag result={f.result} size={30} />
                   </Link>
                 ))}
@@ -92,28 +172,28 @@ async function Profile({ params }: { params: PageProps<"/player/[key]">["params"
       </section>
 
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile label="Matchs classés" value={p.games} />
-        <StatTile label="Victoires" value={p.wins} tone="win" hint={`${pct(p.wins, p.games)} %`} />
-        <StatTile label="Nuls" value={p.draws} tone="draw" />
-        <StatTile label="Défaites" value={p.losses} tone="loss" />
+        <StatTile label={t.tiles[0]} value={p.games} />
+        <StatTile label={t.tiles[1]} value={p.wins} tone="win" hint={`${pct(p.wins, p.games)} %`} />
+        <StatTile label={t.tiles[2]} value={p.draws} tone="draw" />
+        <StatTile label={t.tiles[3]} value={p.losses} tone="loss" />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <section className="card p-5">
-          <SectionTitle sub={history.length > 1 ? `${history.length - 1} derniers matchs classés` : undefined}>Courbe Elo</SectionTitle>
-          {history.length > 1 ? <EloChart data={history} /> : <Empty>Pas encore assez de matchs classés.</Empty>}
+          <SectionTitle sub={history.length > 1 ? t.lastRanked(history.length - 1) : undefined}>{t.elo}</SectionTitle>
+          {history.length > 1 ? <EloChart data={history} /> : <Empty>{t.notEnough}</Empty>}
         </section>
         <section className="card p-5">
-          <SectionTitle>Bilan</SectionTitle>
-          {p.games > 0 ? <ResultDonut w={p.wins} d={p.draws} l={p.losses} /> : <Empty>Aucun match classé.</Empty>}
+          <SectionTitle>{t.record}</SectionTitle>
+          {p.games > 0 ? <ResultDonut w={p.wins} d={p.draws} l={p.losses} /> : <Empty>{t.noRanked}</Empty>}
           {averages && averages.n > 0 && (
             <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-4 text-sm">
-              <Avg label="Buts / match" v={averages.goals} digits={2} />
-              <Avg label="Tirs / match" v={averages.shots} digits={1} />
-              <Avg label="Possession" v={averages.possession} digits={0} unit=" %" />
-              <Avg label="Précision passes" v={pct(averages.passes_ok, averages.passes)} digits={0} unit=" %" />
-              <Avg label="Récupérations" v={averages.recoveries} digits={1} />
-              <Avg label="Record de buts" v={averages.max_goals} digits={0} />
+              <Avg label={t.avg[0]} v={averages.goals} digits={2} />
+              <Avg label={t.avg[1]} v={averages.shots} digits={1} />
+              <Avg label={t.avg[2]} v={averages.possession} digits={0} unit=" %" />
+              <Avg label={t.avg[3]} v={pct(averages.passes_ok, averages.passes)} digits={0} unit=" %" />
+              <Avg label={t.avg[4]} v={averages.recoveries} digits={1} />
+              <Avg label={t.avg[5]} v={averages.max_goals} digits={0} />
             </dl>
           )}
         </section>
@@ -121,27 +201,27 @@ async function Profile({ params }: { params: PageProps<"/player/[key]">["params"
 
       <div className="grid gap-6 md:grid-cols-2">
         <section className="card p-5">
-          <SectionTitle>Équipes jouées</SectionTitle>
+          <SectionTitle>{t.teams}</SectionTitle>
           {teams.length ? (
             <BarList items={teams.map((t) => ({ key: String(t.animal), n: t.n, w: t.w, label: <span className="inline-flex items-center gap-2"><TeamLogo animal={t.animal} size={22} />{team(t.animal).name}</span> }))} />
           ) : (
-            <Empty>Aucune équipe enregistrée.</Empty>
+            <Empty>{t.noTeam}</Empty>
           )}
         </section>
         <section className="card p-5">
-          <SectionTitle>Schémas tactiques</SectionTitle>
+          <SectionTitle>{t.schemes}</SectionTitle>
           {schemes.length ? (
-            <BarList items={schemes.map((s) => ({ key: s.scheme, n: s.n, w: s.w, label: SCHEMES[s.scheme] ?? s.scheme }))} />
+            <BarList items={schemes.map((s) => ({ key: s.scheme, n: s.n, w: s.w, label: SCHEMES[lang][s.scheme] ?? s.scheme }))} />
           ) : (
-            <Empty>Pas encore de tactique enregistrée.</Empty>
+            <Empty>{t.noScheme}</Empty>
           )}
         </section>
       </div>
 
       <section className="card p-5">
-        <SectionTitle>Derniers matchs</SectionTitle>
+        <SectionTitle>{t.latest}</SectionTitle>
         {matches.length === 0 ? (
-          <Empty>Aucun match.</Empty>
+          <Empty>{t.noMatch}</Empty>
         ) : (
           <ul className="divide-y divide-line">
             {matches.map((m) => {
@@ -155,22 +235,22 @@ async function Profile({ params }: { params: PageProps<"/player/[key]">["params"
                 <li key={m.id} className="relative flex items-center gap-3 py-3 transition hover:bg-white/[0.02]">
                   <ResultTag result={res} />
                   <TeamLogo animal={me.animal} size={30} />
-                  <Link href={`/match/${m.id}`} className="font-display text-xl tabular after:absolute after:inset-0 after:content-['']">
+                  <Link href={href(lang, `/match/${m.id}`)} className="font-display text-xl tabular after:absolute after:inset-0 after:content-['']">
                     {me.goals}–{opp.goals}
                   </Link>
                   <TeamLogo animal={opp.animal} size={30} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm">
-                      contre{" "}
+                      {t.vs}{" "}
                       {opp.id ? (
-                        <Link href={`/player/${opp.id}`} className="relative z-10 font-bold hover:text-gold-300">{opp.name}</Link>
+                        <Link href={href(lang, `/player/${opp.id}`)} className="relative z-10 font-bold hover:text-gold-300">{opp.name}</Link>
                       ) : (
                         <b>{opp.name}</b>
                       )}
                     </div>
                     <div className="text-xs text-ink-muted">
-                      {KINDS[m.kind] ?? m.kind}
-                      {m.forfeit && " · forfait"} · {fmtAgo(m.played, now)}
+                      {KINDS[lang][m.kind] ?? m.kind}
+                      {m.forfeit && ` · ${t.forfeit}`} · {fmtAgo(m.played, now, lang)}
                     </div>
                   </div>
                   {m.rated && <span className="text-sm"><Delta value={me.delta} /></span>}

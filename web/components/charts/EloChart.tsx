@@ -1,7 +1,9 @@
 "use client";
 
 import { Area, AreaChart, CartesianGrid, ReferenceArea, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
-import { divisionLines, fmtDay, RANKS } from "@/lib/game";
+import { divisionLines, fmtDay, rankName, RANKS } from "@/lib/game";
+import { dict } from "@/lib/i18n";
+import { useLang } from "@/lib/use-lang";
 
 export interface EloPoint {
   i: number;
@@ -12,10 +14,18 @@ export interface EloPoint {
   opp: string | null;
 }
 
-const RESULT_LABEL: Record<string, string> = { W: "Victoire", D: "Nul", L: "Défaite" };
+const T = dict(
+  { result: { W: "Victoire", D: "Nul", L: "Défaite" } as Record<string, string>, vs: "contre", start: "Départ" },
+  {
+    en: { result: { W: "Win", D: "Draw", L: "Loss" }, vs: "against", start: "Start" },
+    pl: { result: { W: "Zwycięstwo", D: "Remis", L: "Porażka" }, vs: "z", start: "Start" },
+  },
+);
 const RESULT_COLOR: Record<string, string> = { W: "var(--win)", D: "var(--draw)", L: "var(--loss)" };
 
 function EloTooltip({ active, payload }: { active?: boolean; payload?: { payload: EloPoint }[] }) {
+  const lang = useLang();
+  const t = T[lang];
   if (!active || !payload?.length) return null;
   const p = payload[0].payload;
   return (
@@ -23,19 +33,20 @@ function EloTooltip({ active, payload }: { active?: boolean; payload?: { payload
       <div className="font-display text-lg tabular text-gold-100">{p.elo} Elo</div>
       {p.result ? (
         <div className="text-ink-dim">
-          <span style={{ color: RESULT_COLOR[p.result] }} className="font-bold">{RESULT_LABEL[p.result] ?? p.result}</span>
-          {p.opp && <> contre <span className="font-bold text-ink">{p.opp}</span></>}
+          <span style={{ color: RESULT_COLOR[p.result] }} className="font-bold">{t.result[p.result] ?? p.result}</span>
+          {p.opp && <> {t.vs} <span className="font-bold text-ink">{p.opp}</span></>}
         </div>
       ) : (
-        <div className="text-ink-dim">Départ</div>
+        <div className="text-ink-dim">{t.start}</div>
       )}
-      <div className="text-xs text-ink-muted">{fmtDay(p.played)}</div>
+      <div className="text-xs text-ink-muted">{fmtDay(p.played, lang)}</div>
     </div>
   );
 }
 
 /** Courbe de l'Elo match après match, sur fond des paliers de rang. */
 export default function EloChart({ data }: { data: EloPoint[] }) {
+  const lang = useLang();
   const values = data.map((d) => d.elo);
   const lo = Math.floor((Math.min(...values) - 40) / 50) * 50;
   const hi = Math.ceil((Math.max(...values) + 40) / 50) * 50;
@@ -63,7 +74,7 @@ export default function EloChart({ data }: { data: EloPoint[] }) {
               fill={b.color}
               fillOpacity={0.07}
               strokeOpacity={0}
-              label={{ value: b.name, position: "insideTopRight", fill: b.color, fontSize: 11, fontWeight: 800, opacity: 0.8 }}
+              label={{ value: rankName(b, lang), position: "insideTopRight", fill: b.color, fontSize: 11, fontWeight: 800, opacity: 0.8 }}
             />
           ))}
           {divs.map((y) => (

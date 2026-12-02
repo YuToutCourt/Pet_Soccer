@@ -1,4 +1,29 @@
 import type { ReactNode } from "react";
+import { dict, plural, type PluralForms } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
+
+const T = dict(
+  {
+    units: {
+      match: { one: "match", other: "matchs" },
+      place: { one: "place", other: "places" },
+    } as Record<"match" | "place", PluralForms>,
+    tip: (n: string, w: number, d: number | undefined, wr: number) => `${n}, ${w} V${d != null ? `, ${d} N` : ""}, score ${wr} %`,
+  },
+  {
+    en: {
+      units: { match: { one: "match", other: "matches" }, place: { one: "slot", other: "slots" } },
+      tip: (n, w, d, wr) => `${n}, ${w} W${d != null ? `, ${d} D` : ""}, score ${wr} %`,
+    },
+    pl: {
+      units: {
+        match: { one: "mecz", few: "mecze", many: "meczów", other: "meczu" },
+        place: { one: "miejsce", few: "miejsca", many: "miejsc", other: "miejsca" },
+      },
+      tip: (n, w, d, wr) => `${n}, ${w} Z${d != null ? `, ${d} R` : ""}, wynik ${wr} %`,
+    },
+  },
+);
 
 export interface BarItem {
   key: string;
@@ -9,7 +34,9 @@ export interface BarItem {
 }
 
 /** Liste de barres horizontales : longueur = nombre de matchs, pastille = score (nul = ½ victoire). */
-export default function BarList({ items, unit = "match" }: { items: BarItem[]; unit?: string }) {
+export default async function BarList({ items, unit = "match" }: { items: BarItem[]; unit?: "match" | "place" }) {
+  const lang = await getLang();
+  const t = T[lang];
   const max = Math.max(1, ...items.map((i) => i.n));
   return (
     <ul className="space-y-2.5">
@@ -17,7 +44,7 @@ export default function BarList({ items, unit = "match" }: { items: BarItem[]; u
         const wr = it.n ? Math.round((100 * (it.w + (it.d ?? 0) / 2)) / it.n) : 0;
         const tone = wr >= 55 ? "text-win" : wr < 45 ? "text-loss" : "text-draw";
         return (
-          <li key={it.key} title={`${it.n} ${unit}${it.n > 1 ? "s" : ""}, ${it.w} V${it.d != null ? `, ${it.d} N` : ""}, score ${wr} %`}>
+          <li key={it.key} title={t.tip(`${it.n} ${plural(lang, it.n, t.units[unit])}`, it.w, it.d, wr)}>
             <div className="mb-1 flex items-center justify-between gap-3 text-sm">
               <span className="min-w-0 truncate font-bold">{it.label}</span>
               <span className="shrink-0 tabular text-ink-dim">

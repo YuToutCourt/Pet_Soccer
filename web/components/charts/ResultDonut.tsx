@@ -1,14 +1,25 @@
 "use client";
 
 import { Cell, Pie, PieChart, Tooltip } from "recharts";
+import { dict } from "@/lib/i18n";
+import { useLang } from "@/lib/use-lang";
+
+const T = dict(
+  { wins: "Victoires", draws: "Nuls", losses: "Défaites", center: "victoires" },
+  {
+    en: { wins: "Wins", draws: "Draws", losses: "Losses", center: "wins" },
+    pl: { wins: "Zwycięstwa", draws: "Remisy", losses: "Porażki", center: "zwycięstw" },
+  },
+);
 
 /** Anneau victoires / nuls / défaites, taux de victoire au centre. */
 export default function ResultDonut({ w, d, l }: { w: number; d: number; l: number }) {
+  const t = T[useLang()];
   const total = w + d + l;
   const data = [
-    { name: "Victoires", value: w, color: "var(--win)" },
-    { name: "Nuls", value: d, color: "var(--draw)" },
-    { name: "Défaites", value: l, color: "var(--loss)" },
+    { name: t.wins, value: w, color: "var(--win)" },
+    { name: t.draws, value: d, color: "var(--draw)" },
+    { name: t.losses, value: l, color: "var(--loss)" },
   ].filter((x) => x.value > 0);
   return (
     <div className="flex items-center gap-5">
@@ -28,14 +39,14 @@ export default function ResultDonut({ w, d, l }: { w: number; d: number; l: numb
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
             <div className="font-display text-3xl tabular">{total ? Math.round((w / total) * 100) : 0} %</div>
-            <div className="label">victoires</div>
+            <div className="label">{t.center}</div>
           </div>
         </div>
       </div>
       <ul className="space-y-1.5 text-sm">
-        <li className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-win" /><span className="w-16 text-ink-dim">Victoires</span><b className="tabular">{w}</b></li>
-        <li className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-draw" /><span className="w-16 text-ink-dim">Nuls</span><b className="tabular">{d}</b></li>
-        <li className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-loss" /><span className="w-16 text-ink-dim">Défaites</span><b className="tabular">{l}</b></li>
+        <li className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-win" /><span className="w-24 text-ink-dim">{t.wins}</span><b className="tabular">{w}</b></li>
+        <li className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-draw" /><span className="w-24 text-ink-dim">{t.draws}</span><b className="tabular">{d}</b></li>
+        <li className="flex items-center gap-2"><i className="size-2.5 rounded-full bg-loss" /><span className="w-24 text-ink-dim">{t.losses}</span><b className="tabular">{l}</b></li>
       </ul>
     </div>
   );

@@ -1,4 +1,5 @@
-// Données du jeu (reprises de l'ancien web.py) et petits formats d'affichage.
+// Données du jeu (reprises de l'ancien web.py) et petits formats d'affichage, dans les trois langues du site.
+import { INTL, type Lang } from "@/lib/i18n";
 
 export interface Team {
   name: string;
@@ -30,13 +31,17 @@ export const TEAM_STATS: Record<number, TeamStats> = {
   0: [95, 95, 90], 1: [105, 85, 82], 2: [80, 90, 100], 3: [100, 84, 83], 4: [86, 86, 100], 5: [90, 88, 80], 6: [95, 85, 85],
   7: [100, 105, 82], 8: [88, 100, 93], 9: [105, 92, 92], 10: [100, 108, 88], 11: [84, 106, 97], 12: [105, 89, 90], 13: [95, 85, 95],
 };
-export const TEAM_STAT_LABELS = ["Force", "Précision", "Réflexe"] as const;
+export const TEAM_STAT_LABELS: Record<Lang, [string, string, string]> = {
+  fr: ["Force", "Précision", "Réflexe"],
+  en: ["Power", "Accuracy", "Reflex"],
+  pl: ["Siła", "Precyzja", "Refleks"],
+};
 
-const UNKNOWN_TEAM: Team ={ name: "?", emoji: "❓", color: "#555", logo: "" };
+const UNKNOWN_TEAM: Team = { name: "?", emoji: "❓", color: "#555", logo: "" };
 
 export function team(idx: number | null | undefined): Team {
   if (idx == null) return UNKNOWN_TEAM;
-  return TEAMS[idx] ?? { ...UNKNOWN_TEAM, name: `Équipe ${idx}` };
+  return TEAMS[idx] ?? { ...UNKNOWN_TEAM, name: `#${idx}` };
 }
 
 // Joueurs de chaque équipe (texts.scr, Team<Animal>Players) : index 0 = gardien, 1..6 = joueurs de champ
@@ -62,31 +67,56 @@ export function footballerName(animal: number | null | undefined, num: number | 
   return FOOTBALLERS[animal]?.[num] ?? "?";
 }
 
-export const ROLES: Record<string, string> = {
-  LIBERO: "Libéro", STOPPEUR: "Stoppeur", DEFENSEUR: "Défenseur", LATERAL: "Latéral",
-  MILIEU: "Milieu", AILIER: "Ailier", ATTAQUANT: "Attaquant", PIVOT: "Pivot",
-  // jeu d'origine (mod v13) : le moteur ne connaît que défenseurs et attaquants
-  ORIGINE_DEF: "Défenseur (origine)", ORIGINE_ATT: "Attaquant (origine)",
+export const ROLES: Record<Lang, Record<string, string>> = {
+  fr: {
+    LIBERO: "Libéro", STOPPEUR: "Stoppeur", DEFENSEUR: "Défenseur", LATERAL: "Latéral",
+    MILIEU: "Milieu", AILIER: "Ailier", ATTAQUANT: "Attaquant", PIVOT: "Pivot",
+    // jeu d'origine (mod v13) : le moteur ne connaît que défenseurs et attaquants
+    ORIGINE_DEF: "Défenseur (origine)", ORIGINE_ATT: "Attaquant (origine)",
+  },
+  en: {
+    LIBERO: "Libero", STOPPEUR: "Stopper", DEFENSEUR: "Defender", LATERAL: "Full-back",
+    MILIEU: "Midfielder", AILIER: "Winger", ATTAQUANT: "Striker", PIVOT: "Pivot",
+    ORIGINE_DEF: "Defender (original)", ORIGINE_ATT: "Striker (original)",
+  },
+  pl: {
+    LIBERO: "Libero", STOPPEUR: "Stoper", DEFENSEUR: "Obrońca", LATERAL: "Boczny obrońca",
+    MILIEU: "Pomocnik", AILIER: "Skrzydłowy", ATTAQUANT: "Napastnik", PIVOT: "Pivot",
+    ORIGINE_DEF: "Obrońca (oryginał)", ORIGINE_ATT: "Napastnik (oryginał)",
+  },
 };
-export const SCHEMES: Record<string, string> = {
-  ORIGINE: "Jeu d'origine", EQUILIBRE: "Équilibre", BETON: "Béton", CONTRE: "Contre",
-  INDIVIDUEL: "Individuel", ATTAQUE: "Attaque",
+export const SCHEMES: Record<Lang, Record<string, string>> = {
+  fr: { ORIGINE: "Jeu d'origine", EQUILIBRE: "Équilibre", BETON: "Béton", CONTRE: "Contre", INDIVIDUEL: "Individuel", ATTAQUE: "Attaque" },
+  en: { ORIGINE: "Original game", EQUILIBRE: "Balanced", BETON: "Park the bus", CONTRE: "Counter", INDIVIDUEL: "Man marking", ATTAQUE: "Attack" },
+  pl: { ORIGINE: "Gra oryginalna", EQUILIBRE: "Równowaga", BETON: "Beton", CONTRE: "Kontra", INDIVIDUEL: "Krycie indywidualne", ATTAQUE: "Atak" },
 };
 /** Types de super (Team.m_nSuperType, notes/supers.md). */
-export const SUPERS: Record<number, string> = {
-  0: "Tir", 1: "Feinte", 2: "Vitesse", 3: "Mur", 4: "Gel", 5: "Ballon fou", 6: "Aimant", 7: "Tir double",
+export const SUPERS: Record<Lang, Record<number, string>> = {
+  fr: { 0: "Tir", 1: "Feinte", 2: "Vitesse", 3: "Mur", 4: "Gel", 5: "Ballon fou", 6: "Aimant", 7: "Tir double" },
+  en: { 0: "Shot", 1: "Feint", 2: "Speed", 3: "Wall", 4: "Freeze", 5: "Crazy ball", 6: "Magnet", 7: "Double shot" },
+  pl: { 0: "Strzał", 1: "Zwód", 2: "Szybkość", 3: "Mur", 4: "Zamrożenie", 5: "Szalona piłka", 6: "Magnes", 7: "Podwójny strzał" },
 };
-export const KINDS: Record<string, string> = { ranked: "Classé", private: "Salon privé", league: "Ligue" };
-export type Kind = keyof typeof KINDS;
+export const KIND_KEYS = ["ranked", "private", "league"] as const;
+export type Kind = (typeof KIND_KEYS)[number];
+export const KINDS: Record<Lang, Record<string, string>> = {
+  fr: { ranked: "Classé", private: "Salon privé", league: "Ligue" },
+  en: { ranked: "Ranked", private: "Private room", league: "League" },
+  pl: { ranked: "Rankingowy", private: "Prywatny pokój", league: "Liga" },
+};
 export function parseKind(v: unknown): string | null {
-  return typeof v === "string" && v in KINDS ? v : null;
+  return typeof v === "string" && (KIND_KEYS as readonly string[]).includes(v) ? v : null;
 }
 
-export const SHOT_RESULTS: Record<string, { label: string; color: string }> = {
-  goal: { label: "But", color: "#5fd38d" },
-  saved: { label: "Arrêté", color: "#f5a623" },
-  blocked: { label: "Contré", color: "#a8abb8" },
-  missed: { label: "À côté", color: "#ff5a64" },
+export const SHOT_RESULTS: Record<string, { color: string }> = {
+  goal: { color: "#5fd38d" },
+  saved: { color: "#f5a623" },
+  blocked: { color: "#a8abb8" },
+  missed: { color: "#ff5a64" },
+};
+export const SHOT_LABELS: Record<Lang, Record<string, string>> = {
+  fr: { goal: "But", saved: "Arrêté", blocked: "Contré", missed: "À côté" },
+  en: { goal: "Goal", saved: "Saved", blocked: "Blocked", missed: "Missed" },
+  pl: { goal: "Gol", saved: "Obroniony", blocked: "Zablokowany", missed: "Niecelny" },
 };
 
 export interface Rank {
@@ -108,6 +138,16 @@ export const RANKS: Rank[] = [
   { min: 0, name: "Bois", color: "#a67c52", badge: "T_Rank_Bois.png" },
 ];
 
+/** Nom affiché d'un rang (Rank.name reste l'identifiant, en français, aussi utilisé dans les adresses). */
+export const RANK_NAMES: Record<Lang, Record<string, string>> = {
+  fr: { Challenger: "Challenger", Diamant: "Diamant", Platine: "Platine", Or: "Or", Argent: "Argent", Bronze: "Bronze", Bois: "Bois" },
+  en: { Challenger: "Challenger", Diamant: "Diamond", Platine: "Platinum", Or: "Gold", Argent: "Silver", Bronze: "Bronze", Bois: "Wood" },
+  pl: { Challenger: "Challenger", Diamant: "Diament", Platine: "Platyna", Or: "Złoto", Argent: "Srebro", Bronze: "Brąz", Bois: "Drewno" },
+};
+export function rankName(r: Rank, lang: Lang): string {
+  return RANK_NAMES[lang][r.name] ?? r.name;
+}
+
 export const DIVISIONS = 3;
 
 export function rankOf(elo: number): Rank {
@@ -124,24 +164,24 @@ export interface Tier {
   badge: string;
 }
 
-export function tierOf(elo: number): Tier {
+export function tierOf(elo: number, lang: Lang): Tier {
   const rank = rankOf(elo);
   const i = RANKS.indexOf(rank);
-  if (i === 0) return { rank, division: 0, label: rank.name, min: rank.min, max: Infinity, badge: rank.badge };
+  if (i === 0) return { rank, division: 0, label: rankName(rank, lang), min: rank.min, max: Infinity, badge: rank.badge };
   const width = (RANKS[i - 1].min - rank.min) / DIVISIONS;
   const pos = Math.max(0, Math.min(DIVISIONS - 1, Math.floor((elo - rank.min) / width)));
   const division = DIVISIONS - pos;
   return {
-    rank, division, label: `${rank.name} ${division}`,
+    rank, division, label: `${rankName(rank, lang)} ${division}`,
     min: rank.min + pos * width, max: rank.min + (pos + 1) * width,
     badge: rank.badge.replace(".png", `_${division}.png`),
   };
 }
 
 /** Palier suivant (null au sommet). */
-export function nextTier(elo: number): Tier | null {
-  const t = tierOf(elo);
-  return t.max === Infinity ? null : tierOf(t.max);
+export function nextTier(elo: number, lang: Lang): Tier | null {
+  const t = tierOf(elo, lang);
+  return t.max === Infinity ? null : tierOf(t.max, lang);
 }
 
 /** Tous les seuils de division (pour les traits de la courbe d'Elo). */
@@ -165,25 +205,32 @@ export function score(w: number, d: number, n: number): number {
   return pct(w + d / 2, n);
 }
 
-export function fmtDate(ts: number | null | undefined): string {
+export function fmtDate(ts: number | null | undefined, lang: Lang): string {
   if (!ts) return "?";
-  return new Date(ts * 1000).toLocaleString("fr-FR", {
+  return new Date(ts * 1000).toLocaleString(INTL[lang], {
     day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris",
   });
 }
 
-export function fmtDay(ts: number | null | undefined): string {
+export function fmtDay(ts: number | null | undefined, lang: Lang): string {
   if (!ts) return "?";
-  return new Date(ts * 1000).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
+  return new Date(ts * 1000).toLocaleDateString(INTL[lang], { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 }
 
-export function fmtAgo(ts: number | null | undefined, now = Date.now() / 1000): string {
+const AGO: Record<Lang, (n: number, unit: "s" | "min" | "h" | "d") => string> = {
+  fr: (n, u) => `il y a ${n} ${u === "d" ? "j" : u}`,
+  en: (n, u) => `${n} ${u} ago`,
+  pl: (n, u) => `${n} ${u === "h" ? "godz." : u === "d" ? (n === 1 ? "dzień" : "dni") : u} temu`,
+};
+
+export function fmtAgo(ts: number | null | undefined, now: number, lang: Lang): string {
   if (!ts) return "?";
   const d = now - ts;
-  if (d < 60) return `il y a ${Math.max(0, Math.floor(d))} s`;
-  if (d < 3600) return `il y a ${Math.floor(d / 60)} min`;
-  if (d < 86400) return `il y a ${Math.floor(d / 3600)} h`;
-  return `il y a ${Math.floor(d / 86400)} j`;
+  const ago = AGO[lang];
+  if (d < 60) return ago(Math.max(0, Math.floor(d)), "s");
+  if (d < 3600) return ago(Math.floor(d / 60), "min");
+  if (d < 86400) return ago(Math.floor(d / 3600), "h");
+  return ago(Math.floor(d / 86400), "d");
 }
 
 export function fmtDelta(d: number | null | undefined): string {

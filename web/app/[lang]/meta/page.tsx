@@ -9,16 +9,111 @@ import Image from "next/image";
 import Link from "next/link";
 import { GoalMap, ZoneTable } from "@/components/Pitch";
 import { footballerName, parseKind, pct, ROLES, SCHEMES, score, SUPERS, team } from "@/lib/game";
+import { count, dict, href, type PluralForms } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
 import { getMeta, getShotMap, SHOT_D, SHOT_L } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Méta" };
+const T = dict(
+  {
+    title: "Méta",
+    sub: "Les équipes, schémas et rôles qui gagnent.",
+    matches: { one: "match", other: "matchs" } as PluralForms,
+    empty: "Aucun match enregistré pour le moment.",
+    teamsSub: "Plus à droite : plus choisie. Plus haut : meilleur score (victoire = 1, nul = ½). La ligne pointillée marque 50 %. Clique sur une équipe pour sa fiche.",
+    teams: "Équipes",
+    cols: ["Équipe", "Taux de choix", "Score", "Nuls", "Buts / match", "Buts subis / match", "Supers / match", "Possession"],
+    pickTip: "Part des équipes choisies (nombre de matchs entre parenthèses)",
+    scoreTip: "Victoire = 1, nul = ½",
+    supersSub: "Score (victoire = 1, nul = ½) : résultat de l'équipe qui a lancé le super, un match comptant une fois par équipe même si elle le lance plusieurs fois.",
+    superCols: ["Super", "Utilisations", "Par match", "Matchs", "Score", "Nuls"],
+    noSuper: "Aucun super lancé.",
+    goalsSub: "Endroit d'où partent les tirs gagnants, toutes équipes confondues (l'équipe attaque vers la droite). Plus c'est rouge, plus il y a de buts ; survole une case pour le détail. « Devant la surface » : jusqu'à 30 % de la longueur du terrain ; « De loin » : au-delà. Les buts contre son camp n'ont pas de position.",
+    goals: "Buts",
+    schemes: "Schémas",
+    noScheme: "Pas encore de tactique enregistrée.",
+    roles: "Rôles",
+    noRole: "Pas encore de rôles.",
+    scorers: "Meilleurs buteurs",
+    shots: (n: number) => `${n} tirs`,
+    noGoal: "Aucun but enregistré.",
+    matrixSub: "Score de l'équipe en ligne contre l'équipe en colonne (victoire = 1, nul = ½). Survole une case pour le détail.",
+    matrix: "Équipe contre équipe",
+    cell: (a: string, b: string, w: number, d: number, n: number) =>
+      `${a} contre ${b} : ${w} victoire${w > 1 ? "s" : ""}, ${d} nul${d > 1 ? "s" : ""} sur ${n}`,
+    loses: "Perd",
+    wins: "Gagne",
+  },
+  {
+    en: {
+      title: "Meta",
+      sub: "The teams, formations and roles that win.",
+      matches: { one: "match", other: "matches" } as PluralForms,
+      empty: "No matches recorded yet.",
+      teamsSub: "Further right: picked more often. Higher: better score (win = 1, draw = ½). The dotted line marks 50 %. Click a team to see its page.",
+      teams: "Teams",
+      cols: ["Team", "Pick rate", "Score", "Draws", "Goals / match", "Conceded / match", "Supers / match", "Possession"],
+      pickTip: "Share of picked teams (number of matches in brackets)",
+      scoreTip: "Win = 1, draw = ½",
+      supersSub: "Score (win = 1, draw = ½): result of the team that used the super, each match counting once per team even if it used it several times.",
+      superCols: ["Super", "Uses", "Per match", "Matches", "Score", "Draws"],
+      noSuper: "No supers used.",
+      goalsSub: "Where winning shots are taken from, all teams combined (the team attacks to the right). The redder, the more goals; hover a cell for details. “Edge of the box”: up to 30 % of the pitch length; “Long range”: beyond. Own goals have no position.",
+      goals: "Goals",
+      schemes: "Formations",
+      noScheme: "No tactic recorded yet.",
+      roles: "Roles",
+      noRole: "No roles yet.",
+      scorers: "Top scorers",
+      shots: (n) => `${n} shots`,
+      noGoal: "No goals recorded.",
+      matrixSub: "Score of the team in the row against the team in the column (win = 1, draw = ½). Hover a cell for details.",
+      matrix: "Team vs team",
+      cell: (a, b, w, d, n) => `${a} vs ${b}: ${w} win${w === 1 ? "" : "s"}, ${d} draw${d === 1 ? "" : "s"} in ${n}`,
+      loses: "Loses",
+      wins: "Wins",
+    },
+    pl: {
+      title: "Meta",
+      sub: "Drużyny, ustawienia i role, które wygrywają.",
+      matches: { one: "mecz", few: "mecze", many: "meczów", other: "meczu" },
+      empty: "Na razie brak zapisanych meczów.",
+      teamsSub: "Bardziej w prawo: częściej wybierana. Wyżej: lepszy wynik (zwycięstwo = 1, remis = ½). Przerywana linia oznacza 50 %. Kliknij drużynę, aby zobaczyć jej kartę.",
+      teams: "Drużyny",
+      cols: ["Drużyna", "Odsetek wyborów", "Wynik", "Remisy", "Gole / mecz", "Stracone / mecz", "Supery / mecz", "Posiadanie piłki"],
+      pickTip: "Udział wybranych drużyn (liczba meczów w nawiasie)",
+      scoreTip: "Zwycięstwo = 1, remis = ½",
+      supersSub: "Wynik (zwycięstwo = 1, remis = ½) drużyny, która użyła supera; mecz liczy się raz na drużynę, nawet jeśli użyła go kilka razy.",
+      superCols: ["Super", "Użycia", "Na mecz", "Mecze", "Wynik", "Remisy"],
+      noSuper: "Nie użyto żadnego supera.",
+      goalsSub: "Skąd padają zwycięskie strzały, wszystkie drużyny razem (drużyna atakuje w prawo). Im bardziej czerwono, tym więcej goli; najedź na pole, aby zobaczyć szczegóły. „Przed polem karnym”: do 30 % długości boiska; „Z daleka”: dalej. Gole samobójcze nie mają pozycji.",
+      goals: "Gole",
+      schemes: "Ustawienia",
+      noScheme: "Na razie brak zapisanej taktyki.",
+      roles: "Role",
+      noRole: "Na razie brak ról.",
+      scorers: "Najlepsi strzelcy",
+      shots: (n) => `strzały: ${n}`,
+      noGoal: "Brak zapisanych goli.",
+      matrixSub: "Wynik drużyny z wiersza przeciwko drużynie z kolumny (zwycięstwo = 1, remis = ½). Najedź na pole, aby zobaczyć szczegóły.",
+      matrix: "Drużyna na drużynę",
+      cell: (a, b, w, d, n) => `${a} – ${b}: zwycięstwa ${w}, remisy ${d} na ${n}`,
+      loses: "Przegrywa",
+      wins: "Wygrywa",
+    },
+  },
+);
 
-export default function Page({ searchParams }: PageProps<"/meta">) {
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: T[await getLang()].title };
+}
+
+export default async function Page({ searchParams }: PageProps<"/[lang]/meta">) {
+  const t = T[await getLang()];
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="title-game text-4xl">Méta</h1>
-        <p className="mt-1 text-ink-dim">Les équipes, schémas et rôles qui gagnent.</p>
+        <h1 className="title-game text-4xl">{t.title}</h1>
+        <p className="mt-1 text-ink-dim">{t.sub}</p>
       </div>
       <Suspense fallback={<PageSkeleton />}>
         <Meta searchParams={searchParams} />
@@ -34,8 +129,10 @@ function wrColor(wr: number): string {
   return `rgba(${hue}, ${(0.08 + t * 0.55).toFixed(2)})`;
 }
 
-async function Meta({ searchParams }: { searchParams: PageProps<"/meta">["searchParams"] }) {
+async function Meta({ searchParams }: { searchParams: PageProps<"/[lang]/meta">["searchParams"] }) {
   await connection();
+  const lang = await getLang();
+  const t = T[lang];
   const sp = await searchParams;
   const kind = parseKind(sp.kind);
   const [{ total, teams, schemes, roles, matchups, scorers, supers }, goalMap] = await Promise.all([getMeta(kind), getShotMap(kind)]);
@@ -46,45 +143,45 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/meta">["search
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <KindTabs base="/meta" kind={kind} />
-        <span className="text-sm font-bold text-ink-muted tabular">{total.toLocaleString("fr-FR")} matchs</span>
+        <span className="text-sm font-bold text-ink-muted tabular">{count(lang, total, t.matches)}</span>
       </div>
 
       {!total ? (
-        <div className="card"><Empty>Aucun match enregistré pour le moment.</Empty></div>
+        <div className="card"><Empty>{t.empty}</Empty></div>
       ) : (
         <>
           <section className="card p-5">
-            <SectionTitle sub="Plus à droite : plus choisie. Plus haut : meilleur score (victoire = 1, nul = ½). La ligne pointillée marque 50 %. Clique sur une équipe pour sa fiche.">Équipes</SectionTitle>
+            <SectionTitle sub={t.teamsSub}>{t.teams}</SectionTitle>
             <TeamScatter
-              data={teams.map((t) => ({
-                animal: t.animal, name: team(t.animal).name, logo: team(t.animal).logo,
-                pick: pct(t.n, total * 2), win: score(t.w, t.d, t.n), n: t.n,
+              data={teams.map((tm) => ({
+                animal: tm.animal, name: team(tm.animal).name, logo: team(tm.animal).logo,
+                pick: pct(tm.n, total * 2), win: score(tm.w, tm.d, tm.n), n: tm.n,
               }))}
             />
             <div className="mt-4 overflow-x-auto">
               <SortTable
                 initial={{ col: 1, desc: true }}
                 cols={[
-                  { label: "Équipe" }, { label: "Taux de choix", num: true, title: "Part des équipes choisies (nombre de matchs entre parenthèses)" },
-                  { label: "Score", num: true, title: "Victoire = 1, nul = ½" }, { label: "Nuls", num: true },
-                  { label: "Buts / match", num: true }, { label: "Buts subis / match", num: true },
-                  { label: "Supers / match", num: true }, { label: "Possession", num: true },
+                  { label: t.cols[0] }, { label: t.cols[1], num: true, title: t.pickTip },
+                  { label: t.cols[2], num: true, title: t.scoreTip }, { label: t.cols[3], num: true },
+                  { label: t.cols[4], num: true }, { label: t.cols[5], num: true },
+                  { label: t.cols[6], num: true }, { label: t.cols[7], num: true },
                 ]}
-                rows={teams.map((t) => {
-                  const wr = score(t.w, t.d, t.n);
+                rows={teams.map((tm) => {
+                  const wr = score(tm.w, tm.d, tm.n);
                   return {
-                    key: t.animal,
-                    values: [team(t.animal).name, t.n, wr, t.d, t.goals ?? 0, t.conceded ?? 0, t.supers, t.possession],
+                    key: tm.animal,
+                    values: [team(tm.animal).name, tm.n, wr, tm.d, tm.goals ?? 0, tm.conceded ?? 0, tm.supers, tm.possession],
                     classes: [undefined, undefined, `text-right font-extrabold tabular ${wr >= 55 ? "text-win" : wr < 45 ? "text-loss" : "text-draw"}`],
                     cells: [
-                      <Link key="t" href={kind ? `/meta/${t.animal}?kind=${kind}` : `/meta/${t.animal}`} className="hover:text-gold-300"><TeamTag animal={t.animal} /></Link>,
-                      <span key="p">{pct(t.n, total * 2)} % <span className="text-ink-dim">({t.n})</span></span>,
+                      <Link key="t" href={href(lang, kind ? `/meta/${tm.animal}?kind=${kind}` : `/meta/${tm.animal}`)} className="hover:text-gold-300"><TeamTag animal={tm.animal} /></Link>,
+                      <span key="p">{pct(tm.n, total * 2)} % <span className="text-ink-dim">({tm.n})</span></span>,
                       `${wr} %`,
-                      t.d,
-                      (t.goals ?? 0).toFixed(2),
-                      (t.conceded ?? 0).toFixed(2),
-                      t.supers == null ? "—" : t.supers.toFixed(2),
-                      t.possession == null ? "—" : `${t.possession.toFixed(0)} %`,
+                      tm.d,
+                      (tm.goals ?? 0).toFixed(2),
+                      (tm.conceded ?? 0).toFixed(2),
+                      tm.supers == null ? "—" : tm.supers.toFixed(2),
+                      tm.possession == null ? "—" : `${tm.possession.toFixed(0)} %`,
                     ],
                   };
                 })}
@@ -93,20 +190,18 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/meta">["search
           </section>
 
           <section className="card p-5">
-            <SectionTitle sub="Score (victoire = 1, nul = ½) : résultat de l'équipe qui a lancé le super, un match comptant une fois par équipe même si elle le lance plusieurs fois.">
-              Supers
-            </SectionTitle>
+            <SectionTitle sub={t.supersSub}>Supers</SectionTitle>
             {supers.length ? (
               <div className="overflow-x-auto">
                 <SortTable
                   initial={{ col: 1, desc: true }}
                   cols={[
-                    { label: "Super" }, { label: "Utilisations", num: true }, { label: "Par match", num: true },
-                    { label: "Matchs", num: true }, { label: "Score", num: true, title: "Victoire = 1, nul = ½" }, { label: "Nuls", num: true },
+                    { label: t.superCols[0] }, { label: t.superCols[1], num: true }, { label: t.superCols[2], num: true },
+                    { label: t.superCols[3], num: true }, { label: t.superCols[4], num: true, title: t.scoreTip }, { label: t.superCols[5], num: true },
                   ]}
                   rows={supers.map((s) => {
                     const wr = score(s.w, s.d, s.n);
-                    const name = SUPERS[s.super_type] ?? `Super ${s.super_type}`;
+                    const name = SUPERS[lang][s.super_type] ?? `Super ${s.super_type}`;
                     return {
                       key: s.super_type,
                       values: [name, s.uses, s.uses, s.n, wr, s.d],
@@ -127,14 +222,12 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/meta">["search
                 />
               </div>
             ) : (
-              <Empty>Aucun super lancé.</Empty>
+              <Empty>{t.noSuper}</Empty>
             )}
           </section>
 
           <section className="card p-5">
-            <SectionTitle sub="Endroit d'où partent les tirs gagnants, toutes équipes confondues (l'équipe attaque vers la droite). Plus c'est rouge, plus il y a de buts ; survole une case pour le détail. « Devant la surface » : jusqu'à 30 % de la longueur du terrain ; « De loin » : au-delà. Les buts contre son camp n'ont pas de position.">
-              Buts
-            </SectionTitle>
+            <SectionTitle sub={t.goalsSub}>{t.goals}</SectionTitle>
             <div className="grid items-start gap-6 lg:grid-cols-[1.1fr_1fr]">
               <GoalMap map={goalMap} d={SHOT_D} l={SHOT_L} id="goals-all" />
               <div className="overflow-x-auto"><ZoneTable map={goalMap} /></div>
@@ -143,23 +236,23 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/meta">["search
 
           <div className="grid gap-6 lg:grid-cols-3">
             <section className="card p-5">
-              <SectionTitle>Schémas</SectionTitle>
+              <SectionTitle>{t.schemes}</SectionTitle>
               {schemes.length ? (
-                <BarList items={schemes.map((s) => ({ key: s.scheme, label: SCHEMES[s.scheme] ?? s.scheme, n: s.n, w: s.w, d: s.d }))} />
+                <BarList items={schemes.map((s) => ({ key: s.scheme, label: SCHEMES[lang][s.scheme] ?? s.scheme, n: s.n, w: s.w, d: s.d }))} />
               ) : (
-                <Empty>Pas encore de tactique enregistrée.</Empty>
+                <Empty>{t.noScheme}</Empty>
               )}
             </section>
             <section className="card p-5">
-              <SectionTitle>Rôles</SectionTitle>
+              <SectionTitle>{t.roles}</SectionTitle>
               {roles.length ? (
-                <BarList unit="place" items={roles.map((r) => ({ key: r.role, label: ROLES[r.role] ?? r.role, n: r.n, w: r.w, d: r.d }))} />
+                <BarList unit="place" items={roles.map((r) => ({ key: r.role, label: ROLES[lang][r.role] ?? r.role, n: r.n, w: r.w, d: r.d }))} />
               ) : (
-                <Empty>Pas encore de rôles.</Empty>
+                <Empty>{t.noRole}</Empty>
               )}
             </section>
             <section className="card p-5">
-              <SectionTitle>Meilleurs buteurs</SectionTitle>
+              <SectionTitle>{t.scorers}</SectionTitle>
               {scorers.length ? (
                 <ol className="space-y-1.5">
                   {scorers.map((s, i) => (
@@ -167,36 +260,34 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/meta">["search
                       <span className={`w-5 text-center font-display ${i < 3 ? "text-gold-300" : "text-ink-muted"}`}>{i + 1}</span>
                       <TeamLogo animal={s.animal} size={24} />
                       <span className="min-w-0 flex-1 truncate font-bold">{footballerName(s.animal, s.number)}</span>
-                      <span className="text-xs text-ink-muted tabular">{s.shots} tirs</span>
+                      <span className="text-xs text-ink-muted tabular">{t.shots(s.shots)}</span>
                       <span className="w-10 text-right font-display text-lg tabular text-gold-100">{s.goals}</span>
                     </li>
                   ))}
                 </ol>
               ) : (
-                <Empty>Aucun but enregistré.</Empty>
+                <Empty>{t.noGoal}</Empty>
               )}
             </section>
           </div>
 
           {animals.length > 1 && (
             <section className="card p-5">
-              <SectionTitle sub="Score de l'équipe en ligne contre l'équipe en colonne (victoire = 1, nul = ½). Survole une case pour le détail.">
-                Équipe contre équipe
-              </SectionTitle>
+              <SectionTitle sub={t.matrixSub}>{t.matrix}</SectionTitle>
               <div className="overflow-x-auto">
                 <table className="border-separate border-spacing-0.5 text-xs">
                   <thead>
                     <tr>
                       <th />
                       {animals.map((b) => (
-                        <th key={b} className="p-0.5"><Link href={`/meta/${b}`}><TeamLogo animal={b} size={26} className="mx-auto" /></Link></th>
+                        <th key={b} className="p-0.5"><Link href={href(lang, `/meta/${b}`)}><TeamLogo animal={b} size={26} className="mx-auto" /></Link></th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {animals.map((a) => (
                       <tr key={a}>
-                        <th className="p-0.5 pr-1.5"><Link href={`/meta/${a}`}><TeamLogo animal={a} size={26} /></Link></th>
+                        <th className="p-0.5 pr-1.5"><Link href={href(lang, `/meta/${a}`)}><TeamLogo animal={a} size={26} /></Link></th>
                         {animals.map((b) => {
                           const c = grid.get(`${a}-${b}`);
                           if (!c) return <td key={b} className="size-9 rounded-md bg-black/15 text-center text-ink-muted">·</td>;
@@ -204,7 +295,7 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/meta">["search
                           return (
                             <td
                               key={b}
-                              title={`${team(a).name} contre ${team(b).name} : ${c.w} victoire${c.w > 1 ? "s" : ""}, ${c.d} nul${c.d > 1 ? "s" : ""} sur ${c.n}`}
+                              title={t.cell(team(a).name, team(b).name, c.w, c.d, c.n)}
                               className="size-9 rounded-md text-center font-extrabold tabular text-ink"
                               style={{ background: wrColor(wr) }}
                             >
@@ -218,9 +309,9 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/meta">["search
                 </table>
               </div>
               <div className="mt-3 flex items-center gap-2 text-xs text-ink-muted">
-                <span>Perd</span>
+                <span>{t.loses}</span>
                 <span className="h-2 w-40 rounded-full" style={{ background: `linear-gradient(90deg, ${wrColor(15)}, ${wrColor(50)}, ${wrColor(85)})` }} />
-                <span>Gagne</span>
+                <span>{t.wins}</span>
               </div>
             </section>
           )}

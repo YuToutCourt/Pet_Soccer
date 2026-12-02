@@ -1,5 +1,7 @@
 // Lien vers le serveur Discord de la communauté (même invitation que l'icône du menu principal du jeu, ModLinks).
 
+import type { Lang } from "@/lib/i18n";
+
 export const DISCORD_URL = "https://discord.gg/MKnFpeVgCv";
 
 export function DiscordIcon({ className }: { className?: string }) {
@@ -11,14 +13,16 @@ export function DiscordIcon({ className }: { className?: string }) {
 }
 
 /** Pastille ronde « Discord » pour l'en-tête. */
-export function DiscordBadge() {
+const JOIN: Record<Lang, string> = { fr: "Rejoindre le Discord", en: "Join the Discord", pl: "Dołącz do Discorda" };
+
+export function DiscordBadge({ lang }: { lang: Lang }) {
   return (
     <a
       href={DISCORD_URL}
       target="_blank"
       rel="noreferrer"
-      aria-label="Rejoindre le Discord"
-      title="Rejoindre le Discord"
+      aria-label={JOIN[lang]}
+      title={JOIN[lang]}
       className="grid size-9 shrink-0 place-items-center rounded-full border border-line-strong bg-[#5865F2]/20 text-[#aab2ff] transition hover:border-[#5865F2] hover:bg-[#5865F2] hover:text-white"
     >
       <DiscordIcon className="size-5" />

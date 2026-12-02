@@ -5,12 +5,51 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Search } from "lucide-react";
-import { RankBadge, TeamLogo } from "@/components/ui";
+import { RankBadge, TeamLogo } from "@/components/Badges";
 import { tierOf } from "@/lib/game";
+import { count, dict, href, type PluralForms } from "@/lib/i18n";
 import type { PlayerHit } from "@/lib/queries";
+import { useLang } from "@/lib/use-lang";
+
+const T = dict(
+  {
+    placeholder: "Un joueur…",
+    filterPlaceholder: "Filtrer par pseudo…",
+    label: "Rechercher un joueur",
+    filterLabel: "Nom du joueur",
+    filter: "Filtrer",
+    found: "Joueurs trouvés",
+    unranked: "pas encore classé",
+    matches: { one: "match", other: "matchs" } as PluralForms,
+  },
+  {
+    en: {
+      placeholder: "A player…",
+      filterPlaceholder: "Filter by name…",
+      label: "Search for a player",
+      filterLabel: "Player name",
+      filter: "Filter",
+      found: "Players found",
+      unranked: "not ranked yet",
+      matches: { one: "match", other: "matches" } as PluralForms,
+    },
+    pl: {
+      placeholder: "Gracz…",
+      filterPlaceholder: "Filtruj po nicku…",
+      label: "Szukaj gracza",
+      filterLabel: "Nick gracza",
+      filter: "Filtruj",
+      found: "Znalezieni gracze",
+      unranked: "jeszcze bez rankingu",
+      matches: { one: "mecz", few: "mecze", many: "meczów", other: "meczu" },
+    },
+  },
+);
 
 export default function PlayerSearch({ variant = "header", defaultValue = "", rank = null }: { variant?: "header" | "filter"; defaultValue?: string; rank?: string | null }) {
   const router = useRouter();
+  const lang = useLang();
+  const t = T[lang];
   const listId = useId();
   const [q, setQ] = useState(defaultValue);
   const [hits, setHits] = useState<PlayerHit[]>([]);
@@ -54,7 +93,7 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
       setQ("");
       setHits([]);
     }
-    router.push(`/player/${h.id}`);
+    router.push(href(lang, `/player/${h.id}`));
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -77,7 +116,7 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
 
   const header = variant === "header";
   return (
-    <form ref={box} action="/classement" method="get" role="search" className={header ? "relative" : "relative flex flex-1 gap-2 sm:max-w-md"}>
+    <form ref={box} action={href(lang, "/classement")} method="get" role="search" className={header ? "relative" : "relative flex flex-1 gap-2 sm:max-w-md"}>
       {header && <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />}
       {rank && <input type="hidden" name="rang" value={rank} />}
       <input
@@ -97,24 +136,24 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
-        placeholder={header ? "Un joueur…" : "Filtrer par pseudo…"}
-        aria-label={header ? "Rechercher un joueur" : "Nom du joueur"}
+        placeholder={header ? t.placeholder : t.filterPlaceholder}
+        aria-label={header ? t.label : t.filterLabel}
         className={
           header
-            ? "h-9 w-36 rounded-full border border-line bg-black/30 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted transition-[width] focus:w-48 focus:border-gold-300 focus:outline-none sm:w-44 sm:focus:w-56"
+            ? "h-9 w-36 rounded-full border border-line bg-black/30 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted transition-[width] focus:w-48 focus:border-gold-300 focus:outline-none sm:w-40 sm:focus:w-52"
             : "h-10 min-w-0 flex-1 rounded-full border border-line bg-black/30 px-4 text-sm placeholder:text-ink-muted focus:border-gold-300 focus:outline-none"
         }
       />
-      {!header && <button type="submit" className="btn-pill h-10 px-5 text-base">Filtrer</button>}
+      {!header && <button type="submit" className="btn-pill h-10 px-5 text-base">{t.filter}</button>}
       {shown && (
         <ul
           id={listId}
           role="listbox"
-          aria-label="Joueurs trouvés"
+          aria-label={t.found}
           className={`absolute top-full z-50 mt-1.5 max-h-80 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-line-strong bg-grass-950/95 p-1.5 shadow-2xl backdrop-blur-md ${header ? "right-0" : "left-0"}`}
         >
           {hits.map((h, i) => {
-            const t = tierOf(h.elo);
+            const tier = tierOf(h.elo, lang);
             return (
               <li
                 key={h.id}
@@ -126,16 +165,16 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
                 onClick={() => go(h)}
                 className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 ${i === active ? "bg-white/10" : ""}`}
               >
-                <RankBadge elo={h.elo} size={28} />
+                <RankBadge elo={h.elo} lang={lang} size={28} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-bold text-ink">{h.name}</span>
                   <span className="block text-xs text-ink-muted">
                     {h.games > 0 ? (
                       <>
-                        <span style={{ color: t.rank.color }}>{t.label}</span> · {h.elo} Elo · {h.games} match{h.games > 1 ? "s" : ""}
+                        <span style={{ color: tier.rank.color }}>{tier.label}</span> · {h.elo} Elo · {count(lang, h.games, t.matches)}
                       </>
                     ) : (
-                      "pas encore classé"
+                      t.unranked
                     )}
                   </span>
                 </span>

@@ -1,4 +1,5 @@
 // Dernière version du mod, lue sur les Releases GitHub (gardée 1 h en mémoire).
+import type { Lang } from "@/lib/i18n";
 
 export const REPO = "YuToutCourt/Pet_Soccer";
 export const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
@@ -57,7 +58,10 @@ export async function getRelease(): Promise<Release> {
   return value;
 }
 
-export function fmtSize(bytes: number | null): string {
+const UNITS: Record<Lang, [string, string]> = { fr: ["Mo", "Ko"], en: ["MB", "KB"], pl: ["MB", "KB"] };
+
+export function fmtSize(bytes: number | null, lang: Lang): string {
   if (!bytes) return "";
-  return bytes >= 1e6 ? `${(bytes / 1e6).toFixed(0)} Mo` : `${Math.round(bytes / 1e3)} Ko`;
+  const [mb, kb] = UNITS[lang];
+  return bytes >= 1e6 ? `${(bytes / 1e6).toFixed(0)} ${mb}` : `${Math.round(bytes / 1e3)} ${kb}`;
 }

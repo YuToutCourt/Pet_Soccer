@@ -1,21 +1,10 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { ArrowDown, ArrowUp, Crosshair, Equal, Hand, Maximize2, Shield, Swords, Target, Timer, TrendingUp, Trophy, Zap } from "lucide-react";
 import { SectionTitle, TeamLogo } from "@/components/ui";
 import { team, TEAM_STATS } from "@/lib/game";
-
-export const metadata: Metadata = {
-  title: "Notes de patch",
-  description: "Patch du 27 novembre après trois séries de matchs IA contre IA : la Force sert enfin, les petits gardiens sont aidés, la jauge SUPER aide l'équipe menée, 10 équipes retouchées et la tier list.",
-};
-
-// Sources de lettres de la jauge SUPER (mods/data/Data/supers.scr : FillTime, ShotsPerLetter, RecoveriesPerLetter, SavesPerLetter)
-const SUPER_SOURCES = [
-  { Icon: Timer, title: "10 s de possession", note: "Comme avant : les passes ne coupent pas la possession.", isNew: false },
-  { Icon: Trophy, title: "1 but", note: "Comme avant, sauf un but sur super tir.", isNew: false },
-  { Icon: Target, title: "8 tirs cadrés", note: "Arrêtés par le gardien ou marqués. Un tir à côté, contré ou sur le poteau ne compte pas, le super tir non plus.", isNew: true },
-  { Icon: Swords, title: "15 ballons récupérés", note: "Chaque ballon repris à l’adversaire : tacle ou interception.", isNew: true },
-  { Icon: Hand, title: "8 arrêts", note: "Chaque arrêt de ton gardien.", isNew: true },
-];
+import { dict, INTL, type Lang } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
 
 // Stats avant / après (mods/data/Data/team_stats.scr). Ordre : Force, Précision, Réflexe.
 type Stats = [number, number, number];
@@ -31,27 +20,22 @@ interface TeamPatch {
   note: string;
 }
 
-const PATCH: TeamPatch[] = [
-  { animal: 6, before: [90, 90, 90], after: [100, 80, 85], width: 110, size: 20, role: "Mur défensif", note: "La plus grosse hitbox du jeu avec des stats neutres : le Gorille ralentit et vise moins bien, mais frappe plus fort." },
-  { animal: 13, before: [90, 90, 100], after: [100, 80, 95], width: 60, size: 0, role: "Puissant et rapide", note: "Vitesse maximale sans aucun défaut : il perd un peu de vitesse et de précision et gagne en frappe." },
-  { animal: 3, before: [95, 85, 90], after: [100, 84, 85], width: 100, size: 16, role: "Costaud", note: "Très large, il récupérait trop de ballons : il ralentit." },
-  { animal: 1, before: [100, 90, 80], after: [110, 80, 82], width: 101, size: 16, role: "Gros tireur", note: "Encore plus de puissance, des tirs moins cadrés." },
-  { animal: 5, before: [95, 95, 80], after: [95, 91, 80], width: 90, size: 24, role: "Jeu aérien", note: "Elle capte les ballons hauts que personne d’autre n’atteint et, en gardienne, arrête les tirs hauts sans sauter. Elle le paie en précision." },
-  { animal: 2, before: [80, 90, 100], after: [80, 90, 100], width: 60, size: 0, role: "Rapide", note: "Déjà dans la cible : aucun changement." },
-  { animal: 4, before: [85, 85, 100], after: [86, 86, 100], width: 55, size: -2, role: "Rapide", note: "Petit coup de pouce aux tirs." },
-  { animal: 0, before: [90, 90, 90], after: [95, 95, 90], width: 59.5, size: 0, role: "Polyvalent", note: "Rien de spécial avant, un peu meilleur partout maintenant." },
-  { animal: 12, before: [100, 85, 85], after: [110, 80, 90], width: 59.5, size: 0, role: "Puissant", note: "Retrouve sa vitesse et frappe encore plus fort." },
-  { animal: 7, before: [90, 100, 80], after: [100, 105, 82], width: 62, size: 1, role: "Finisseur", note: "Était identique à la Panthère et à la Tortue : devient le meilleur buteur." },
-  { animal: 8, before: [90, 100, 80], after: [84, 100, 93], width: 60, size: 0, role: "Vive et précise", note: "Beaucoup plus rapide, frappe moins forte." },
-  { animal: 9, before: [90, 85, 90], after: [110, 85, 90], width: 48, size: -5, role: "Frappeur", note: "Petite hitbox et stats moyennes : il devient une vraie menace de loin." },
-  { animal: 11, before: [80, 95, 95], after: [80, 106, 95], width: 45, size: -6, role: "Petit et précis", note: "La plus petite hitbox : il compense par une précision au-delà de 100." },
-  { animal: 10, before: [90, 100, 80], after: [100, 114, 80], width: 51, size: -4, role: "Tireuse d'élite", note: "Lente et petite, l'équipe la plus faible : ses tirs sont maintenant les plus précis du jeu." },
-];
-
-const STATS = [
-  { label: "Force", hint: "puissance des tirs" },
-  { label: "Précision", hint: "écart des tirs" },
-  { label: "Réflexe", hint: "vitesse" },
+/** Patch du 25 novembre : chiffres (les textes, rôle et note, sont dans T.teams). */
+const PATCH_DATA: Omit<TeamPatch, "role" | "note">[] = [
+  { animal: 6, before: [90, 90, 90], after: [100, 80, 85], width: 110, size: 20 },
+  { animal: 13, before: [90, 90, 100], after: [100, 80, 95], width: 60, size: 0 },
+  { animal: 3, before: [95, 85, 90], after: [100, 84, 85], width: 100, size: 16 },
+  { animal: 1, before: [100, 90, 80], after: [110, 80, 82], width: 101, size: 16 },
+  { animal: 5, before: [95, 95, 80], after: [95, 91, 80], width: 90, size: 24 },
+  { animal: 2, before: [80, 90, 100], after: [80, 90, 100], width: 60, size: 0 },
+  { animal: 4, before: [85, 85, 100], after: [86, 86, 100], width: 55, size: -2 },
+  { animal: 0, before: [90, 90, 90], after: [95, 95, 90], width: 59.5, size: 0 },
+  { animal: 12, before: [100, 85, 85], after: [110, 80, 90], width: 59.5, size: 0 },
+  { animal: 7, before: [90, 100, 80], after: [100, 105, 82], width: 62, size: 1 },
+  { animal: 8, before: [90, 100, 80], after: [84, 100, 93], width: 60, size: 0 },
+  { animal: 9, before: [90, 85, 90], after: [110, 85, 90], width: 48, size: -5 },
+  { animal: 11, before: [80, 95, 95], after: [80, 106, 95], width: 45, size: -6 },
+  { animal: 10, before: [90, 100, 80], after: [100, 114, 80], width: 51, size: -4 },
 ];
 
 /** Note globale de la règle d'équilibrage : 10 pour tout le monde après le patch. */
@@ -84,7 +68,6 @@ const s3pct = (a: number, i: 0 | 1 | 2) => {
   const r = S3_RECORD[a];
   return Math.round((100 * r[i]) / (r[0] + r[1] + r[2]));
 };
-const ordinal = (n: number) => `${n}${n === 1 ? "re" : "e"}`;
 
 /** Buts encaissés pour 100 tirs subis dans la série 3 : surtout la taille du gardien. */
 const S3_CONCEDED: Record<number, number> = {
@@ -114,102 +97,602 @@ const KEEPER_MIN_WIDTH = 90; // KeeperMinWidth
 
 const rangePct = (f: number) => Math.max(0, f - 90) * RANGE_PER_POINT;
 const lobLimit = (f: number) => LOB_BASE * (1 + (Math.max(0, f - 90) * LOB_PER_POINT) / 100);
-const fr = (n: number, d = 0) => n.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-interface TeamChange {
-  animal: number;
-  note: string;
-}
+/** Équipes dont les stats ont changé depuis le 25 novembre, dans l'ordre d'affichage (notes : T.changes). */
+const CHANGED = [5, 3, 10, 11, 9, 8, 12, 1, 6, 13];
 
-/** Équipes dont les stats ont changé depuis le 25 novembre (avant : PATCH[].after). */
-const CHANGES: TeamChange[] = [
-  { animal: 5, note: "Première des séries 1 et 3, avec une gardienne presque imbattable (3,2 buts pour 100 tirs subis). Elle perd sa portée de tir bonus (Force 90) et 3 points de Précision : il faut construire le jeu pour marquer." },
-  { animal: 3, note: "Toujours dans le trio de tête, porté par son gardien (3,9 buts pour 100 tirs). Il perd 2 points de Réflexe." },
-  { animal: 10, note: "Dernière des trois séries (20 % de victoires et 52 % de défaites en série 3). Trop lente pour profiter de sa précision : elle échange 6 points de Précision contre 8 points de Réflexe." },
-  { animal: 11, note: "Le plus petit gardien du jeu (10,1 buts pour 100 tirs, le pire taux). Il frappe plus fort et va plus vite, et son gardien est aidé en hauteur comme en largeur." },
-  { animal: 9, note: "Dernier de la série 1 malgré sa Force 110, qui ne lui rapportait rien. 5 points passent dans la Précision, puis +2 en Précision et en Réflexe après la série 3." },
-  { animal: 8, note: "En bas du classement de la série 3 (30 % de victoires, 43 % de défaites). Elle gagne 4 points de Force : ses tirs partent plus fort." },
-  { animal: 12, note: "5 points de Force passent dans la Précision, puis 4 de plus après la série 3, où il n’était que 10e. Il reste un puissant : il tire de plus loin que la base." },
-  { animal: 1, note: "Toujours le gros tireur : il tire de 7,5 % plus loin et frappe plus souvent droit en hauteur, mais 5 points de Force vont à la Précision." },
-  { animal: 6, note: "Avant-dernier de la série 1, avec un petit gardien. 5 points de Force passent dans la Précision et son gardien profite de l’aide aux petits gardiens." },
-  { animal: 13, note: "Tirs trop peu cadrés et gardien parmi les plus faibles : 5 points de Force passent dans la Précision." },
-];
-
-const META_FINDINGS = [
-  {
-    Icon: Zap,
-    title: "La Force ne servait à rien",
-    text: "Elle ne faisait qu’accélérer le ballon. Les équipes à Force 110 avaient même le plus bas taux de buts sur tirs cadrés (30 %, contre 39 % pour la Tortue et la Panthère).",
-  },
-  {
-    Icon: Shield,
-    title: "Le gardien, c’est la taille",
-    text: "Sur 100 tirs subis, la Girafe encaisse 3,2 buts et le Dino 3,9, la Tortue 9,2 et le Robot 10,1, presque dans l’ordre de la taille du modèle. Même après l’aide aux petits gardiens, c’est ce qui sépare le haut du bas du classement.",
-  },
-  {
-    Icon: TrendingUp,
-    title: "Les supers font boule de neige",
-    text: "L’équipe qui lance le plus de supers gagnait 70 % de ses matchs et n’en perdait que 4,5 %. Chaque but donnait en plus une lettre à l’équipe qui marque. Menée de 2 buts, une équipe n’évitait la défaite que 11 % du temps.",
-  },
-  {
-    Icon: Crosshair,
-    title: "Les tirs dans l’axe partaient toujours du même côté",
-    text: "Un bug d’origine : l’écart d’un tir droit au centre était toujours dans le même sens. Les tirs d’un côté du but marquaient 8,5 %, ceux de l’autre côté 5,1 %.",
-  },
-];
-
-// Sources de lettres en vigueur (supers.scr)
-const SUPER_SOURCES_NOW = [
-  { Icon: Timer, title: "10 s de possession", note: "Comme avant. Plus rapide pour une équipe menée (voir le tableau).", badge: "plus rapide si menée" },
-  { Icon: Target, title: "8 tirs cadrés", note: "Arrêtés par le gardien ou marqués. Le super tir ne compte pas.", badge: "" },
-  { Icon: Swords, title: "15 ballons récupérés", note: "Tacle ou interception.", badge: "" },
-  { Icon: Hand, title: "8 arrêts", note: "Chaque arrêt de ton gardien.", badge: "" },
-  { Icon: Trophy, title: "Un but", note: "Ne donne plus de lettre : marquer suffit comme récompense.", badge: "supprimé" },
-];
-
-const CATCH_UP = [
-  { deficit: "À égalité ou devant", mul: "×1", possession: "10 s", shots: "8", recov: "15" },
-  { deficit: "Mené de 1 but", mul: "×1,2", possession: "8,3 s", shots: "7", recov: "13" },
-  { deficit: "Mené de 2 buts ou plus", mul: "×1,4", possession: "7,1 s", shots: "6", recov: "11" },
-];
-
+// Icônes des listes de T (même ordre)
+const OLD_SOURCE_ICONS = [Timer, Trophy, Target, Swords, Hand];
+const OLD_SOURCE_NEW = [false, false, true, true, true];
+const FINDING_ICONS = [Zap, Shield, TrendingUp, Crosshair];
+const NOW_SOURCE_ICONS = [Timer, Target, Swords, Hand, Trophy];
+/** Pastille de chaque source de lettre en vigueur : plus rapide pour l'équipe menée, ou supprimée. */
+const NOW_SOURCE_BADGE: ("faster" | "removed" | null)[] = ["faster", null, null, null, "removed"];
 // Tier list : points par match de la série 3 (une victoire 3 points, un nul 1).
 const TIERS = [
-  { tier: "S", min: 1.7, color: "#ff5a64", label: "Au-dessus du lot" },
-  { tier: "A", min: 1.4, color: "#f5a623", label: "Très solides" },
-  { tier: "B", min: 1.2, color: "#ffd84a", label: "Dans la moyenne" },
-  { tier: "C", min: 1.0, color: "#5fd38d", label: "En retrait" },
-  { tier: "D", min: 0, color: "#70a6ff", label: "À la traîne" },
+  { tier: "S", min: 1.7, color: "#ff5a64" },
+  { tier: "A", min: 1.4, color: "#f5a623" },
+  { tier: "B", min: 1.2, color: "#ffd84a" },
+  { tier: "C", min: 1.0, color: "#5fd38d" },
+  { tier: "D", min: 0, color: "#70a6ff" },
+];
+const CATCH_UP = [
+  { mul: 1, possession: 10, shots: "8", recov: "15" },
+  { mul: 1.2, possession: 8.3, shots: "7", recov: "13" },
+  { mul: 1.4, possession: 7.1, shots: "6", recov: "11" },
 ];
 
-function TierList() {
+const b = (children: ReactNode) => <b className="text-ink">{children}</b>;
+
+const T = dict(
+  {
+    metaTitle: "Notes de patch",
+    metaDesc:
+      "Patch du 27 novembre après trois séries de matchs IA contre IA : la Force sert enfin, les petits gardiens sont aidés, la jauge SUPER aide l'équipe menée, 10 équipes retouchées et la tier list.",
+    // Sources de lettres de la jauge SUPER (mods/data/Data/supers.scr : FillTime, ShotsPerLetter, RecoveriesPerLetter, SavesPerLetter)
+    oldSources: [
+      { title: "10 s de possession", note: "Comme avant : les passes ne coupent pas la possession." },
+      { title: "1 but", note: "Comme avant, sauf un but sur super tir." },
+      { title: "8 tirs cadrés", note: "Arrêtés par le gardien ou marqués. Un tir à côté, contré ou sur le poteau ne compte pas, le super tir non plus." },
+      { title: "15 ballons récupérés", note: "Chaque ballon repris à l’adversaire : tacle ou interception." },
+      { title: "8 arrêts", note: "Chaque arrêt de ton gardien." },
+    ],
+    teams: {
+      6: { role: "Mur défensif", note: "La plus grosse hitbox du jeu avec des stats neutres : le Gorille ralentit et vise moins bien, mais frappe plus fort." },
+      13: { role: "Puissant et rapide", note: "Vitesse maximale sans aucun défaut : il perd un peu de vitesse et de précision et gagne en frappe." },
+      3: { role: "Costaud", note: "Très large, il récupérait trop de ballons : il ralentit." },
+      1: { role: "Gros tireur", note: "Encore plus de puissance, des tirs moins cadrés." },
+      5: { role: "Jeu aérien", note: "Elle capte les ballons hauts que personne d’autre n’atteint et, en gardienne, arrête les tirs hauts sans sauter. Elle le paie en précision." },
+      2: { role: "Rapide", note: "Déjà dans la cible : aucun changement." },
+      4: { role: "Rapide", note: "Petit coup de pouce aux tirs." },
+      0: { role: "Polyvalent", note: "Rien de spécial avant, un peu meilleur partout maintenant." },
+      12: { role: "Puissant", note: "Retrouve sa vitesse et frappe encore plus fort." },
+      7: { role: "Finisseur", note: "Était identique à la Panthère et à la Tortue : devient le meilleur buteur." },
+      8: { role: "Vive et précise", note: "Beaucoup plus rapide, frappe moins forte." },
+      9: { role: "Frappeur", note: "Petite hitbox et stats moyennes : il devient une vraie menace de loin." },
+      11: { role: "Petit et précis", note: "La plus petite hitbox : il compense par une précision au-delà de 100." },
+      10: { role: "Tireuse d'élite", note: "Lente et petite, l'équipe la plus faible : ses tirs sont maintenant les plus précis du jeu." },
+    } as Record<number, { role: string; note: string }>,
+    changes: {
+      5: "Première des séries 1 et 3, avec une gardienne presque imbattable (3,2 buts pour 100 tirs subis). Elle perd sa portée de tir bonus (Force 90) et 3 points de Précision : il faut construire le jeu pour marquer.",
+      3: "Toujours dans le trio de tête, porté par son gardien (3,9 buts pour 100 tirs). Il perd 2 points de Réflexe.",
+      10: "Dernière des trois séries (20 % de victoires et 52 % de défaites en série 3). Trop lente pour profiter de sa précision : elle échange 6 points de Précision contre 8 points de Réflexe.",
+      11: "Le plus petit gardien du jeu (10,1 buts pour 100 tirs, le pire taux). Il frappe plus fort et va plus vite, et son gardien est aidé en hauteur comme en largeur.",
+      9: "Dernier de la série 1 malgré sa Force 110, qui ne lui rapportait rien. 5 points passent dans la Précision, puis +2 en Précision et en Réflexe après la série 3.",
+      8: "En bas du classement de la série 3 (30 % de victoires, 43 % de défaites). Elle gagne 4 points de Force : ses tirs partent plus fort.",
+      12: "5 points de Force passent dans la Précision, puis 4 de plus après la série 3, où il n’était que 10e. Il reste un puissant : il tire de plus loin que la base.",
+      1: "Toujours le gros tireur : il tire de 7,5 % plus loin et frappe plus souvent droit en hauteur, mais 5 points de Force vont à la Précision.",
+      6: "Avant-dernier de la série 1, avec un petit gardien. 5 points de Force passent dans la Précision et son gardien profite de l’aide aux petits gardiens.",
+      13: "Tirs trop peu cadrés et gardien parmi les plus faibles : 5 points de Force passent dans la Précision.",
+    } as Record<number, string>,
+    findings: [
+      {
+        title: "La Force ne servait à rien",
+        text: "Elle ne faisait qu’accélérer le ballon. Les équipes à Force 110 avaient même le plus bas taux de buts sur tirs cadrés (30 %, contre 39 % pour la Tortue et la Panthère).",
+      },
+      {
+        title: "Le gardien, c’est la taille",
+        text: "Sur 100 tirs subis, la Girafe encaisse 3,2 buts et le Dino 3,9, la Tortue 9,2 et le Robot 10,1, presque dans l’ordre de la taille du modèle. Même après l’aide aux petits gardiens, c’est ce qui sépare le haut du bas du classement.",
+      },
+      {
+        title: "Les supers font boule de neige",
+        text: "L’équipe qui lance le plus de supers gagnait 70 % de ses matchs et n’en perdait que 4,5 %. Chaque but donnait en plus une lettre à l’équipe qui marque. Menée de 2 buts, une équipe n’évitait la défaite que 11 % du temps.",
+      },
+      {
+        title: "Les tirs dans l’axe partaient toujours du même côté",
+        text: "Un bug d’origine : l’écart d’un tir droit au centre était toujours dans le même sens. Les tirs d’un côté du but marquaient 8,5 %, ceux de l’autre côté 5,1 %.",
+      },
+    ],
+    // Sources de lettres en vigueur (supers.scr)
+    nowSources: [
+      { title: "10 s de possession", note: "Comme avant. Plus rapide pour une équipe menée (voir le tableau)." },
+      { title: "8 tirs cadrés", note: "Arrêtés par le gardien ou marqués. Le super tir ne compte pas." },
+      { title: "15 ballons récupérés", note: "Tacle ou interception." },
+      { title: "8 arrêts", note: "Chaque arrêt de ton gardien." },
+      { title: "Un but", note: "Ne donne plus de lettre : marquer suffit comme récompense." },
+    ],
+    badges: { faster: "plus rapide si menée", removed: "supprimé" },
+    catchUp: ["À égalité ou devant", "Mené de 1 but", "Mené de 2 buts ou plus"],
+    tiers: ["Au-dessus du lot", "Très solides", "Dans la moyenne", "En retrait", "À la traîne"],
+    stats: [
+      { label: "Force", hint: "puissance des tirs" },
+      { label: "Précision", hint: "écart des tirs" },
+      { label: "Réflexe", hint: "vitesse" },
+    ],
+    noTeam: "Aucune équipe",
+    tierTip: (name: string, r: [number, number, number], move: 1 | -1 | undefined) =>
+      `${name} : ${r[0]} victoires, ${r[1]} nuls, ${r[2]} défaites en série 3${move ? (move > 0 ? ", renforcée depuis" : ", affaiblie depuis") : ""}`,
+    wl: (w: number, l: number) => `${w} % V · ${l} % D`,
+    stronger: "▲ renforcée",
+    weaker: "▼ affaiblie",
+    date: "27 novembre 2026",
+    title: "Notes de patch",
+    intro:
+      "Depuis le patch du 25 novembre, trois séries de matchs IA contre IA ont été jouées, chaque équipe contre toutes les autres (910 matchs pour la dernière). Elles ont montré que la Force ne servait à rien, que la taille du gardien décidait de beaucoup trop de matchs et qu’une équipe menée ne revenait presque jamais. Ce patch corrige ces trois points, un vieux bug de tir, et retouche 10 équipes sur 14.",
+    online:
+      "En ligne, les deux joueurs doivent avoir la nouvelle version du mod pour jouer ensemble. Les valeurs des équipes seront encore ajustées si la prochaine série de matchs le demande.",
+    findingsSub: "Sur les séries de matchs IA contre IA jouées depuis le 25 novembre.",
+    findingsTitle: "Ce que la méta a montré",
+    gameSub: "Ce qui change pour toutes les équipes.",
+    gameTitle: "Changements de jeu",
+    forceTitle: "La Force, enfin utile",
+    force: [
+      <>
+        {b("Portée de tir")} : au-dessus de Force 90, chaque point permet de tirer 0,5 % plus loin (+7,5 % à Force 105). En
+        dessous de 90, la portée reste celle d’origine : pas de pénalité.
+      </>,
+      <>
+        {b("Tirs droits en hauteur")} : au-dessus de Force 90, une partie des tirs qui partaient en lob part maintenant en tir
+        droit et haut, plus dur à lire pour le gardien. L’effet reste faible : environ un tir de loin sur dix pour un gros
+        tireur.
+      </>,
+      <>La précision ne change pas avec la Force : un tir de loin reste aussi dispersé.</>,
+    ],
+    accuracyTitle: "Précision et vitesse",
+    accuracy: [
+      <>Un point de Précision réduit maintenant l’écart des tirs de {b("2,5 %")} au lieu de 2 %. Un point de Réflexe donne {b("0,7 %")} de vitesse au lieu de 0,8 %.</>,
+      <>Sur la méta, un point de Réflexe valait bien deux points de Précision : le Réflexe reste compté double dans l’équilibrage.</>,
+    ],
+    keeperTitle: "Aide aux petits gardiens",
+    keeper: [
+      <>
+        Pour les arrêts, un gardien compte maintenant comme s’il mesurait au moins {b(KEEPER_MIN)} de haut (ballons hauts,
+        décision de sauter) et {b(KEEPER_MIN_WIDTH)} de large (ballons sur le côté). Le Robot, le Requin, la Tortue, la
+        Panthère et les autres petits gardiens arrêtent plus de tirs.
+      </>,
+      <>Seul le gardien en profite : la hitbox, le tacle et la réception des joueurs de champ ne changent pas.</>,
+    ],
+    axisTitle: "Correction : tirs dans l’axe",
+    axis: "Un tir droit visé au centre du but s’écartait toujours du même côté. Il part maintenant d’un côté ou de l’autre au hasard : les deux côtés du but ont le même taux de buts.",
+    changedSub: "Barre pâle : 25 novembre. Barre pleine : maintenant.",
+    changedTitle: "Équipes modifiées depuis le 25 novembre",
+    badgeNote: (
+      <>
+        Le badge donne la {b("place de l’équipe sur 14")} dans la série 3 (vert : dans les 4 premières, rouge : dans les 5
+        dernières), et la barre du bas son bilan sur ses 130 matchs. Mesuré avant les dernières retouches.
+      </>
+    ),
+    place: (n: number) => `${n}${n === 1 ? "re" : "e"} sur 14`,
+    placeTip: "Place de l’équipe dans la série 3 (910 matchs)",
+    unchanged: (list: string) => `${list} gardent leurs stats du 25 novembre.`,
+    tierSub:
+      "Mesurée sur la série 3 (910 matchs, IA de niveau 7 et 8, 130 matchs par équipe). Les flèches montrent les équipes retouchées depuis : elles devraient monter ou descendre d’un cran à la prochaine série.",
+    tierNote:
+      "V : part de matchs gagnés, D : part de matchs perdus (le reste, ce sont des nuls). Les équipes sont rangées comme au classement d’un championnat : une victoire rapporte 3 points, un nul 1. Avec 130 matchs par équipe, le hasard suffit à faire bouger une équipe de quelques pourcents : deux équipes voisines se valent.",
+    superSub: "Pour qu’une équipe menée puisse revenir, sans que le super devienne facile à avoir.",
+    superTitle: "Jauge SUPER",
+    catchTitle: "Rattrapage de l’équipe menée",
+    catchText:
+      "Une équipe menée remplit sa jauge 20 % plus vite par but de retard, jamais plus de 40 %. Ça vaut pour la possession comme pour les actions. Il faut toujours 5 lettres : sur une mi-temps entière à un but de retard, ça fait environ une demi-lettre de plus.",
+    catchHead: ["Score", "Jauge", "Possession", "Tirs cadrés / arrêts", "Récupérations"],
+    noGolden: "Pas de rattrapage au but en or.",
+    letterFor: "Une lettre pour…",
+    // patch précédent
+    oldChip: "25 novembre 2026 · patch précédent",
+    oldTitle: "Rééquilibrage des équipes",
+    oldIntro:
+      "Les 14 équipes sont rééquilibrées. Certaines stats valaient beaucoup plus que d’autres, et la taille des animaux, qui compte énormément pour récupérer le ballon, n’était pas prise en compte. La jauge SUPER est aussi gardée à la mi-temps, et de nouvelles actions la remplissent (en bas de la page).",
+    oldCards: [
+      {
+        title: "La taille compte",
+        text: "Chaque animal a sa hitbox, de 45 (Robot) à 110 de large (Gorille). Plus elle est large, plus le joueur attrape le ballon et tacle de loin : le Gorille contrôle le ballon 50 à 60 % plus loin que le Robot, et tacle 25 % plus loin. Les gros animaux paient maintenant cet avantage en vitesse ou en précision.",
+      },
+      {
+        title: "La vitesse compte double",
+        text: "Le Réflexe sert aux 7 joueurs pendant tout le match, la Force et la Précision seulement au moment de tirer. Un point de Réflexe vaut donc deux points des autres stats.",
+      },
+      {
+        title: "Au-delà de 100",
+        text: "Les petites équipes peuvent dépasser 100 pour compenser. La Précision passe de 3 % à 2 % d’effet par point, et vitesse de 0.5 à 0.8 pour qu’une Précision de 114 reste humaine : les tirs de la Tortue s’écartent deux fois moins que la moyenne.",
+      },
+    ],
+    byTeamSub: "Barre pâle : avant. Barre pleine : après. Équilibre : la note globale de l’équipe (stats + taille) avant le patch, comparée à la cible.",
+    byTeam: "Équipe par équipe",
+    ruleTitle: "La règle",
+    rule: "Pour chaque équipe : (Force − 90) + (Précision − 90) + 2 × (Réflexe − 90) + bonus de taille = 10. Le bonus de taille vaut 0,8 par point de rayon au-dessus de 30, avec 12 points de plus pour la hauteur de la Girafe. Ces poids viennent d’estimations : ils seront ajustés selon les résultats des matchs en ligne (voir la page Méta).",
+    oldSuperSub: "La jauge ne se vide plus à la mi-temps, et la possession n’est plus le seul moyen de la remplir.",
+    keptTitle: "Gardée à la mi-temps",
+    kept: "Avant, toutes les lettres disparaissaient au changement de côté. Maintenant chaque équipe garde ses lettres et le super qu’elle avait tiré. Un super complet en fin de 1re mi-temps reste utilisable en 2e mi-temps. La jauge ne repart à zéro qu’au début d’un match.",
+    reserveTitle: "Pas de réserve",
+    reserve: "Les seuils sont volontairement hauts pour que le super reste rare. Rien ne se compte quand la jauge est pleine, pendant un super ou au but en or : impossible de stocker des lettres d’avance.",
+    letters: "5 lettres (S‑U‑P‑E‑R) font un super. Les compteurs continuent d’une mi-temps à l’autre.",
+    isNew: "nouveau",
+    balance: { weaker: "Affaiblie", stronger: "Renforcée", adjusted: "Ajustée" },
+    gapTip: (gap: string) => `Écart à la cible avant le patch : ${gap}`,
+    sizeBonus: "bonus taille",
+    record: ["victoires", "nuls", "défaites"],
+    recordTip: (r: [number, number, number], n: number) => `Série 3 : ${r[0]} victoires, ${r[1]} nuls, ${r[2]} défaites sur ${n} matchs`,
+  },
+  {
+    en: {
+      metaTitle: "Patch notes",
+      metaDesc:
+        "27 November patch after three series of AI vs AI matches: Power finally matters, small goalkeepers get help, the SUPER gauge helps the trailing team, 10 teams tweaked and the tier list.",
+      oldSources: [
+        { title: "10 s of possession", note: "As before: passes don't break possession." },
+        { title: "1 goal", note: "As before, except a goal from a super shot." },
+        { title: "8 shots on target", note: "Saved by the goalkeeper or scored. A shot that's off target, blocked or hits the post doesn't count, and neither does the super shot." },
+        { title: "15 balls won back", note: "Every ball taken from the opponent: tackle or interception." },
+        { title: "8 saves", note: "Every save by your goalkeeper." },
+      ],
+      teams: {
+        6: { role: "Defensive wall", note: "The biggest hitbox in the game with neutral stats: the Gorilla slows down and aims worse, but shoots harder." },
+        13: { role: "Powerful and fast", note: "Top speed with no weakness at all: it loses a bit of speed and accuracy and gains shot power." },
+        3: { role: "Bulky", note: "Very wide, it won back too many balls: it slows down." },
+        1: { role: "Big shooter", note: "Even more power, less accurate shots." },
+        5: { role: "Aerial game", note: "It catches high balls nobody else can reach and, in goal, stops high shots without jumping. It pays for it in accuracy." },
+        2: { role: "Fast", note: "Already on target: no change." },
+        4: { role: "Fast", note: "A small boost to shooting." },
+        0: { role: "All-rounder", note: "Nothing special before, now a little better everywhere." },
+        12: { role: "Powerful", note: "Gets its speed back and shoots even harder." },
+        7: { role: "Finisher", note: "Was identical to the Panther and the Turtle: becomes the best scorer." },
+        8: { role: "Quick and accurate", note: "Much faster, weaker shots." },
+        9: { role: "Striker", note: "Small hitbox and average stats: it becomes a real long-range threat." },
+        11: { role: "Small and accurate", note: "The smallest hitbox: it makes up for it with accuracy above 100." },
+        10: { role: "Sharpshooter", note: "Slow and small, the weakest team: its shots are now the most accurate in the game." },
+      },
+      changes: {
+        5: "Top of series 1 and 3, with an almost unbeatable goalkeeper (3.2 goals per 100 shots faced). It loses its bonus shot range (Power 90) and 3 Accuracy points: it has to build play to score.",
+        3: "Still in the top three, carried by its goalkeeper (3.9 goals per 100 shots). It loses 2 Reflex points.",
+        10: "Last in all three series (20 % wins and 52 % losses in series 3). Too slow to make use of its accuracy: it trades 6 Accuracy points for 8 Reflex points.",
+        11: "The smallest goalkeeper in the game (10.1 goals per 100 shots, the worst rate). It shoots harder and runs faster, and its goalkeeper gets help both in height and width.",
+        9: "Last in series 1 despite its Power 110, which brought it nothing. 5 points move to Accuracy, then +2 Accuracy and Reflex after series 3.",
+        8: "Near the bottom of series 3 (30 % wins, 43 % losses). It gains 4 Power points: its shots are harder.",
+        12: "5 Power points move to Accuracy, then 4 more after series 3, where it was only 10th. It stays a power team: it shoots from further than the baseline.",
+        1: "Still the big shooter: it shoots 7.5 % further and more often hits straight and high, but 5 Power points go to Accuracy.",
+        6: "Second to last in series 1, with a small goalkeeper. 5 Power points move to Accuracy and its goalkeeper benefits from the help for small goalkeepers.",
+        13: "Too few shots on target and one of the weakest goalkeepers: 5 Power points move to Accuracy.",
+      },
+      findings: [
+        {
+          title: "Power was useless",
+          text: "It only made the ball go faster. Teams with Power 110 even had the lowest goals-per-shot-on-target rate (30 %, against 39 % for the Turtle and the Panther).",
+        },
+        {
+          title: "Goalkeeping is about size",
+          text: "Per 100 shots faced, the Giraffe concedes 3.2 goals and the Dino 3.9, the Turtle 9.2 and the Robot 10.1, almost in order of model size. Even after the help for small goalkeepers, this is what separates the top from the bottom of the table.",
+        },
+        {
+          title: "Supers snowball",
+          text: "The team using the most supers won 70 % of its matches and lost only 4.5 %. On top of that, every goal gave a letter to the scoring team. Two goals down, a team avoided defeat only 11 % of the time.",
+        },
+        {
+          title: "Central shots always drifted the same way",
+          text: "An original bug: the spread of a straight shot aimed at the centre always went the same way. Shots to one side of the goal scored 8.5 %, those to the other side 5.1 %.",
+        },
+      ],
+      nowSources: [
+        { title: "10 s of possession", note: "As before. Faster for a team that's behind (see the table)." },
+        { title: "8 shots on target", note: "Saved by the goalkeeper or scored. The super shot doesn't count." },
+        { title: "15 balls won back", note: "Tackle or interception." },
+        { title: "8 saves", note: "Every save by your goalkeeper." },
+        { title: "A goal", note: "No longer gives a letter: scoring is reward enough." },
+      ],
+      badges: { faster: "faster when behind", removed: "removed" },
+      catchUp: ["Level or ahead", "1 goal behind", "2 or more goals behind"],
+      tiers: ["Above the rest", "Very solid", "Average", "Lagging", "Trailing"],
+      stats: [
+        { label: "Power", hint: "shot strength" },
+        { label: "Accuracy", hint: "shot spread" },
+        { label: "Reflex", hint: "speed" },
+      ],
+      noTeam: "No team",
+      tierTip: (name, r, move) =>
+        `${name}: ${r[0]} wins, ${r[1]} draws, ${r[2]} losses in series 3${move ? (move > 0 ? ", strengthened since" : ", weakened since") : ""}`,
+      wl: (w, l) => `${w} % W · ${l} % L`,
+      stronger: "▲ strengthened",
+      weaker: "▼ weakened",
+      date: "27 November 2026",
+      title: "Patch notes",
+      intro:
+        "Since the 25 November patch, three series of AI vs AI matches have been played, every team against every other (910 matches in the last one). They showed that Power was useless, that goalkeeper size decided far too many matches and that a team that fell behind almost never came back. This patch fixes those three points and an old shooting bug, and tweaks 10 of the 14 teams.",
+      online:
+        "Online, both players need the new version of the mod to play together. Team values will be adjusted again if the next series of matches calls for it.",
+      findingsSub: "From the AI vs AI match series played since 25 November.",
+      findingsTitle: "What the meta showed",
+      gameSub: "What changes for every team.",
+      gameTitle: "Gameplay changes",
+      forceTitle: "Power, finally useful",
+      force: [
+        <>
+          {b("Shot range")}: above Power 90, each point lets you shoot 0.5 % further (+7.5 % at Power 105). Below 90, range stays
+          as in the original game: no penalty.
+        </>,
+        <>
+          {b("Straight high shots")}: above Power 90, some shots that used to go out as lobs now go straight and high, which is
+          harder for the goalkeeper to read. The effect is small: about one long shot in ten for a big shooter.
+        </>,
+        <>Accuracy doesn&apos;t change with Power: a long shot is just as scattered.</>,
+      ],
+      accuracyTitle: "Accuracy and speed",
+      accuracy: [
+        <>One Accuracy point now reduces shot spread by {b("2.5 %")} instead of 2 %. One Reflex point gives {b("0.7 %")} speed instead of 0.8 %.</>,
+        <>In the meta, one Reflex point was worth a good two Accuracy points: Reflex still counts double in the balancing.</>,
+      ],
+      keeperTitle: "Help for small goalkeepers",
+      keeper: [
+        <>
+          For saves, a goalkeeper now counts as at least {b(KEEPER_MIN)} tall (high balls, decision to jump) and{" "}
+          {b(KEEPER_MIN_WIDTH)} wide (balls to the side). The Robot, the Shark, the Turtle, the Panther and the other small
+          goalkeepers stop more shots.
+        </>,
+        <>Only the goalkeeper benefits: the hitbox, tackling and ball control of outfield players don&apos;t change.</>,
+      ],
+      axisTitle: "Fix: central shots",
+      axis: "A straight shot aimed at the centre of the goal always drifted to the same side. It now goes to one side or the other at random: both sides of the goal have the same scoring rate.",
+      changedSub: "Faded bar: 25 November. Solid bar: now.",
+      changedTitle: "Teams changed since 25 November",
+      badgeNote: (
+        <>
+          The badge shows the {b("team's place out of 14")} in series 3 (green: in the top 4, red: in the bottom 5), and the
+          bottom bar its record over its 130 matches. Measured before the latest tweaks.
+        </>
+      ),
+      place: (n) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"} of 14`,
+      placeTip: "Team's place in series 3 (910 matches)",
+      unchanged: (list) => `${list} keep their 25 November stats.`,
+      tierSub:
+        "Measured on series 3 (910 matches, level 7 and 8 AI, 130 matches per team). The arrows show the teams tweaked since: they should move up or down a notch in the next series.",
+      tierNote:
+        "W: share of matches won, L: share of matches lost (the rest are draws). Teams are ranked like a league table: a win is worth 3 points, a draw 1. With 130 matches per team, chance alone can move a team by a few percent: two neighbouring teams are equally good.",
+      superSub: "So that a trailing team can come back, without the super becoming easy to get.",
+      superTitle: "SUPER gauge",
+      catchTitle: "Catch-up for the trailing team",
+      catchText:
+        "A team that's behind fills its gauge 20 % faster per goal of deficit, never more than 40 %. This applies to possession as well as to actions. It still takes 5 letters: over a whole half one goal down, that's about half a letter more.",
+      catchHead: ["Score", "Gauge", "Possession", "Shots on target / saves", "Recoveries"],
+      noGolden: "No catch-up during golden goal.",
+      letterFor: "A letter for…",
+      oldChip: "25 November 2026 · previous patch",
+      oldTitle: "Team rebalance",
+      oldIntro:
+        "All 14 teams are rebalanced. Some stats were worth much more than others, and the size of the animals, which matters enormously for winning the ball, wasn't taken into account. The SUPER gauge is also kept at half-time, and new actions fill it (at the bottom of the page).",
+      oldCards: [
+        {
+          title: "Size matters",
+          text: "Each animal has its own hitbox, from 45 (Robot) to 110 wide (Gorilla). The wider it is, the further away the player can catch the ball and tackle: the Gorilla controls the ball 50 to 60 % further than the Robot, and tackles 25 % further. Big animals now pay for this advantage in speed or accuracy.",
+        },
+        {
+          title: "Speed counts double",
+          text: "Reflex helps all 7 players throughout the match, Power and Accuracy only when shooting. One Reflex point is therefore worth two points of the other stats.",
+        },
+        {
+          title: "Beyond 100",
+          text: "Small teams can go above 100 to compensate. Accuracy goes from 3 % to 2 % effect per point, and speed from 0.5 to 0.8, so that an Accuracy of 114 stays human: the Turtle's shots spread half as much as average.",
+        },
+      ],
+      byTeamSub: "Faded bar: before. Solid bar: after. Balance: the team's overall rating (stats + size) before the patch, compared to the target.",
+      byTeam: "Team by team",
+      ruleTitle: "The rule",
+      rule: "For each team: (Power − 90) + (Accuracy − 90) + 2 × (Reflex − 90) + size bonus = 10. The size bonus is 0.8 per point of radius above 30, with 12 extra points for the Giraffe's height. These weights are estimates: they will be adjusted based on the results of online matches (see the Meta page).",
+      oldSuperSub: "The gauge no longer empties at half-time, and possession is no longer the only way to fill it.",
+      keptTitle: "Kept at half-time",
+      kept: "Before, all letters disappeared when the teams switched sides. Now each team keeps its letters and the super it had drawn. A full super at the end of the 1st half can still be used in the 2nd half. The gauge only resets at the start of a match.",
+      reserveTitle: "No stockpiling",
+      reserve: "The thresholds are deliberately high so that the super stays rare. Nothing counts while the gauge is full, during a super or in golden goal: you can't store letters in advance.",
+      letters: "5 letters (S‑U‑P‑E‑R) make a super. The counters carry over from one half to the next.",
+      isNew: "new",
+      balance: { weaker: "Weakened", stronger: "Strengthened", adjusted: "Adjusted" },
+      gapTip: (gap) => `Gap to the target before the patch: ${gap}`,
+      sizeBonus: "size bonus",
+      record: ["wins", "draws", "losses"],
+      recordTip: (r, n) => `Series 3: ${r[0]} wins, ${r[1]} draws, ${r[2]} losses in ${n} matches`,
+    },
+    pl: {
+      metaTitle: "Informacje o patchu",
+      metaDesc:
+        "Patch z 27 listopada po trzech seriach meczów SI kontra SI: Siła wreszcie się liczy, mali bramkarze dostają pomoc, pasek SUPER pomaga przegrywającym, 10 drużyn poprawionych i tier lista.",
+      oldSources: [
+        { title: "10 s posiadania piłki", note: "Jak wcześniej: podania nie przerywają posiadania." },
+        { title: "1 gol", note: "Jak wcześniej, z wyjątkiem gola z superstrzału." },
+        { title: "8 celnych strzałów", note: "Obronione przez bramkarza albo zakończone golem. Strzał niecelny, zablokowany lub w słupek się nie liczy, superstrzał też nie." },
+        { title: "15 odebranych piłek", note: "Każda piłka odebrana rywalowi: wślizg lub przechwyt." },
+        { title: "8 obron", note: "Każda obrona twojego bramkarza." },
+      ],
+      teams: {
+        6: { role: "Defensywny mur", note: "Największy hitbox w grze przy neutralnych statystykach: Goryl zwalnia i gorzej celuje, ale mocniej strzela." },
+        13: { role: "Silny i szybki", note: "Maksymalna szybkość bez żadnych wad: traci trochę szybkości i precyzji, zyskuje siłę strzału." },
+        3: { role: "Masywny", note: "Bardzo szeroki, odbierał za dużo piłek: zwalnia." },
+        1: { role: "Mocny strzelec", note: "Jeszcze więcej siły, mniej celne strzały." },
+        5: { role: "Gra w powietrzu", note: "Łapie wysokie piłki, do których nikt inny nie sięga, a w bramce broni wysokie strzały bez skakania. Płaci za to precyzją." },
+        2: { role: "Szybka", note: "Już w celu: bez zmian." },
+        4: { role: "Szybka", note: "Mały plus do strzałów." },
+        0: { role: "Wszechstronny", note: "Wcześniej nic szczególnego, teraz trochę lepszy we wszystkim." },
+        12: { role: "Silny", note: "Odzyskuje szybkość i strzela jeszcze mocniej." },
+        7: { role: "Snajper pola karnego", note: "Był identyczny jak Pantera i Żółw: zostaje najlepszym strzelcem." },
+        8: { role: "Zwinna i precyzyjna", note: "Dużo szybsza, słabsze strzały." },
+        9: { role: "Strzelec", note: "Mały hitbox i przeciętne statystyki: staje się prawdziwym zagrożeniem z dystansu." },
+        11: { role: "Mały i precyzyjny", note: "Najmniejszy hitbox: nadrabia precyzją powyżej 100." },
+        10: { role: "Snajperka", note: "Wolna i mała, najsłabsza drużyna: jej strzały są teraz najcelniejsze w grze." },
+      },
+      changes: {
+        5: "Pierwsza w seriach 1 i 3, z niemal nie do pokonania bramkarką (3,2 gola na 100 strzałów rywali). Traci bonusowy zasięg strzału (Siła 90) i 3 punkty Precyzji: żeby strzelić, musi budować akcje.",
+        3: "Nadal w ścisłej czołówce, dzięki bramkarzowi (3,9 gola na 100 strzałów). Traci 2 punkty Refleksu.",
+        10: "Ostatnia we wszystkich trzech seriach (20 % zwycięstw i 52 % porażek w serii 3). Zbyt wolna, by wykorzystać precyzję: oddaje 6 punktów Precyzji za 8 punktów Refleksu.",
+        11: "Najmniejszy bramkarz w grze (10,1 gola na 100 strzałów, najgorszy wynik). Strzela mocniej i biega szybciej, a jego bramkarz dostaje pomoc i na wysokość, i na szerokość.",
+        9: "Ostatni w serii 1 mimo Siły 110, która nic mu nie dawała. 5 punktów przechodzi do Precyzji, a po serii 3 dochodzi +2 do Precyzji i Refleksu.",
+        8: "W dole tabeli serii 3 (30 % zwycięstw, 43 % porażek). Zyskuje 4 punkty Siły: jej strzały są mocniejsze.",
+        12: "5 punktów Siły przechodzi do Precyzji, a po serii 3, w której był dopiero 10., kolejne 4. Pozostaje silną drużyną: strzela z dalszej odległości niż bazowo.",
+        1: "Nadal mocny strzelec: strzela o 7,5 % dalej i częściej uderza prosto i wysoko, ale 5 punktów Siły idzie do Precyzji.",
+        6: "Przedostatni w serii 1, z małym bramkarzem. 5 punktów Siły przechodzi do Precyzji, a jego bramkarz korzysta z pomocy dla małych bramkarzy.",
+        13: "Za mało celnych strzałów i jeden z najsłabszych bramkarzy: 5 punktów Siły przechodzi do Precyzji.",
+      },
+      findings: [
+        {
+          title: "Siła była bezużyteczna",
+          text: "Tylko przyspieszała piłkę. Drużyny z Siłą 110 miały wręcz najniższy odsetek goli z celnych strzałów (30 %, wobec 39 % u Żółwia i Pantery).",
+        },
+        {
+          title: "Bramkarz to kwestia wzrostu",
+          text: "Na 100 strzałów rywali Żyrafa traci 3,2 gola, Dinozaur 3,9, Żółw 9,2, a Robot 10,1, prawie w kolejności wielkości modelu. Nawet po pomocy dla małych bramkarzy to właśnie dzieli górę i dół tabeli.",
+        },
+        {
+          title: "Supery napędzają się same",
+          text: "Drużyna, która użyła więcej superów, wygrywała 70 % meczów i przegrywała tylko 4,5 %. Do tego każdy gol dawał literę strzelającej drużynie. Przegrywając dwoma golami, drużyna unikała porażki tylko w 11 % przypadków.",
+        },
+        {
+          title: "Strzały w środek zawsze uciekały w tę samą stronę",
+          text: "Błąd z oryginalnej gry: odchylenie prostego strzału w środek bramki zawsze szło w tę samą stronę. Strzały w jedną stronę bramki dawały 8,5 % goli, w drugą 5,1 %.",
+        },
+      ],
+      nowSources: [
+        { title: "10 s posiadania piłki", note: "Jak wcześniej. Szybciej dla przegrywającej drużyny (patrz tabela)." },
+        { title: "8 celnych strzałów", note: "Obronione przez bramkarza albo zakończone golem. Superstrzał się nie liczy." },
+        { title: "15 odebranych piłek", note: "Wślizg lub przechwyt." },
+        { title: "8 obron", note: "Każda obrona twojego bramkarza." },
+        { title: "Gol", note: "Nie daje już litery: sam gol jest wystarczającą nagrodą." },
+      ],
+      badges: { faster: "szybciej przy stracie", removed: "usunięte" },
+      catchUp: ["Remis lub prowadzenie", "Strata 1 gola", "Strata 2 goli lub więcej"],
+      tiers: ["Ponad stawką", "Bardzo solidne", "Średnia", "W tyle", "Na szarym końcu"],
+      stats: [
+        { label: "Siła", hint: "moc strzałów" },
+        { label: "Precyzja", hint: "rozrzut strzałów" },
+        { label: "Refleks", hint: "szybkość" },
+      ],
+      noTeam: "Brak drużyn",
+      tierTip: (name, r, move) =>
+        `${name}: zwycięstwa ${r[0]}, remisy ${r[1]}, porażki ${r[2]} w serii 3${move ? (move > 0 ? ", od tego czasu wzmocniona" : ", od tego czasu osłabiona") : ""}`,
+      wl: (w, l) => `${w} % Z · ${l} % P`,
+      stronger: "▲ wzmocniona",
+      weaker: "▼ osłabiona",
+      date: "27 listopada 2026",
+      title: "Informacje o patchu",
+      intro:
+        "Od patcha z 25 listopada rozegrano trzy serie meczów SI kontra SI, każda drużyna z każdą (910 meczów w ostatniej). Pokazały, że Siła była bezużyteczna, że wzrost bramkarza decydował o zbyt wielu meczach i że przegrywająca drużyna prawie nigdy nie odrabiała strat. Ten patch poprawia te trzy rzeczy oraz stary błąd strzałów i zmienia 10 z 14 drużyn.",
+      online:
+        "Online obaj gracze muszą mieć nową wersję moda, żeby grać razem. Wartości drużyn będą jeszcze poprawiane, jeśli wymaga tego kolejna seria meczów.",
+      findingsSub: "Na podstawie serii meczów SI kontra SI rozegranych od 25 listopada.",
+      findingsTitle: "Co pokazała meta",
+      gameSub: "Co zmienia się dla wszystkich drużyn.",
+      gameTitle: "Zmiany w rozgrywce",
+      forceTitle: "Siła wreszcie przydatna",
+      force: [
+        <>
+          {b("Zasięg strzału")}: powyżej Siły 90 każdy punkt pozwala strzelać o 0,5 % dalej (+7,5 % przy Sile 105). Poniżej 90
+          zasięg zostaje taki jak w oryginale: bez kary.
+        </>,
+        <>
+          {b("Proste wysokie strzały")}: powyżej Siły 90 część strzałów, które wcześniej szły lobem, leci teraz prosto i wysoko,
+          co trudniej odczytać bramkarzowi. Efekt jest niewielki: mniej więcej jeden strzał z dystansu na dziesięć u mocnego
+          strzelca.
+        </>,
+        <>Precyzja nie zmienia się wraz z Siłą: strzał z daleka jest tak samo rozproszony.</>,
+      ],
+      accuracyTitle: "Precyzja i szybkość",
+      accuracy: [
+        <>Punkt Precyzji zmniejsza teraz rozrzut strzałów o {b("2,5 %")} zamiast 2 %. Punkt Refleksu daje {b("0,7 %")} szybkości zamiast 0,8 %.</>,
+        <>W mecie punkt Refleksu był wart dobre dwa punkty Precyzji: Refleks nadal liczy się podwójnie w balansie.</>,
+      ],
+      keeperTitle: "Pomoc dla małych bramkarzy",
+      keeper: [
+        <>
+          Przy obronach bramkarz liczy się teraz tak, jakby miał co najmniej {b(KEEPER_MIN)} wzrostu (wysokie piłki, decyzja o
+          skoku) i {b(KEEPER_MIN_WIDTH)} szerokości (piłki z boku). Robot, Rekin, Żółw, Pantera i inni mali bramkarze bronią
+          więcej strzałów.
+        </>,
+        <>Korzysta na tym tylko bramkarz: hitbox, wślizgi i przyjęcie piłki zawodników z pola się nie zmieniają.</>,
+      ],
+      axisTitle: "Poprawka: strzały w środek",
+      axis: "Prosty strzał w środek bramki zawsze odchylał się w tę samą stronę. Teraz leci losowo w jedną albo drugą: obie strony bramki dają tyle samo goli.",
+      changedSub: "Blady pasek: 25 listopada. Pełny pasek: teraz.",
+      changedTitle: "Drużyny zmienione od 25 listopada",
+      badgeNote: (
+        <>
+          Plakietka pokazuje {b("miejsce drużyny na 14")} w serii 3 (zielona: w pierwszej czwórce, czerwona: w ostatniej piątce),
+          a dolny pasek jej bilans ze 130 meczów. Zmierzone przed ostatnimi poprawkami.
+        </>
+      ),
+      place: (n) => `${n}. miejsce z 14`,
+      placeTip: "Miejsce drużyny w serii 3 (910 meczów)",
+      unchanged: (list) => `${list} zachowują statystyki z 25 listopada.`,
+      tierSub:
+        "Zmierzona na serii 3 (910 meczów, SI na poziomie 7 i 8, 130 meczów na drużynę). Strzałki pokazują drużyny poprawione od tego czasu: w kolejnej serii powinny przesunąć się o stopień w górę lub w dół.",
+      tierNote:
+        "Z: odsetek wygranych meczów, P: odsetek przegranych (reszta to remisy). Drużyny są ułożone jak w tabeli ligowej: zwycięstwo daje 3 punkty, remis 1. Przy 130 meczach na drużynę sam przypadek potrafi przesunąć drużynę o kilka procent: dwie sąsiednie drużyny są sobie równe.",
+      superSub: "Żeby przegrywająca drużyna mogła odrobić straty, a super nie stał się łatwy do zdobycia.",
+      superTitle: "Pasek SUPER",
+      catchTitle: "Pomoc dla przegrywającej drużyny",
+      catchText:
+        "Przegrywająca drużyna napełnia pasek o 20 % szybciej za każdego straconego gola różnicy, maksymalnie o 40 %. Dotyczy to zarówno posiadania piłki, jak i akcji. Nadal potrzeba 5 liter: przez całą połowę przy stracie jednego gola daje to mniej więcej pół litery więcej.",
+      catchHead: ["Wynik", "Pasek", "Posiadanie", "Celne strzały / obrony", "Odbiory"],
+      noGolden: "Brak pomocy przy złotym golu.",
+      letterFor: "Litera za…",
+      oldChip: "25 listopada 2026 · poprzedni patch",
+      oldTitle: "Nowy balans drużyn",
+      oldIntro:
+        "Wszystkie 14 drużyn dostało nowy balans. Niektóre statystyki były warte dużo więcej niż inne, a wielkość zwierząt, która bardzo liczy się przy odbiorze piłki, nie była brana pod uwagę. Pasek SUPER zostaje też zachowany w przerwie, a napełniają go nowe akcje (na dole strony).",
+      oldCards: [
+        {
+          title: "Wielkość ma znaczenie",
+          text: "Każde zwierzę ma swój hitbox, od 45 (Robot) do 110 szerokości (Goryl). Im jest szerszy, tym z dalszej odległości zawodnik łapie piłkę i wchodzi wślizgiem: Goryl przyjmuje piłkę o 50–60 % dalej niż Robot i wchodzi wślizgiem o 25 % dalej. Duże zwierzęta płacą teraz za tę przewagę szybkością lub precyzją.",
+        },
+        {
+          title: "Szybkość liczy się podwójnie",
+          text: "Refleks pomaga wszystkim 7 zawodnikom przez cały mecz, Siła i Precyzja tylko przy strzale. Punkt Refleksu jest więc wart dwa punkty pozostałych statystyk.",
+        },
+        {
+          title: "Powyżej 100",
+          text: "Małe drużyny mogą przekroczyć 100, żeby to nadrobić. Precyzja daje teraz 2 % zamiast 3 % na punkt, a szybkość 0,8 zamiast 0,5, żeby Precyzja 114 pozostała ludzka: strzały Żółwia mają o połowę mniejszy rozrzut niż średnia.",
+        },
+      ],
+      byTeamSub: "Blady pasek: przed. Pełny pasek: po. Balans: ogólna ocena drużyny (statystyki + wielkość) przed patchem w porównaniu z celem.",
+      byTeam: "Drużyna po drużynie",
+      ruleTitle: "Zasada",
+      rule: "Dla każdej drużyny: (Siła − 90) + (Precyzja − 90) + 2 × (Refleks − 90) + bonus za wielkość = 10. Bonus za wielkość to 0,8 za każdy punkt promienia powyżej 30, plus 12 punktów za wzrost Żyrafy. Te wagi to szacunki: będą poprawiane na podstawie wyników meczów online (patrz strona Meta).",
+      oldSuperSub: "Pasek nie opróżnia się już w przerwie, a posiadanie piłki nie jest jedynym sposobem, by go napełnić.",
+      keptTitle: "Zachowany w przerwie",
+      kept: "Wcześniej wszystkie litery znikały przy zmianie stron. Teraz każda drużyna zachowuje swoje litery i wylosowany super. Pełny super pod koniec 1. połowy można wykorzystać w 2. połowie. Pasek zeruje się dopiero na początku meczu.",
+      reserveTitle: "Bez zapasów",
+      reserve: "Progi są celowo wysokie, żeby super pozostał rzadki. Nic się nie liczy, gdy pasek jest pełny, w trakcie supera ani przy złotym golu: nie da się zbierać liter na zapas.",
+      letters: "5 liter (S‑U‑P‑E‑R) daje super. Liczniki przechodzą z jednej połowy na drugą.",
+      isNew: "nowość",
+      balance: { weaker: "Osłabiona", stronger: "Wzmocniona", adjusted: "Dopasowana" },
+      gapTip: (gap) => `Odchylenie od celu przed patchem: ${gap}`,
+      sizeBonus: "bonus za wielkość",
+      record: ["zwycięstwa", "remisy", "porażki"],
+      recordTip: (r, n) => `Seria 3: zwycięstwa ${r[0]}, remisy ${r[1]}, porażki ${r[2]} na ${n} meczów`,
+    },
+  },
+);
+
+type Texts = (typeof T)["fr"];
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = T[await getLang()];
+  return { title: t.metaTitle, description: t.metaDesc };
+}
+
+const decimal = (lang: Lang, n: number) => n.toLocaleString(INTL[lang], { maximumFractionDigits: 1 });
+
+function TierList({ t }: { t: Texts }) {
   const teams = Object.keys(S3_PPM)
     .map(Number)
-    .sort((a, b) => S3_PPM[b] - S3_PPM[a] || a - b);
+    .sort((a, c) => S3_PPM[c] - S3_PPM[a] || a - c);
   return (
     <div className="card overflow-hidden">
-      {TIERS.map((t, i) => {
+      {TIERS.map((tier, i) => {
         const next = TIERS[i - 1]?.min ?? Infinity;
-        const rows = teams.filter((a) => S3_PPM[a] >= t.min && S3_PPM[a] < next);
+        const rows = teams.filter((a) => S3_PPM[a] >= tier.min && S3_PPM[a] < next);
         return (
-          <div key={t.tier} className="flex border-b border-line last:border-b-0">
-            <div className="flex w-16 shrink-0 flex-col items-center justify-center py-3 sm:w-24" style={{ background: `${t.color}26`, boxShadow: `inset 4px 0 0 ${t.color}` }}>
-              <span className="font-display text-4xl leading-none" style={{ color: t.color }}>{t.tier}</span>
-              <span className="mt-1 hidden text-center text-[0.65rem] font-bold uppercase tracking-wide text-ink-muted sm:block">{t.label}</span>
+          <div key={tier.tier} className="flex border-b border-line last:border-b-0">
+            <div className="flex w-16 shrink-0 flex-col items-center justify-center py-3 sm:w-24" style={{ background: `${tier.color}26`, boxShadow: `inset 4px 0 0 ${tier.color}` }}>
+              <span className="font-display text-4xl leading-none" style={{ color: tier.color }}>{tier.tier}</span>
+              <span className="mt-1 hidden text-center text-[0.65rem] font-bold uppercase tracking-wide text-ink-muted sm:block">{t.tiers[i]}</span>
             </div>
             <ul className="flex flex-1 flex-wrap items-center gap-2 p-3">
-              {rows.length === 0 && <li className="text-sm text-ink-muted">Aucune équipe</li>}
+              {rows.length === 0 && <li className="text-sm text-ink-muted">{t.noTeam}</li>}
               {rows.map((a) => {
                 const move = AFTER_S3[a];
                 return (
-                  <li key={a} className="flex items-center gap-2 rounded-xl border border-line bg-black/25 py-1.5 pl-1.5 pr-3" title={`${team(a).name} : ${S3_RECORD[a][0]} victoires, ${S3_RECORD[a][1]} nuls, ${S3_RECORD[a][2]} défaites en série 3${move ? (move > 0 ? ", renforcée depuis" : ", affaiblie depuis") : ""}`}>
+                  <li key={a} className="flex items-center gap-2 rounded-xl border border-line bg-black/25 py-1.5 pl-1.5 pr-3" title={t.tierTip(team(a).name, S3_RECORD[a], move)}>
                     <TeamLogo animal={a} size={34} />
                     <span className="min-w-0">
                       <span className="block font-bold leading-tight text-ink">{team(a).name}</span>
                       <span className="block text-xs text-ink-muted tabular">
-                        {s3pct(a, 0)} % V · {s3pct(a, 2)} % D
-                        {move === 1 && <span className="ml-1.5 font-bold text-win">▲ renforcée</span>}
-                        {move === -1 && <span className="ml-1.5 font-bold text-loss">▼ affaiblie</span>}
+                        {t.wl(s3pct(a, 0), s3pct(a, 2))}
+                        {move === 1 && <span className="ml-1.5 font-bold text-win">{t.stronger}</span>}
+                        {move === -1 && <span className="ml-1.5 font-bold text-loss">{t.weaker}</span>}
                       </span>
                     </span>
                   </li>
@@ -223,162 +706,122 @@ function TierList() {
   );
 }
 
-function PatchNow() {
-  const before = (a: number) => PATCH.find((p) => p.animal === a)!;
-  const patchCards: TeamPatch[] = CHANGES.map((c) => ({ ...before(c.animal), before: before(c.animal).after, after: CURRENT[c.animal], note: c.note }));
-  const unchanged = PATCH.filter((p) => !CHANGES.some((c) => c.animal === p.animal)).map((p) => team(p.animal).name);
-  const allTeams = Object.keys(CURRENT)
-    .map(Number)
-    .sort((a, b) => CURRENT[b][0] - CURRENT[a][0] || a - b);
+function patchOf(t: Texts, animal: number): TeamPatch {
+  const d = PATCH_DATA.find((p) => p.animal === animal)!;
+  return { ...d, ...t.teams[animal] };
+}
+
+function PatchNow({ lang, t }: { lang: Lang; t: Texts }) {
+  const patchCards: TeamPatch[] = CHANGED.map((a) => {
+    const old = patchOf(t, a);
+    return { ...old, before: old.after, after: CURRENT[a], note: t.changes[a] };
+  });
+  const unchanged = PATCH_DATA.filter((p) => !CHANGED.includes(p.animal)).map((p) => team(p.animal).name);
 
   return (
     <div className="space-y-8">
       <div>
-        <span className="chip bg-gold-300/15 text-gold-300">27 novembre 2026</span>
-        <h1 className="title-game mt-2 text-4xl">Notes de patch</h1>
-        <p className="mt-2 max-w-3xl text-ink-dim">
-          Depuis le patch du 25 novembre, trois séries de matchs IA contre IA ont été jouées, chaque équipe contre toutes les
-          autres (910 matchs pour la dernière). Elles ont montré que la Force ne servait à rien, que la taille du gardien
-          décidait de beaucoup trop de matchs et qu’une équipe menée ne revenait presque jamais. Ce patch corrige ces trois
-          points, un vieux bug de tir, et retouche 10 équipes sur 14.
-        </p>
-        <p className="mt-2 max-w-3xl text-sm text-ink-muted">
-          En ligne, les deux joueurs doivent avoir la nouvelle version du mod pour jouer ensemble. Les valeurs des équipes
-          seront encore ajustées si la prochaine série de matchs le demande.
-        </p>
+        <span className="chip bg-gold-300/15 text-gold-300">{t.date}</span>
+        <h1 className="title-game mt-2 text-4xl">{t.title}</h1>
+        <p className="mt-2 max-w-3xl text-ink-dim">{t.intro}</p>
+        <p className="mt-2 max-w-3xl text-sm text-ink-muted">{t.online}</p>
       </div>
 
       <section>
-        <SectionTitle sub="Sur les séries de matchs IA contre IA jouées depuis le 25 novembre.">Ce que la méta a montré</SectionTitle>
+        <SectionTitle sub={t.findingsSub}>{t.findingsTitle}</SectionTitle>
         <div className="grid gap-4 sm:grid-cols-2">
-          {META_FINDINGS.map(({ Icon, title, text }) => (
-            <div key={title} className="card flex gap-3 p-5">
-              <Icon className="mt-1 size-5 shrink-0 text-gold-300" aria-hidden />
-              <div>
-                <h3 className="font-display text-lg text-gold-100">{title}</h3>
-                <p className="mt-1 text-sm text-ink-dim">{text}</p>
+          {t.findings.map(({ title, text }, i) => {
+            const Icon = FINDING_ICONS[i];
+            return (
+              <div key={title} className="card flex gap-3 p-5">
+                <Icon className="mt-1 size-5 shrink-0 text-gold-300" aria-hidden />
+                <div>
+                  <h3 className="font-display text-lg text-gold-100">{title}</h3>
+                  <p className="mt-1 text-sm text-ink-dim">{text}</p>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
       <section>
-        <SectionTitle sub="Ce qui change pour toutes les équipes.">Changements de jeu</SectionTitle>
+        <SectionTitle sub={t.gameSub}>{t.gameTitle}</SectionTitle>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <div className="card p-5">
-            <h3 className="font-display text-xl text-gold-100">La Force, enfin utile</h3>
+            <h3 className="font-display text-xl text-gold-100">{t.forceTitle}</h3>
             <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-dim">
-              <li>
-                <b className="text-ink">Portée de tir</b> : au-dessus de Force 90, chaque point permet de tirer 0,5 % plus
-                loin (+7,5 % à Force 105). En dessous de 90, la portée reste celle d’origine : pas de pénalité.
-              </li>
-              <li>
-                <b className="text-ink">Tirs droits en hauteur</b> : au-dessus de Force 90, une partie des tirs qui partaient
-                en lob part maintenant en tir droit et haut, plus dur à lire pour le gardien. L’effet reste faible :
-                environ un tir de loin sur dix pour un gros tireur.
-              </li>
-              <li>La précision ne change pas avec la Force : un tir de loin reste aussi dispersé.</li>
+              {t.force.map((x, i) => <li key={i}>{x}</li>)}
             </ul>
           </div>
           <div className="card p-5">
-            <h3 className="font-display text-xl text-gold-100">Précision et vitesse</h3>
-            <p className="mt-2 text-sm text-ink-dim">
-              Un point de Précision réduit maintenant l’écart des tirs de <b className="text-ink">2,5 %</b> au lieu de 2 %.
-              Un point de Réflexe donne <b className="text-ink">0,7 %</b> de vitesse au lieu de 0,8 %.
-            </p>
-            <p className="mt-2 text-sm text-ink-dim">
-              Sur la méta, un point de Réflexe valait bien deux points de Précision : le Réflexe reste compté double dans
-              l’équilibrage.
-            </p>
+            <h3 className="font-display text-xl text-gold-100">{t.accuracyTitle}</h3>
+            {t.accuracy.map((x, i) => <p key={i} className="mt-2 text-sm text-ink-dim">{x}</p>)}
           </div>
           <div className="card p-5">
-            <h3 className="font-display text-xl text-gold-100">Aide aux petits gardiens</h3>
-            <p className="mt-2 text-sm text-ink-dim">
-              Pour les arrêts, un gardien compte maintenant comme s’il mesurait au moins <b className="text-ink">{KEEPER_MIN}</b>{" "}
-              de haut (ballons hauts, décision de sauter) et <b className="text-ink">{KEEPER_MIN_WIDTH}</b> de large (ballons
-              sur le côté). Le Robot, le Requin, la Tortue, la Panthère et les autres petits gardiens arrêtent plus de tirs.
-            </p>
-            <p className="mt-2 text-sm text-ink-dim">
-              Seul le gardien en profite : la hitbox, le tacle et la réception des joueurs de champ ne changent pas.
-            </p>
+            <h3 className="font-display text-xl text-gold-100">{t.keeperTitle}</h3>
+            {t.keeper.map((x, i) => <p key={i} className="mt-2 text-sm text-ink-dim">{x}</p>)}
           </div>
           <div className="card p-5">
-            <h3 className="font-display text-xl text-gold-100">Correction : tirs dans l’axe</h3>
-            <p className="mt-2 text-sm text-ink-dim">
-              Un tir droit visé au centre du but s’écartait toujours du même côté. Il part maintenant d’un côté ou de
-              l’autre au hasard : les deux côtés du but ont le même taux de buts.
-            </p>
+            <h3 className="font-display text-xl text-gold-100">{t.axisTitle}</h3>
+            <p className="mt-2 text-sm text-ink-dim">{t.axis}</p>
           </div>
         </div>
       </section>
 
       <section>
-        <SectionTitle sub="Barre pâle : 25 novembre. Barre pleine : maintenant.">
-          Équipes modifiées depuis le 25 novembre
-        </SectionTitle>
-        <p className="mb-4 rounded-xl border border-line bg-black/20 px-4 py-2.5 text-sm text-ink-dim">
-          Le badge donne la <b className="text-ink">place de l’équipe sur 14</b> dans la série 3 (vert : dans les 4 premières,
-          rouge : dans les 5 dernières), et la barre du bas son bilan sur ses 130 matchs. Mesuré avant les dernières retouches.
-        </p>
+        <SectionTitle sub={t.changedSub}>{t.changedTitle}</SectionTitle>
+        <p className="mb-4 rounded-xl border border-line bg-black/20 px-4 py-2.5 text-sm text-ink-dim">{t.badgeNote}</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {patchCards.map((p) => (
             <TeamCard
               key={p.animal}
               p={p}
+              t={t}
+              lang={lang}
               chip={{
-                label: `${ordinal(S3_RANK[p.animal])} sur 14`,
+                label: t.place(S3_RANK[p.animal]),
                 cls: `normal-case ${S3_RANK[p.animal] <= 4 ? "bg-win/15 text-win" : S3_RANK[p.animal] >= 10 ? "bg-loss/15 text-loss" : "bg-draw/15 text-draw"}`,
-                title: "Place de l’équipe dans la série 3 (910 matchs)",
+                title: t.placeTip,
               }}
               record={S3_RECORD[p.animal]}
             />
           ))}
         </div>
         <p className="mt-3 text-sm text-ink-muted">
-          {unchanged.join(", ").replace(/, ([^,]*)$/, " et $1")} gardent leurs stats du 25 novembre.
+          {t.unchanged(new Intl.ListFormat(INTL[lang], { type: "conjunction" }).format(unchanged))}
         </p>
       </section>
 
       <section>
-        <SectionTitle sub="Mesurée sur la série 3 (910 matchs, IA de niveau 7 et 8, 130 matchs par équipe). Les flèches montrent les équipes retouchées depuis : elles devraient monter ou descendre d’un cran à la prochaine série.">
-          Tier list
-        </SectionTitle>
-        <TierList />
-        <p className="mt-3 text-sm text-ink-muted">
-          V : part de matchs gagnés, D : part de matchs perdus (le reste, ce sont des nuls). Les équipes sont rangées comme au
-          classement d’un championnat : une victoire rapporte 3 points, un nul 1. Avec 130 matchs par équipe, le hasard
-          suffit à faire bouger une équipe de quelques pourcents : deux équipes voisines se valent.
-        </p>
+        <SectionTitle sub={t.tierSub}>Tier list</SectionTitle>
+        <TierList t={t} />
+        <p className="mt-3 text-sm text-ink-muted">{t.tierNote}</p>
       </section>
 
       <section>
-        <SectionTitle sub="Pour qu’une équipe menée puisse revenir, sans que le super devienne facile à avoir.">Jauge SUPER</SectionTitle>
+        <SectionTitle sub={t.superSub}>{t.superTitle}</SectionTitle>
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="card p-5">
-            <h3 className="font-display text-xl text-gold-100">Rattrapage de l’équipe menée</h3>
-            <p className="mt-2 text-sm text-ink-dim">
-              Une équipe menée remplit sa jauge 20 % plus vite par but de retard, jamais plus de 40 %. Ça vaut pour la
-              possession comme pour les actions. Il faut toujours 5 lettres : sur une mi-temps entière à un but de retard, ça
-              fait environ une demi-lettre de plus.
-            </p>
+            <h3 className="font-display text-xl text-gold-100">{t.catchTitle}</h3>
+            <p className="mt-2 text-sm text-ink-dim">{t.catchText}</p>
             <div className="mt-4 overflow-x-auto">
               <table className="data-table data-table-compact">
                 <thead>
                   <tr>
-                    <th>Score</th>
-                    <th className="text-right">Jauge</th>
-                    <th className="text-right">Possession</th>
-                    <th className="text-right">Tirs cadrés / arrêts</th>
-                    <th className="text-right">Récupérations</th>
+                    <th>{t.catchHead[0]}</th>
+                    <th className="text-right">{t.catchHead[1]}</th>
+                    <th className="text-right">{t.catchHead[2]}</th>
+                    <th className="text-right">{t.catchHead[3]}</th>
+                    <th className="text-right">{t.catchHead[4]}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {CATCH_UP.map((c) => (
-                    <tr key={c.deficit}>
-                      <td className="font-bold text-ink">{c.deficit}</td>
-                      <td className="tabular text-right">{c.mul}</td>
-                      <td className="tabular text-right">{c.possession}</td>
+                  {CATCH_UP.map((c, i) => (
+                    <tr key={i}>
+                      <td className="font-bold text-ink">{t.catchUp[i]}</td>
+                      <td className="tabular text-right">×{decimal(lang, c.mul)}</td>
+                      <td className="tabular text-right">{decimal(lang, c.possession)} s</td>
                       <td className="tabular text-right">{c.shots}</td>
                       <td className="tabular text-right">{c.recov}</td>
                     </tr>
@@ -386,28 +829,32 @@ function PatchNow() {
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-xs text-ink-muted">Pas de rattrapage au but en or.</p>
+            <p className="mt-3 text-xs text-ink-muted">{t.noGolden}</p>
           </div>
 
           <div className="card p-5">
-            <h3 className="font-display text-xl text-gold-100">Une lettre pour…</h3>
+            <h3 className="font-display text-xl text-gold-100">{t.letterFor}</h3>
             <ul className="mt-3 space-y-2.5">
-              {SUPER_SOURCES_NOW.map(({ Icon, title, note, badge }) => (
-                <li key={title} className="flex gap-3 rounded-lg bg-black/20 p-3">
-                  <Icon className="mt-0.5 size-5 shrink-0 text-gold-300" aria-hidden />
-                  <div className="min-w-0">
-                    <p className="font-bold text-ink">
-                      <span className={badge === "supprimé" ? "text-ink-muted line-through" : undefined}>{title}</span>
-                      {badge && (
-                        <span className={`chip ml-2 ${badge === "supprimé" ? "bg-loss/15 text-loss" : "bg-win/15 text-win"}`}>
-                          {badge}
-                        </span>
-                      )}
-                    </p>
-                    <p className="mt-0.5 text-sm text-ink-dim">{note}</p>
-                  </div>
-                </li>
-              ))}
+              {t.nowSources.map(({ title, note }, i) => {
+                const Icon = NOW_SOURCE_ICONS[i];
+                const badge = NOW_SOURCE_BADGE[i];
+                return (
+                  <li key={title} className="flex gap-3 rounded-lg bg-black/20 p-3">
+                    <Icon className="mt-0.5 size-5 shrink-0 text-gold-300" aria-hidden />
+                    <div className="min-w-0">
+                      <p className="font-bold text-ink">
+                        <span className={badge === "removed" ? "text-ink-muted line-through" : undefined}>{title}</span>
+                        {badge && (
+                          <span className={`chip ml-2 ${badge === "removed" ? "bg-loss/15 text-loss" : "bg-win/15 text-win"}`}>
+                            {t.badges[badge]}
+                          </span>
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-sm text-ink-dim">{note}</p>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </div>
@@ -417,122 +864,92 @@ function PatchNow() {
 }
 
 /** Taille du gardien : celle du modèle, ou le minimum en vert quand l’aide aux petits gardiens joue. */
-function KeeperDim({ real, min }: { real: number; min: number }) {
-  if (real >= min) return <>{fr(real, real % 1 ? 1 : 0)}</>;
+function KeeperDim({ real, min, lang }: { real: number; min: number; lang: Lang }) {
+  if (real >= min) return <>{decimal(lang, real)}</>;
   return (
-    <span title={`${fr(real, real % 1 ? 1 : 0)} → ${min}`} className="font-bold text-win">
+    <span title={`${decimal(lang, real)} → ${min}`} className="font-bold text-win">
       {min}
     </span>
   );
 }
 
-export default function Page() {
+export default async function Page() {
+  const lang = await getLang();
+  const t = T[lang];
   return (
     <div className="space-y-14">
-      <PatchNow />
+      <PatchNow lang={lang} t={t} />
       <div className="border-t border-white/10 pt-10">
-        <OldPatch />
+        <OldPatch lang={lang} t={t} />
       </div>
     </div>
   );
 }
 
-function OldPatch() {
+function OldPatch({ lang, t }: { lang: Lang; t: Texts }) {
   return (
     <div className="space-y-8">
       <div>
-        <span className="chip bg-ink/10 text-ink-muted">25 novembre 2026 · patch précédent</span>
-        <h2 className="title-game mt-2 text-3xl">Rééquilibrage des équipes</h2>
-        <p className="mt-2 max-w-3xl text-ink-dim">
-          Les 14 équipes sont rééquilibrées. Certaines stats valaient beaucoup plus que d’autres, et la taille des animaux,
-          qui compte énormément pour récupérer le ballon, n’était pas prise en compte. La jauge SUPER est aussi gardée à la
-          mi-temps, et de nouvelles actions la remplissent (en bas de la page).
-        </p>
+        <span className="chip bg-ink/10 text-ink-muted">{t.oldChip}</span>
+        <h2 className="title-game mt-2 text-3xl">{t.oldTitle}</h2>
+        <p className="mt-2 max-w-3xl text-ink-dim">{t.oldIntro}</p>
       </div>
 
       <section className="grid gap-4 md:grid-cols-3">
-        <div className="card p-5">
-          <h2 className="font-display text-xl text-gold-100">La taille compte</h2>
-          <p className="mt-2 text-sm text-ink-dim">
-            Chaque animal a sa hitbox, de 45 (Robot) à 110 de large (Gorille). Plus elle est large, plus le joueur attrape le ballon
-            et tacle de loin : le Gorille contrôle le ballon 50 à 60 % plus loin que le Robot, et tacle 25 % plus loin. Les gros animaux paient maintenant cet avantage en
-            vitesse ou en précision.
-          </p>
-        </div>
-        <div className="card p-5">
-          <h2 className="font-display text-xl text-gold-100">La vitesse compte double</h2>
-          <p className="mt-2 text-sm text-ink-dim">
-            Le Réflexe sert aux 7 joueurs pendant tout le match, la Force et la Précision seulement au moment de tirer. Un point de
-            Réflexe vaut donc deux points des autres stats.
-          </p>
-        </div>
-        <div className="card p-5">
-          <h2 className="font-display text-xl text-gold-100">Au-delà de 100</h2>
-          <p className="mt-2 text-sm text-ink-dim">
-            Les petites équipes peuvent dépasser 100 pour compenser. La Précision passe de 3 % à 2 % d’effet par point, et vitesse de 0.5 à 0.8 pour qu’une
-            Précision de 114 reste humaine : les tirs de la Tortue s’écartent deux fois moins que la moyenne.
-          </p>
-        </div>
+        {t.oldCards.map((c) => (
+          <div key={c.title} className="card p-5">
+            <h2 className="font-display text-xl text-gold-100">{c.title}</h2>
+            <p className="mt-2 text-sm text-ink-dim">{c.text}</p>
+          </div>
+        ))}
       </section>
 
       <section>
-        <SectionTitle sub="Barre pâle : avant. Barre pleine : après. Équilibre : la note globale de l’équipe (stats + taille) avant le patch, comparée à la cible.">
-          Équipe par équipe
-        </SectionTitle>
+        <SectionTitle sub={t.byTeamSub}>{t.byTeam}</SectionTitle>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {PATCH.map((p) => (
-            <TeamCard key={p.animal} p={p} />
+          {PATCH_DATA.map((p) => (
+            <TeamCard key={p.animal} p={patchOf(t, p.animal)} t={t} lang={lang} />
           ))}
         </div>
       </section>
 
       <section className="card p-5 text-sm text-ink-dim">
-        <h2 className="font-display text-xl text-gold-100">La règle</h2>
-        <p className="mt-2">
-          Pour chaque équipe : (Force − 90) + (Précision − 90) + 2 × (Réflexe − 90) + bonus de taille = 10. Le bonus de taille
-          vaut 0,8 par point de rayon au-dessus de 30, avec 12 points de plus pour la hauteur de la Girafe. Ces poids viennent
-          d’estimations : ils seront ajustés selon les résultats des matchs en ligne (voir la page Méta).
-        </p>
+        <h2 className="font-display text-xl text-gold-100">{t.ruleTitle}</h2>
+        <p className="mt-2">{t.rule}</p>
       </section>
 
       <section>
-        <SectionTitle sub="La jauge ne se vide plus à la mi-temps, et la possession n’est plus le seul moyen de la remplir.">
-          Jauge SUPER
-        </SectionTitle>
+        <SectionTitle sub={t.oldSuperSub}>{t.superTitle}</SectionTitle>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="card p-5">
-            <h3 className="font-display text-xl text-gold-100">Gardée à la mi-temps</h3>
-            <p className="mt-2 text-sm text-ink-dim">
-              Avant, toutes les lettres disparaissaient au changement de côté. Maintenant chaque équipe garde ses lettres et le
-              super qu’elle avait tiré. Un super complet en fin de 1re mi-temps reste utilisable en 2e mi-temps. La jauge ne
-              repart à zéro qu’au début d’un match.
-            </p>
+            <h3 className="font-display text-xl text-gold-100">{t.keptTitle}</h3>
+            <p className="mt-2 text-sm text-ink-dim">{t.kept}</p>
           </div>
           <div className="card p-5">
-            <h3 className="font-display text-xl text-gold-100">Pas de réserve</h3>
-            <p className="mt-2 text-sm text-ink-dim">
-              Les seuils sont volontairement hauts pour que le super reste rare. Rien ne se compte quand la jauge est pleine,
-              pendant un super ou au but en or : impossible de stocker des lettres d’avance.
-            </p>
+            <h3 className="font-display text-xl text-gold-100">{t.reserveTitle}</h3>
+            <p className="mt-2 text-sm text-ink-dim">{t.reserve}</p>
           </div>
         </div>
 
         <div className="card mt-4 p-5">
-          <h3 className="font-display text-xl text-gold-100">Une lettre pour…</h3>
-          <p className="mt-1 text-sm text-ink-dim">5 lettres (S‑U‑P‑E‑R) font un super. Les compteurs continuent d’une mi-temps à l’autre.</p>
+          <h3 className="font-display text-xl text-gold-100">{t.letterFor}</h3>
+          <p className="mt-1 text-sm text-ink-dim">{t.letters}</p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {SUPER_SOURCES.map(({ Icon, title, note, isNew }) => (
-              <li key={title} className="flex gap-3 rounded-lg bg-black/20 p-3">
-                <Icon className="mt-0.5 size-5 shrink-0 text-gold-300" aria-hidden />
-                <div className="min-w-0">
-                  <p className="font-bold text-ink">
-                    {title}
-                    {isNew && <span className="chip ml-2 bg-win/15 text-win">nouveau</span>}
-                  </p>
-                  <p className="mt-0.5 text-sm text-ink-dim">{note}</p>
-                </div>
-              </li>
-            ))}
+            {t.oldSources.map(({ title, note }, i) => {
+              const Icon = OLD_SOURCE_ICONS[i];
+              return (
+                <li key={title} className="flex gap-3 rounded-lg bg-black/20 p-3">
+                  <Icon className="mt-0.5 size-5 shrink-0 text-gold-300" aria-hidden />
+                  <div className="min-w-0">
+                    <p className="font-bold text-ink">
+                      {title}
+                      {OLD_SOURCE_NEW[i] && <span className="chip ml-2 bg-win/15 text-win">{t.isNew}</span>}
+                    </p>
+                    <p className="mt-0.5 text-sm text-ink-dim">{note}</p>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>
@@ -540,22 +957,22 @@ function OldPatch() {
   );
 }
 
-function TeamCard({ p, chip, record }: { p: TeamPatch; chip?: { label: string; cls: string; title?: string }; record?: [number, number, number] }) {
-  const t = team(p.animal);
+function TeamCard({ p, t, lang, chip, record }: { p: TeamPatch; t: Texts; lang: Lang; chip?: { label: string; cls: string; title?: string }; record?: [number, number, number] }) {
+  const tm = team(p.animal);
   const gap = 10 - value(p.before, p.size);
   const balance =
     gap <= -3
-      ? { label: "Affaiblie", cls: "bg-loss/15 text-loss", Icon: ArrowDown }
+      ? { label: t.balance.weaker, cls: "bg-loss/15 text-loss", Icon: ArrowDown }
       : gap >= 3
-        ? { label: "Renforcée", cls: "bg-win/15 text-win", Icon: ArrowUp }
-        : { label: "Ajustée", cls: "bg-draw/15 text-draw", Icon: Equal };
+        ? { label: t.balance.stronger, cls: "bg-win/15 text-win", Icon: ArrowUp }
+        : { label: t.balance.adjusted, cls: "bg-draw/15 text-draw", Icon: Equal };
 
   return (
-    <article className="card flex flex-col p-4" style={{ borderTopColor: t.color, borderTopWidth: 3 }}>
+    <article className="card flex flex-col p-4" style={{ borderTopColor: tm.color, borderTopWidth: 3 }}>
       <div className="flex items-center gap-3">
         <TeamLogo animal={p.animal} size={44} />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-display text-lg leading-tight text-ink">{t.name}</h3>
+          <h3 className="truncate font-display text-lg leading-tight text-ink">{tm.name}</h3>
           <p className="text-xs font-bold text-ink-muted">{p.role}</p>
         </div>
         {chip ? (
@@ -563,7 +980,7 @@ function TeamCard({ p, chip, record }: { p: TeamPatch; chip?: { label: string; c
             {chip.label}
           </span>
         ) : (
-          <span className={`chip ${balance.cls}`} title={`Écart à la cible avant le patch : ${gap > 0 ? "+" : ""}${gap}`}>
+          <span className={`chip ${balance.cls}`} title={t.gapTip(`${gap > 0 ? "+" : ""}${gap}`)}>
             <balance.Icon className="size-3" aria-hidden />
             {balance.label}
           </span>
@@ -571,10 +988,10 @@ function TeamCard({ p, chip, record }: { p: TeamPatch; chip?: { label: string; c
       </div>
 
       <div className="mt-4 space-y-2.5">
-        {STATS.map((s, i) => {
-          const b = p.before[i];
+        {t.stats.map((s, i) => {
+          const before = p.before[i];
           const a = p.after[i];
-          const d = a - b;
+          const d = a - before;
           return (
             <div key={s.label}>
               <div className="flex items-baseline justify-between text-sm">
@@ -582,7 +999,7 @@ function TeamCard({ p, chip, record }: { p: TeamPatch; chip?: { label: string; c
                   {s.label} <span className="text-xs font-normal text-ink-muted">· {s.hint}</span>
                 </span>
                 <span className="tabular">
-                  <span className="text-ink-muted">{b} → </span>
+                  <span className="text-ink-muted">{before} → </span>
                   <span className="font-extrabold text-ink">{a}</span>
                   <span className={`ml-1.5 inline-block w-8 text-right text-xs font-extrabold ${d > 0 ? "text-win" : d < 0 ? "text-loss" : "text-ink-muted"}`}>
                     {d > 0 ? `+${d}` : d < 0 ? `${d}` : "="}
@@ -590,7 +1007,7 @@ function TeamCard({ p, chip, record }: { p: TeamPatch; chip?: { label: string; c
                 </span>
               </div>
               <div className="relative mt-1 h-2 overflow-hidden rounded-full bg-black/35">
-                <div className="absolute inset-y-0 left-0 rounded-full bg-ink/15" style={{ width: barPct(b) }} />
+                <div className="absolute inset-y-0 left-0 rounded-full bg-ink/15" style={{ width: barPct(before) }} />
                 <div
                   className={`absolute inset-y-0 left-0 rounded-full ${d > 0 ? "bg-win" : d < 0 ? "bg-loss" : "bg-gold-300"}`}
                   style={{ width: barPct(a), opacity: 0.85 }}
@@ -605,14 +1022,14 @@ function TeamCard({ p, chip, record }: { p: TeamPatch; chip?: { label: string; c
 
       <p className="mt-4 flex-1 text-sm text-ink-dim">{p.note}</p>
 
-      {record && <RecordBar record={record} />}
+      {record && <RecordBar record={record} t={t} />}
 
       <div className="mt-3 flex items-center gap-1.5 text-xs text-ink-muted">
         <Maximize2 className="size-3.5" aria-hidden />
         <span>
-          Hitbox <span className="font-bold text-ink-dim tabular">{String(p.width).replace(".", ",")}</span>
+          Hitbox <span className="font-bold text-ink-dim tabular">{decimal(lang, p.width)}</span>
           {p.size !== 0 && (
-            <span className="tabular"> · bonus taille {p.size > 0 ? `+${p.size}` : p.size}</span>
+            <span className="tabular"> · {t.sizeBonus} {p.size > 0 ? `+${p.size}` : p.size}</span>
           )}
         </span>
       </div>
@@ -621,15 +1038,15 @@ function TeamCard({ p, chip, record }: { p: TeamPatch; chip?: { label: string; c
 }
 
 /** Bilan d'une série : victoires, nuls, défaites, en barre et en %. */
-function RecordBar({ record }: { record: [number, number, number] }) {
+function RecordBar({ record, t }: { record: [number, number, number]; t: Texts }) {
   const n = record[0] + record[1] + record[2];
   const parts = [
-    { label: "victoires", v: record[0], cls: "bg-win", text: "text-win" },
-    { label: "nuls", v: record[1], cls: "bg-draw", text: "text-draw" },
-    { label: "défaites", v: record[2], cls: "bg-loss", text: "text-loss" },
+    { label: t.record[0], v: record[0], cls: "bg-win", text: "text-win" },
+    { label: t.record[1], v: record[1], cls: "bg-draw", text: "text-draw" },
+    { label: t.record[2], v: record[2], cls: "bg-loss", text: "text-loss" },
   ];
   return (
-    <div className="mt-3" title={`Série 3 : ${record[0]} victoires, ${record[1]} nuls, ${record[2]} défaites sur ${n} matchs`}>
+    <div className="mt-3" title={t.recordTip(record, n)}>
       <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
         {parts.map((x) => <span key={x.label} className={x.cls} style={{ width: `${(100 * x.v) / n}%` }} />)}
       </div>

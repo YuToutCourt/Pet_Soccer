@@ -2,6 +2,8 @@
 
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
+import { INTL } from "@/lib/i18n";
+import { useLang } from "@/lib/use-lang";
 
 export type SortCol = {
   label: string;
@@ -22,6 +24,7 @@ export type SortRow = {
 
 /** Tableau `data-table` dont on trie les lignes en cliquant sur les en-têtes. */
 export default function SortTable({ cols, rows, initial }: { cols: SortCol[]; rows: SortRow[]; initial?: { col: number; desc: boolean } }) {
+  const locale = INTL[useLang()];
   const [sort, setSort] = useState<{ col: number; desc: boolean } | null>(initial ?? null);
 
   const sorted = useMemo(() => {
@@ -30,10 +33,10 @@ export default function SortTable({ cols, rows, initial }: { cols: SortCol[]; ro
     return [...rows].sort((a, b) => {
       const x = a.values[col], y = b.values[col];
       if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
-      const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "fr");
+      const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), locale);
       return desc ? -c : c;
     });
-  }, [rows, sort]);
+  }, [rows, sort, locale]);
 
   function click(i: number) {
     const first = !!cols[i].num; // nombres : décroissant d'abord, texte : A → Z

@@ -2,26 +2,80 @@
 import Link from "next/link";
 import { TeamLogo } from "@/components/ui";
 import { footballerName, KINDS, SHOT_RESULTS, SUPERS, team } from "@/lib/game";
+import { count, dict, href, type Lang, type PluralForms } from "@/lib/i18n";
+import { getLang } from "@/lib/lang";
 import type { LiveRow } from "@/lib/queries";
 
+const T = dict(
+  {
+    void: "Annulé",
+    forfeit: "Forfait",
+    ended: "Terminé",
+    playing: "En cours",
+    golden: "But en or",
+    live: "Direct",
+    goal: (who: string) => `But de ${who}`,
+    ownGoal: (who: string | null) => (who ? `But contre son camp de ${who}` : "But contre son camp"),
+    shotRes: { saved: "arrêté", blocked: "contré", missed: "à côté" } as Record<string, string>,
+    shot: (who: string | null, res: string) => (who ? `Tir de ${who}, ${res}` : `Tir ${res}`),
+    vs: (a: string, b: string) => `Direct ${a} contre ${b}`,
+    lastGoal: "dernier but",
+    spectators: { one: "spectateur en jeu", other: "spectateurs en jeu" } as PluralForms,
+  },
+  {
+    en: {
+      void: "Void",
+      forfeit: "Forfeit",
+      ended: "Full time",
+      playing: "In progress",
+      golden: "Golden goal",
+      live: "Live",
+      goal: (who) => `Goal by ${who}`,
+      ownGoal: (who) => (who ? `Own goal by ${who}` : "Own goal"),
+      shotRes: { saved: "saved", blocked: "blocked", missed: "missed" },
+      shot: (who, res) => (who ? `Shot by ${who}, ${res}` : `Shot ${res}`),
+      vs: (a, b) => `Live: ${a} vs ${b}`,
+      lastGoal: "last goal",
+      spectators: { one: "spectator in game", other: "spectators in game" } as PluralForms,
+    },
+    pl: {
+      void: "Anulowany",
+      forfeit: "Walkower",
+      ended: "Koniec",
+      playing: "Trwa",
+      golden: "Złoty gol",
+      live: "Na żywo",
+      goal: (who) => `Gol: ${who}`,
+      ownGoal: (who) => (who ? `Samobój: ${who}` : "Gol samobójczy"),
+      shotRes: { saved: "obroniony", blocked: "zablokowany", missed: "niecelny" },
+      shot: (who, res) => (who ? `Strzał: ${who}, ${res}` : `Strzał ${res}`),
+      vs: (a, b) => `Na żywo: ${a} – ${b}`,
+      lastGoal: "ostatni gol",
+      spectators: { one: "widz w grze", few: "widzów w grze", many: "widzów w grze", other: "widza w grze" },
+    },
+  },
+);
+
 /** « 62' », « But en or 93' », « Terminé »... */
-export function liveClock(m: LiveRow): string {
-  if (m.ended) return m.outcome === "void" ? "Annulé" : m.outcome === "forfeit" ? "Forfait" : "Terminé";
-  if (m.minute == null) return "En cours";
-  if (m.half === 2) return `But en or · ${m.minute}'`;
+export function liveClock(m: LiveRow, lang: Lang): string {
+  const t = T[lang];
+  if (m.ended) return m.outcome === "void" ? t.void : m.outcome === "forfeit" ? t.forfeit : t.ended;
+  if (m.minute == null) return t.playing;
+  if (m.half === 2) return `${t.golden} · ${m.minute}'`;
   return `${m.minute}'`;
 }
 
-export function LiveBadge({ m, big = false }: { m: LiveRow; big?: boolean }) {
+export async function LiveBadge({ m, big = false }: { m: LiveRow; big?: boolean }) {
+  const lang = await getLang();
   const size = big ? "px-3 py-1 text-sm" : "px-2 py-0.5 text-[0.7rem]";
   if (m.ended) {
-    return <span className={`inline-flex items-center gap-1.5 rounded-full border border-line bg-black/30 font-bold uppercase tracking-wider text-ink-dim ${size}`}>{liveClock(m)}</span>;
+    return <span className={`inline-flex items-center gap-1.5 rounded-full border border-line bg-black/30 font-bold uppercase tracking-wider text-ink-dim ${size}`}>{liveClock(m, lang)}</span>;
   }
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border border-loss/50 bg-loss/15 font-bold uppercase tracking-wider text-loss ${size}`}>
       <span className="anim-pulse size-2 rounded-full bg-loss shadow-[0_0_8px_var(--loss)]" aria-hidden />
-      <span>Direct</span>
-      <span className="font-display normal-case tracking-normal text-ink tabular">{liveClock(m)}</span>
+      <span>{T[lang].live}</span>
+      <span className="font-display normal-case tracking-normal text-ink tabular">{liveClock(m, lang)}</span>
     </span>
   );
 }
@@ -57,18 +111,17 @@ export function liveActions(m: LiveRow): LiveAction[] {
   return out.sort((a, b) => b.minute - a.minute || weight[a.kind] - weight[b.kind]);
 }
 
-export function actionText(a: LiveAction, teamName: string): string {
+export function actionText(a: LiveAction, teamName: string, lang: Lang): string {
+  const t = T[lang];
   switch (a.kind) {
     case "goal":
-      return a.who ? `But de ${a.who}` : `But de ${teamName}`;
+      return t.goal(a.who ?? teamName);
     case "own_goal":
-      return a.who ? `But contre son camp de ${a.who}` : "But contre son camp";
+      return t.ownGoal(a.who);
     case "super":
-      return `Super ${SUPERS[a.superType ?? -1] ?? ""}`.trim();
-    default: {
-      const res = a.result === "saved" ? "arrêté" : a.result === "blocked" ? "contré" : "à côté";
-      return a.who ? `Tir de ${a.who}, ${res}` : `Tir ${res}`;
-    }
+      return `Super ${SUPERS[lang][a.superType ?? -1] ?? ""}`.trim();
+    default:
+      return t.shot(a.who, t.shotRes[a.result ?? ""] ?? t.shotRes.missed);
   }
 }
 
@@ -79,7 +132,9 @@ export function actionColor(a: LiveAction): string {
 }
 
 /** Une ligne de la liste des matchs en direct. */
-export function LiveCard({ m }: { m: LiveRow }) {
+export async function LiveCard({ m }: { m: LiveRow }) {
+  const lang = await getLang();
+  const t = T[lang];
   const last = liveActions(m).find((a) => a.kind === "goal" || a.kind === "own_goal");
   const hostWon = m.ended && m.score_host > m.score_guest;
   const guestWon = m.ended && m.score_guest > m.score_host;
@@ -92,7 +147,7 @@ export function LiveCard({ m }: { m: LiveRow }) {
         </div>
         <TeamLogo animal={m.host_animal} size={40} className="shrink-0" />
       </div>
-      <Link href={`/direct/${encodeURIComponent(m.key)}`} className="flex flex-col items-center gap-1 px-1 after:absolute after:inset-0 after:content-['']" aria-label={`Direct ${m.host_name} contre ${m.guest_name}`}>
+      <Link href={href(lang, `/direct/${encodeURIComponent(m.key)}`)} className="flex flex-col items-center gap-1 px-1 after:absolute after:inset-0 after:content-['']" aria-label={t.vs(m.host_name, m.guest_name)}>
         <span className="font-display text-3xl tabular text-ball">
           <span className={hostWon ? "text-gold-300" : ""}>{m.score_host}</span>
           <span className="mx-1.5 text-ink-muted">–</span>
@@ -108,9 +163,9 @@ export function LiveCard({ m }: { m: LiveRow }) {
         </div>
       </div>
       <div className="col-span-3 flex flex-wrap justify-center gap-x-2 text-xs text-ink-muted">
-        <span>{KINDS[m.kind] ?? m.kind}</span>
-        {last && <span>· dernier but : {last.who ?? "?"} ({last.minute}&apos;)</span>}
-        {m.spectators > 0 && <span>· {m.spectators} spectateur{m.spectators > 1 ? "s" : ""} en jeu</span>}
+        <span>{KINDS[lang][m.kind] ?? m.kind}</span>
+        {last && <span>· {t.lastGoal} : {last.who ?? "?"} ({last.minute}&apos;)</span>}
+        {m.spectators > 0 && <span>· {count(lang, m.spectators, t.spectators)}</span>}
       </div>
     </div>
   );

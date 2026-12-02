@@ -3,14 +3,27 @@
 // Carte des tirs d'une équipe. Chaque issue (but, arrêté, contré, à côté) s'affiche ou se cache d'un clic sur la
 // légende : avec beaucoup de tirs, les points se recouvrent.
 import { useState } from "react";
-import { PitchFrame } from "@/components/Pitch";
-import { footballerName, SHOT_RESULTS } from "@/lib/game";
+import { PitchFrame } from "@/components/PitchFrame";
+import { footballerName, SHOT_LABELS, SHOT_RESULTS } from "@/lib/game";
+import { dict } from "@/lib/i18n";
 import type { EventRow } from "@/lib/queries";
+import { useLang } from "@/lib/use-lang";
+
+const T = dict(
+  { map: "Carte des tirs", shown: "Issues affichées", hide: "Cacher", show: "Afficher" },
+  {
+    en: { map: "Shot map", shown: "Outcomes shown", hide: "Hide", show: "Show" },
+    pl: { map: "Mapa strzałów", shown: "Widoczne wyniki strzałów", hide: "Ukryj", show: "Pokaż" },
+  },
+);
 
 const W = 105;
 const H = 58;
 
 export function ShotPitch({ shots, animal, id }: { shots: EventRow[]; animal: number | null; id: string }) {
+  const lang = useLang();
+  const t = T[lang];
+  const labels = SHOT_LABELS[lang];
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const toggle = (k: string) =>
     setHidden((h) => {
@@ -26,15 +39,15 @@ export function ShotPitch({ shots, animal, id }: { shots: EventRow[]; animal: nu
     .sort((a, b) => order.indexOf(a.result ?? "") - order.indexOf(b.result ?? ""));
   return (
     <div>
-      <PitchFrame label="Carte des tirs" id={id}>
+      <PitchFrame label={t.map} id={id}>
         <rect width={W} height={H} fill="rgba(0,0,0,0.2)" />
         {visible.map((s) => (
           <circle key={s.seq} cx={s.pos_depth! * W} cy={s.pos_lateral! * H} r={s.result === "goal" ? 2.3 : 1.8} fill={SHOT_RESULTS[s.result ?? ""]?.color ?? "#fff"} stroke="#0b1a0f" strokeWidth="0.4">
-            <title>{`${s.minute}' ${footballerName(animal, s.number)} : ${SHOT_RESULTS[s.result ?? ""]?.label ?? s.result}`}</title>
+            <title>{`${s.minute}' ${footballerName(animal, s.number)} : ${labels[s.result ?? ""] ?? s.result}`}</title>
           </circle>
         ))}
       </PitchFrame>
-      <div className="mt-2 flex flex-wrap gap-1.5 text-xs" role="group" aria-label="Issues affichées">
+      <div className="mt-2 flex flex-wrap gap-1.5 text-xs" role="group" aria-label={t.shown}>
         {Object.entries(SHOT_RESULTS).map(([k, v]) => {
           const on = !hidden.has(k);
           return (
@@ -43,13 +56,13 @@ export function ShotPitch({ shots, animal, id }: { shots: EventRow[]; animal: nu
               type="button"
               aria-pressed={on}
               onClick={() => toggle(k)}
-              title={on ? `Cacher : ${v.label}` : `Afficher : ${v.label}`}
+              title={`${on ? t.hide : t.show} : ${labels[k]}`}
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-bold transition ${
                 on ? "border-line-strong bg-black/25 text-ink" : "border-line bg-transparent text-ink-muted line-through opacity-60"
               } hover:border-gold-300`}
             >
               <i className="inline-block size-2.5 rounded-full" style={{ background: on ? v.color : "transparent", boxShadow: `inset 0 0 0 1.5px ${v.color}` }} />
-              {v.label} ({shots.filter((s) => s.result === k).length})
+              {labels[k]} ({shots.filter((s) => s.result === k).length})
             </button>
           );
         })}
