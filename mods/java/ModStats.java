@@ -956,7 +956,7 @@ class ModStats {
    // record de survie (ModSurvival.GetRecord) : « 7 manches », « - » sans série
    static String GetSurvivalRecordText() {
       int n = ModSurvival.GetRecord();
-      return n > 0 ? n + " " + Text.Get(n > 1 ? "&SurvivalWaves&" : "&SurvivalWave&") : "-";
+      return n > 0 ? n + " " + ModLang.Plural(n, "SurvivalWave") : "-";
    }
 
    // moyenne par match, un chiffre après la virgule

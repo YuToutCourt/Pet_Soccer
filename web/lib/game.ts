@@ -223,6 +223,11 @@ const AGO: Record<Lang, (n: number, unit: "s" | "min" | "h" | "d") => string> = 
   pl: (n, u) => `${n} ${u === "h" ? "godz." : u === "d" ? (n === 1 ? "dzień" : "dni") : u} temu`,
 };
 
+/** « yu#a3f9 » en texte simple (attributs, infobulles) ; le pseudo seul sans tag. */
+export function fmtName(name: string, tag: string | null | undefined): string {
+  return tag ? `${name}#${tag}` : name;
+}
+
 export function fmtAgo(ts: number | null | undefined, now: number, lang: Lang): string {
   if (!ts) return "?";
   const d = now - ts;

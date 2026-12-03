@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Tagged } from "@/components/Tagged";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import AutoRefresh from "@/components/AutoRefresh";
 import Comparison from "@/components/Comparison";
 import { actionColor, actionText, liveActions, LiveBadge } from "@/components/Live";
 import { Empty, PageSkeleton, RankBadge, SectionTitle, TeamLogo } from "@/components/ui";
-import { fmtAgo, KINDS, nowSec, team } from "@/lib/game";
+import { fmtAgo, fmtName, KINDS, nowSec, team } from "@/lib/game";
 import { count, dict, href, type Lang, type PluralForms } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { getLiveMatch } from "@/lib/queries";
@@ -118,7 +119,7 @@ async function LiveDetail({ params }: { params: PageProps<"/[lang]/direct/[key]"
   }
   const now = nowSec();
   const actions = liveActions(m);
-  const names = [m.host_name, m.guest_name];
+  const names = [fmtName(m.host_name, m.host_tag), fmtName(m.guest_name, m.guest_tag)];
   const host = m.stats?.teams[0];
   const guest = m.stats?.teams[1];
   // fini et enregistré (ou annulé) : plus rien ne changera
@@ -129,7 +130,7 @@ async function LiveDetail({ params }: { params: PageProps<"/[lang]/direct/[key]"
       <div className="card relative overflow-hidden px-4 py-7 sm:px-8">
         <div className="pointer-events-none absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 15% 50%, ${team(m.host_animal).color}33, transparent 45%), radial-gradient(circle at 85% 50%, ${team(m.guest_animal).color}33, transparent 45%)` }} />
         <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center sm:gap-6">
-          <Side id={m.host_id} name={m.host_name} animal={m.host_animal} elo={m.host_elo} lang={lang} />
+          <Side id={m.host_id} name={m.host_name} tag={m.host_tag} animal={m.host_animal} elo={m.host_elo} lang={lang} />
           <div className="flex flex-col items-center gap-3">
             <div className="font-display text-5xl tabular sm:text-7xl" aria-live="polite" aria-label={t.score(m.score_host, m.score_guest)}>
               <span className="text-ball">{m.score_host}</span>
@@ -138,7 +139,7 @@ async function LiveDetail({ params }: { params: PageProps<"/[lang]/direct/[key]"
             </div>
             <LiveBadge m={m} big />
           </div>
-          <Side id={m.guest_id} name={m.guest_name} animal={m.guest_animal} elo={m.guest_elo} lang={lang} />
+          <Side id={m.guest_id} name={m.guest_name} tag={m.guest_tag} animal={m.guest_animal} elo={m.guest_elo} lang={lang} />
         </div>
         <div className="relative mt-5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm text-ink-dim">
           <span className="chip border border-line-strong text-gold-100">{KINDS[lang][m.kind] ?? m.kind}</span>
@@ -194,7 +195,7 @@ async function LiveDetail({ params }: { params: PageProps<"/[lang]/direct/[key]"
           )}
         </div>
         {host && guest ? (
-          <Comparison title={t.stats} host={{ ...host, name: m.host_name }} guest={{ ...guest, name: m.guest_name }} />
+          <Comparison title={t.stats} host={{ ...host, name: names[0] }} guest={{ ...guest, name: names[1] }} />
         ) : (
           <div className="card p-5">
             <SectionTitle>{t.stats}</SectionTitle>
@@ -207,14 +208,14 @@ async function LiveDetail({ params }: { params: PageProps<"/[lang]/direct/[key]"
   );
 }
 
-function Side({ id, name, animal, elo, lang }: { id: number | null; name: string; animal: number | null; elo: number | null; lang: Lang }) {
+function Side({ id, name, tag, animal, elo, lang }: { id: number | null; name: string; tag: string | null; animal: number | null; elo: number | null; lang: Lang }) {
   return (
     <div className="flex min-w-0 flex-col items-center gap-1.5">
       <TeamLogo animal={animal} size={84} className="drop-shadow-[0_6px_12px_rgba(0,0,0,0.5)]" />
       {id ? (
-        <Link href={href(lang, `/player/${id}`)} className="max-w-full truncate font-display text-xl hover:text-gold-300 sm:text-2xl">{name}</Link>
+        <Link href={href(lang, `/player/${id}`)} className="max-w-full truncate font-display text-xl hover:text-gold-300 sm:text-2xl"><Tagged name={name} tag={tag} /></Link>
       ) : (
-        <span className="max-w-full truncate font-display text-xl sm:text-2xl">{name}</span>
+        <span className="max-w-full truncate font-display text-xl sm:text-2xl"><Tagged name={name} tag={tag} /></span>
       )}
       <span className="hidden text-sm text-ink-dim sm:block">{team(animal).name}</span>
       {elo != null && (

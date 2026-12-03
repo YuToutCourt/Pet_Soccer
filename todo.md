@@ -1,10 +1,11 @@
 ## BUG
 
-Des fois j'ai des joueurs IA qui sorte de la map (vidéo frog vs shark 6:21) regarder la minimap
-
 
 ## MODIFICATION
 
-Rendre l'installation plus facile
+Crée deux vrai nouvelle équipe :
 
-Faire au moins en anglais
+- Panda
+- Tigre 
+
+Acutellement elle existe déjà mais leur modèle 3D sont juste réutiliser le but crée un nouveau modèle pour que ce soit propre à chacun

@@ -59,11 +59,11 @@ Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 
 [Messages]
 en.FinishedHeadingLabel=Pet Soccer Online is ready!
-en.FinishedLabel=To play, always use the "Pet Soccer (mod)" shortcut on your desktop: before starting the game, it installs the new versions of the mod by itself (a small window shows it for a few seconds).%n%nTo play online: "en ligne" button in the game's main menu.%n%nA problem, or looking for players? Come to the Pet Soccer Online Discord.
+en.FinishedLabel=To play, always use the "Pet Soccer (mod)" shortcut on your desktop: before starting the game, it installs the new versions of the mod by itself (a small window shows it for a few seconds).%n%nTo play online: "multiplayer" button in the game's main menu (the game's language can be changed in Options).%n%nA problem, or looking for players? Come to the Pet Soccer Online Discord.
 fr.FinishedHeadingLabel=Pet Soccer Online est prêt !
-fr.FinishedLabel=Pour jouer, passe toujours par le raccourci « Pet Soccer (mod) » du bureau : avant de lancer le jeu, il installe tout seul les nouvelles versions du mod (une petite fenêtre l'indique quelques secondes).%n%nPour jouer en ligne : bouton « en ligne » au menu principal du jeu.%n%nUn souci, ou envie de trouver des joueurs ? Viens sur le Discord de Pet Soccer Online.
+fr.FinishedLabel=Pour jouer, passe toujours par le raccourci « Pet Soccer (mod) » du bureau : avant de lancer le jeu, il installe tout seul les nouvelles versions du mod (une petite fenêtre l'indique quelques secondes).%n%nPour jouer en ligne : bouton « multijoueur » au menu principal du jeu (la langue du jeu se change dans Options).%n%nUn souci, ou envie de trouver des joueurs ? Viens sur le Discord de Pet Soccer Online.
 pl.FinishedHeadingLabel=Pet Soccer Online jest gotowy!
-pl.FinishedLabel=Aby grać, zawsze używaj skrótu „Pet Soccer (mod)” na pulpicie: przed uruchomieniem gry sam instaluje nowe wersje moda (przez kilka sekund pokazuje to małe okno).%n%nGra online: przycisk „en ligne” w menu głównym gry.%n%nProblem albo szukasz graczy? Zajrzyj na Discorda Pet Soccer Online.
+pl.FinishedLabel=Aby grać, zawsze używaj skrótu „Pet Soccer (mod)” na pulpicie: przed uruchomieniem gry sam instaluje nowe wersje moda (przez kilka sekund pokazuje to małe okno).%n%nGra online: przycisk „multiplayer” w menu głównym gry (język gry zmienisz w opcjach).%n%nProblem albo szukasz graczy? Zajrzyj na Discorda Pet Soccer Online.
 
 [CustomMessages]
 en.ModeTitle=Pet Soccer Online
@@ -499,7 +499,7 @@ begin
   // install.ps1 du paquet, sans question ; sa sortie va dans un fichier, pour l'aide sur Discord si ça échoue
   LogFile := ExpandConstant('{app}\installation.log');
   Params := '/S /C ""' + PowerShell + '" -NoProfile -ExecutionPolicy Bypass -File "' +
-            ExpandConstant('{app}\package\install.ps1') + '" -Quiet -Game "' + GetGameDir('') + '" > "' + LogFile + '" 2>&1"';
+            ExpandConstant('{app}\package\install.ps1') + '" -Quiet -Lang ' + ActiveLanguage() + ' -Game "' + GetGameDir('') + '" > "' + LogFile + '" 2>&1"';
   Log('Installation du mod dans ' + GetGameDir(''));
   WizardForm.StatusLabel.Caption := CustomMessage('InstallingMod');
   WizardForm.FilenameLabel.Caption := GetGameDir('');

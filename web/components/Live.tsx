@@ -1,7 +1,8 @@
 // Briques du direct (pages /direct) : pastille de minute, carte d'un match en cours, fil des actions.
 import Link from "next/link";
+import { Tagged } from "@/components/Tagged";
 import { TeamLogo } from "@/components/ui";
-import { footballerName, KINDS, SHOT_RESULTS, SUPERS, team } from "@/lib/game";
+import { fmtName, footballerName, KINDS, SHOT_RESULTS, SUPERS, team } from "@/lib/game";
 import { count, dict, href, type Lang, type PluralForms } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import type { LiveRow } from "@/lib/queries";
@@ -142,12 +143,12 @@ export async function LiveCard({ m }: { m: LiveRow }) {
     <div className={`group relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl border px-3 py-3.5 transition sm:px-5 ${m.ended ? "border-line bg-black/10 opacity-80 hover:opacity-100" : "border-loss/30 bg-black/20 hover:border-loss/60"}`}>
       <div className="flex min-w-0 items-center justify-end gap-2.5 text-right">
         <div className="min-w-0">
-          <div className="truncate font-bold">{m.host_name}</div>
+          <div className="truncate font-bold"><Tagged name={m.host_name} tag={m.host_tag} /></div>
           <div className="hidden truncate text-xs text-ink-muted sm:block">{team(m.host_animal).name}</div>
         </div>
         <TeamLogo animal={m.host_animal} size={40} className="shrink-0" />
       </div>
-      <Link href={href(lang, `/direct/${encodeURIComponent(m.key)}`)} className="flex flex-col items-center gap-1 px-1 after:absolute after:inset-0 after:content-['']" aria-label={t.vs(m.host_name, m.guest_name)}>
+      <Link href={href(lang, `/direct/${encodeURIComponent(m.key)}`)} className="flex flex-col items-center gap-1 px-1 after:absolute after:inset-0 after:content-['']" aria-label={t.vs(fmtName(m.host_name, m.host_tag), fmtName(m.guest_name, m.guest_tag))}>
         <span className="font-display text-3xl tabular text-ball">
           <span className={hostWon ? "text-gold-300" : ""}>{m.score_host}</span>
           <span className="mx-1.5 text-ink-muted">–</span>
@@ -158,7 +159,7 @@ export async function LiveCard({ m }: { m: LiveRow }) {
       <div className="flex min-w-0 items-center gap-2.5">
         <TeamLogo animal={m.guest_animal} size={40} className="shrink-0" />
         <div className="min-w-0">
-          <div className="truncate font-bold">{m.guest_name}</div>
+          <div className="truncate font-bold"><Tagged name={m.guest_name} tag={m.guest_tag} /></div>
           <div className="hidden truncate text-xs text-ink-muted sm:block">{team(m.guest_animal).name}</div>
         </div>
       </div>

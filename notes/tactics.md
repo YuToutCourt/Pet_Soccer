@@ -279,3 +279,23 @@ Journal (`DebugLog(1)`) : `[mod] switch <équipe> : direction|proche|suivant|tou
 vus, touches de l'invité appliquées par l'hôte, numéros identiques des deux côtés. `ControlsTest(1)` dans
 `debugconf.scr` ouvre l'écran Commandes au menu (après la connexion). Pas encore validé au clavier par l'utilisateur
 (saisie des touches dans l'écran Commandes, flèche + passe, touches 1 à 6, rythme du SUPER).
+
+## Joueurs IA qui sortent du terrain (`ModBounds`, `ActionBackInside`, 2026-12-03)
+
+Signalé dans todo.md (vidéo frog vs shark, 6:21 : un joueur loin au-dessus de la ligne de touche sur la mini-carte).
+
+- Le jeu d'origine ne borne pas la position des joueurs. Le porteur du ballon qui va sortir reçoit le but
+  `BACK_INSIDE` (4), dont l'action (`ActionBackInside`) fixait **une seule fois** la direction
+  `forward × (versCentre × forward)`, c'est-à-dire la part de « vers le centre » perpendiculaire à son regard, hauteur
+  comprise. Un joueur qui regardait vers l'extérieur partait plus loin dehors, et le but (« être revenu dedans ») ne
+  finissait jamais : il restait planté dehors, souvent en aide du porteur (`IsHelpBallAttacker`), qui le soustrait
+  aussi au retour en position.
+- Correctif : `ActionBackInside` court droit vers `ModBounds.InsidePoint` (point du terrain le plus proche, 250 unités
+  à l'intérieur). `Strategy.GetActionDirToDest` ramène sur la ligne toute destination hors du terrain d'un joueur de
+  champ pendant le jeu (feintes, `GetNextPoint`… jamais bornés à l'origine). Filet : un joueur IA dehors de plus de
+  80 unités depuis plus d'1 s (sans ballon, ballon en jeu, pas au clavier) est renvoyé vers le point sûr.
+  Exclus : gardien, arbitre, action spéciale, tireur de touche (`m_cSpecialFB`).
+- `DebugLog(1)` (roles.scr) : lignes `[mod] hors terrain …` dans crash.log (but, activité, drapeaux).
+- Mesure IA contre IA (18 matchs, mi-temps 240 s, ×3, 6 grenouille/requin) : avant, 3 sorties en `GoalBackInside`
+  (jusqu'à 312 unités dehors) ; après, aucune, et le filet n'a pas eu à servir. Le tireur de touche reste un instant
+  à ~105 unités dehors juste après la remise en jeu, dans les deux cas (normal).

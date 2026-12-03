@@ -63,11 +63,16 @@ for f in ["PetSoccer.exe", "code.pak", "code_inf.pak"] + replaced:
     shutil.copy2(os.path.join(pristine, f), os.path.join(game, f))
 for save in ("settings.dat", "online.dat"):
     open(os.path.join(game, save), "w").write("sauvegarde du joueur")
+# édition polonaise du jeu : son texts.scr (cp1250) donne la langue du mod au premier lancement
+PL_TEXTS = '!String(s,s)\r\nString("MenuMainMatch", "mecz")\r\nString("MenuMainOptions", "opcje")\r\n'.encode("cp1250")
+os.makedirs(os.path.join(game, "Data"), exist_ok=True)
+open(os.path.join(game, "Data", "texts.scr"), "wb").write(PL_TEXTS)
 before = {f: sha(os.path.join(game, f)) for f in rel_files(game)}
 
 names = sorted(n for n in zipfile.ZipFile(pkg_zip).namelist())
 check("le paquet ne contient ni sauvegarde, ni compte, ni debugconf",
-      not [n for n in names if n.lower().endswith((".dat", ".log", ".db")) or "debugconf" in n.lower()])
+      not [n for n in names if (n.lower().endswith((".dat", ".log", ".db")) and "/data/panel/" not in n.lower())
+           or "debugconf" in n.lower()])  # les .dat de Data/Panel sont les polices du jeu
 
 code, out = run("-Server", "exemple.duckdns.org", "-Port", "7780")
 print(out.strip())
@@ -84,6 +89,10 @@ online = open(os.path.join(game, "Data", "online.scr"), "rb").read()
 check("adresse du serveur écrite dans online.scr, fins de ligne CRLF gardées",
       b'Server("exemple.duckdns.org", 7780)\r\n' in online and b"127.0.0.1" not in online and b"HalfBreak(30)\r\n" in online)
 check("debugconf.scr n'est pas installé", not os.path.exists(os.path.join(game, "debugconf.scr")))
+lang_dat = os.path.join(game, "lang.dat")
+check("langue : celle de l'édition du jeu (polonaise) dans lang.dat", open(lang_dat, "rb").read() == b"pl\r\n")
+check("langue : le texts.scr de l'édition est laissé en place",
+      open(os.path.join(game, "Data", "texts.scr"), "rb").read() == PL_TEXTS)
 backup = os.path.join(game, "mod_backup")
 saved = [f for f in ["code.pak", "code_inf.pak"] + replaced if sha(os.path.join(backup, f)) == before[f]]
 check("les %d fichiers d'origine remplacés sont gardés dans mod_backup" % len(saved), len(saved) == len(replaced) + 2)
@@ -95,8 +104,19 @@ check("lanceur en place : Jouer.bat, mod_maj\\update.ps1 et mod.txt de la versio
       os.path.exists(os.path.join(game, "Jouer.bat")) and os.path.exists(os.path.join(maj, "update.ps1"))
       and ("release=%s" % release) in open(os.path.join(maj, "mod.txt")).read())
 
-code, out = run()  # mise à jour : même paquet, sans redonner l'adresse
+# comme une version d'avant la 1.12 : texts.scr remplacé par celui du mod, l'original dans mod_backup
+os.makedirs(os.path.join(backup, "Data"), exist_ok=True)
+shutil.copy2(os.path.join(game, "Data", "texts.scr"), os.path.join(backup, "Data", "texts.scr"))
+open(os.path.join(game, "Data", "texts.scr"), "wb").write(b"texte du mod d'avant")
+with open(os.path.join(backup, "fichiers_du_mod.txt"), "ab") as f:
+    f.write(b"Data\\texts.scr\r\n")
+open(lang_dat, "wb").write(b"en\r\n")  # langue choisie par le joueur dans Options
+code, out = run("-Lang", "fr")  # mise à jour : même paquet, sans redonner l'adresse
 check("mise à jour réussie", code == 0)
+check("mise à jour : la langue choisie par le joueur est gardée", open(lang_dat, "rb").read() == b"en\r\n")
+check("mise à jour : le texts.scr d'origine revient (le mod ne le remplace plus)",
+      open(os.path.join(game, "Data", "texts.scr"), "rb").read() == PL_TEXTS
+      and "Data\\texts.scr" not in open(os.path.join(backup, "fichiers_du_mod.txt")).read())
 online = open(os.path.join(game, "Data", "online.scr"), "rb").read()
 check("mise à jour : l'adresse du serveur déjà réglée est gardée", b'Server("exemple.duckdns.org", 7780)' in online)
 check("mise à jour : mod_backup garde les originaux, pas les fichiers du mod",

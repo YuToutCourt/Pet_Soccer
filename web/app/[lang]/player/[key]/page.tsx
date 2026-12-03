@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Tagged } from "@/components/Tagged";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -134,7 +135,7 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <h1 className="title-game truncate text-4xl sm:text-5xl">{p.name}</h1>
+            <h1 className="title-game truncate text-4xl sm:text-5xl"><Tagged name={p.name} tag={p.tag} /></h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="chip" style={{ color: r.color, background: `${r.color}1f`, border: `1px solid ${r.color}55` }}>{tier.label}</span>
               <span className="font-display text-2xl tabular">{p.elo} <span className="text-base text-ink-dim">Elo</span></span>
@@ -227,7 +228,7 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
             {matches.map((m) => {
               const isHost = m.host_id === p.id;
               const me = isHost ? { goals: m.score_host, animal: m.team_host, delta: m.delta_host } : { goals: m.score_guest, animal: m.team_guest, delta: m.delta_guest };
-              const opp = isHost ? { id: m.guest_id, name: m.guest_name, goals: m.score_guest, animal: m.team_guest } : { id: m.host_id, name: m.host_name, goals: m.score_host, animal: m.team_host };
+              const opp = isHost ? { id: m.guest_id, name: m.guest_name, tag: m.guest_tag, goals: m.score_guest, animal: m.team_guest } : { id: m.host_id, name: m.host_name, tag: m.host_tag, goals: m.score_host, animal: m.team_host };
               const result = me.goals > opp.goals ? "W" : me.goals < opp.goals ? "L" : "D";
               const forfeitLoss = m.forfeit && m.forfeit_side === (isHost ? 0 : 1);
               const res = m.forfeit ? (forfeitLoss ? "L" : "W") : result;
@@ -243,9 +244,9 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
                     <div className="truncate text-sm">
                       {t.vs}{" "}
                       {opp.id ? (
-                        <Link href={href(lang, `/player/${opp.id}`)} className="relative z-10 font-bold hover:text-gold-300">{opp.name}</Link>
+                        <Link href={href(lang, `/player/${opp.id}`)} className="relative z-10 font-bold hover:text-gold-300"><Tagged name={opp.name} tag={opp.tag} /></Link>
                       ) : (
-                        <b>{opp.name}</b>
+                        <b><Tagged name={opp.name} tag={opp.tag} /></b>
                       )}
                     </div>
                     <div className="text-xs text-ink-muted">

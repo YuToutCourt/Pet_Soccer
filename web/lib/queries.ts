@@ -22,11 +22,13 @@ export interface MatchRow {
   room_code: string | null;
   host_id: number | null;
   host_name: string;
+  host_tag: string | null; // « yu#a3f9 » : null pour un jeu sans compte
   team_host: number | null;
   delta_host: number;
   scheme_host: string | null;
   guest_id: number | null;
   guest_name: string;
+  guest_tag: string | null;
   team_guest: number | null;
   delta_guest: number;
   scheme_guest: string | null;
@@ -36,6 +38,7 @@ export interface LeaderRow {
   id: number;
   pos: number; // place dans tout le classement, même filtré
   name: string;
+  tag: string | null;
   elo: number;
   games: number;
   wins: number;
@@ -57,6 +60,7 @@ export interface SidePlayer {
   side: number;
   player_id: number | null;
   name: string;
+  tag: string | null;
   animal: number | null;
   goals: number;
   result: string;
@@ -114,11 +118,15 @@ function matchSelect() {
     SELECT m.id, extract(epoch FROM m.played_at)::float8 AS played, m.kind, m.rated, m.outcome,
            m.outcome = 'forfeit' AS forfeit, m.forfeit_side, m.score_host, m.score_guest, m.has_stats,
            m.golden_goal, m.duration_s, m.stadium, m.room_code,
-           h.player_id AS host_id, h.name AS host_name, h.animal AS team_host, h.delta AS delta_host, h.scheme AS scheme_host,
-           gu.player_id AS guest_id, gu.name AS guest_name, gu.animal AS team_guest, gu.delta AS delta_guest, gu.scheme AS scheme_guest
+           h.player_id AS host_id, h.name AS host_name, hp.tag AS host_tag, h.animal AS team_host, h.delta AS delta_host,
+           h.scheme AS scheme_host,
+           gu.player_id AS guest_id, gu.name AS guest_name, gp.tag AS guest_tag, gu.animal AS team_guest, gu.delta AS delta_guest,
+           gu.scheme AS scheme_guest
     FROM matches m
     JOIN match_players h ON h.match_id = m.id AND h.side = 0
     JOIN match_players gu ON gu.match_id = m.id AND gu.side = 1
+    LEFT JOIN players hp ON hp.id = h.player_id
+    LEFT JOIN players gp ON gp.id = gu.player_id
   `;
 }
 
@@ -144,10 +152,10 @@ export async function getTotals() {
 /** elo : [min, max[ d'un rang, null = tous. */
 export async function getLeaderboard(query: string, elo: [number, number] | null = null, limit = 200): Promise<LeaderRow[]> {
   const sql = db();
-  const filter = query ? sql`AND p.name ILIKE ${"%" + likeEscape(query) + "%"}` : sql``;
+  const filter = query ? nameFilter(query) : sql``;
   const range = elo ? sql`AND p.elo >= ${elo[0]} AND p.elo < ${elo[1]}` : sql``;
   return sql<LeaderRow[]>`
-    SELECT p.id, p.pos, p.name, p.elo, p.games, p.wins, p.draws, p.losses, p.peak,
+    SELECT p.id, p.pos, p.name, p.tag, p.elo, p.games, p.wins, p.draws, p.losses, p.peak,
            extract(epoch FROM p.last_seen)::float8 AS last_seen,
            (SELECT mp.animal FROM match_players mp WHERE mp.player_id = p.id AND mp.animal IS NOT NULL
             GROUP BY mp.animal ORDER BY count(*) DESC LIMIT 1) AS team
@@ -169,9 +177,25 @@ function likeEscape(s: string): string {
   return s.replace(/[\\%_]/g, (c) => "\\" + c);
 }
 
+/** « yu#a3f9 » -> pseudo et tag ; sans « # », tag null. Le pseudo peut lui-même contenir un « # » : on coupe au dernier. */
+export function splitTag(text: string): { name: string; tag: string | null } {
+  const i = text.lastIndexOf("#");
+  if (i < 0 || !/^[0-9a-f]*$/i.test(text.slice(i + 1))) return { name: text, tag: null };
+  return { name: text.slice(0, i), tag: text.slice(i + 1).toLowerCase() };
+}
+
+/** Filtre de recherche sur un joueur p : « yu » cherche dans le pseudo, « yu#a3 » le pseudo exact et le début du tag. */
+function nameFilter(query: string) {
+  const sql = db();
+  const { name, tag } = splitTag(query.trim());
+  if (tag === null) return sql`AND p.name ILIKE ${"%" + likeEscape(query.trim()) + "%"}`;
+  return sql`AND lower(p.name) = lower(${name}) AND p.tag LIKE ${likeEscape(tag) + "%"}`;
+}
+
 export interface PlayerHit {
   id: number;
   name: string;
+  tag: string | null;
   elo: number;
   games: number;
   team: number | null;
@@ -183,11 +207,11 @@ export async function searchPlayers(query: string, limit = 8): Promise<PlayerHit
   if (!q) return [];
   const sql = db();
   return sql<PlayerHit[]>`
-    SELECT p.id, p.name, p.elo, p.games,
+    SELECT p.id, p.name, p.tag, p.elo, p.games,
            (SELECT mp.animal FROM match_players mp WHERE mp.player_id = p.id AND mp.animal IS NOT NULL
             GROUP BY mp.animal ORDER BY count(*) DESC LIMIT 1) AS team
     FROM players p
-    WHERE p.name ILIKE ${"%" + q + "%"}
+    WHERE true ${nameFilter(query)}
     ORDER BY (p.name ILIKE ${q + "%"}) DESC, (p.games > 0) DESC, p.elo DESC, p.id
     LIMIT ${limit}`;
 }
@@ -208,15 +232,25 @@ export async function getMatch(id: number) {
   const [m] = await sql<MatchRow[]>`${matchSelect()} WHERE m.id = ${id}`;
   if (!m) return null;
   const [sides, footballers, events] = await Promise.all([
-    sql<SidePlayer[]>`SELECT * FROM match_players WHERE match_id = ${id} ORDER BY side`,
+    sql<SidePlayer[]>`
+      SELECT mp.*, p.tag FROM match_players mp LEFT JOIN players p ON p.id = mp.player_id
+      WHERE mp.match_id = ${id} ORDER BY mp.side`,
     sql<FootballerRow[]>`SELECT * FROM match_footballers WHERE match_id = ${id} ORDER BY side, number`,
     sql<EventRow[]>`SELECT * FROM match_events WHERE match_id = ${id} ORDER BY minute, seq`,
   ]);
   return { m, sides, footballers, events };
 }
 
-export async function findPlayerByName(name: string): Promise<number | null> {
+export async function findPlayerByName(text: string): Promise<number | null> {
   const sql = db();
+  const { name: tagged, tag } = splitTag(text);
+  if (tag) {
+    // « yu#a3f9 » : un seul compte (tag unique par pseudo, majuscules comprises)
+    const [t] = await sql<{ id: number }[]>`
+      SELECT id FROM players WHERE lower(name) = lower(${tagged}) AND tag = ${tag} LIMIT 1`;
+    if (t) return t.id;
+  }
+  const name = text;
   const [row] = await sql<{ id: number }[]>`
     SELECT id FROM players WHERE name = ${name} ORDER BY games DESC LIMIT 1`;
   if (row) return row.id;
@@ -228,6 +262,7 @@ export async function findPlayerByName(name: string): Promise<number | null> {
 export interface PlayerRow {
   id: number;
   name: string;
+  tag: string | null;
   elo: number;
   games: number;
   wins: number;
@@ -241,7 +276,7 @@ export interface PlayerRow {
 export async function getPlayer(id: number) {
   const sql = db();
   const [p] = await sql<PlayerRow[]>`
-    SELECT id, name, elo, games, wins, draws, losses, peak,
+    SELECT id, name, tag, elo, games, wins, draws, losses, peak,
            extract(epoch FROM created)::float8 AS created, extract(epoch FROM last_seen)::float8 AS last_seen
     FROM players WHERE id = ${id}`;
   if (!p) return null;
@@ -252,7 +287,8 @@ export async function getPlayer(id: number) {
       FROM players WHERE games > 0`,
     sql<{ id: number; played: number; elo_before: number; elo_after: number; result: string; opp: string | null }[]>`
       SELECT m.id, extract(epoch FROM m.played_at)::float8 AS played, mp.elo_before, mp.elo_after, mp.result,
-             (SELECT o.name FROM match_players o WHERE o.match_id = m.id AND o.side <> mp.side) AS opp
+             (SELECT o.name || coalesce('#' || op.tag, '') FROM match_players o LEFT JOIN players op ON op.id = o.player_id
+              WHERE o.match_id = m.id AND o.side <> mp.side) AS opp
       FROM match_players mp JOIN matches m ON m.id = mp.match_id
       WHERE mp.player_id = ${id} AND m.rated AND mp.elo_before IS NOT NULL
       ORDER BY m.played_at DESC LIMIT 60`,
@@ -515,10 +551,12 @@ export interface LiveRow {
   updated: number;
   host_id: number | null;
   host_name: string;
+  host_tag: string | null;
   host_animal: number | null;
   host_elo: number | null;
   guest_id: number | null;
   guest_name: string;
+  guest_tag: string | null;
   guest_animal: number | null;
   guest_elo: number | null;
   score_host: number;
@@ -538,9 +576,11 @@ function liveSelect() {
   // une ligne qui n'a pas été réécrite depuis 30 s vient d'un serveur de jeu arrêté
   return db()`
     SELECT key, kind, extract(epoch FROM started_at)::float8 AS started, extract(epoch FROM updated)::float8 AS updated,
-           host_id, host_name, host_animal, host_elo, guest_id, guest_name, guest_animal, guest_elo,
+           host_id, host_name, hp.tag AS host_tag, host_animal, host_elo,
+           guest_id, guest_name, gp.tag AS guest_tag, guest_animal, guest_elo,
            score_host, score_guest, minute, half, half_seconds, stadium, spectators, stats, ended, outcome, match_id
-    FROM live_matches WHERE updated > now() - interval '30 seconds'`;
+    FROM live_matches l LEFT JOIN players hp ON hp.id = l.host_id LEFT JOIN players gp ON gp.id = l.guest_id
+    WHERE updated > now() - interval '30 seconds'`;
 }
 
 /** Matchs en cours (les mieux classés d'abord), puis ceux qui viennent de finir. */
@@ -555,7 +595,7 @@ export async function getLiveMatches(): Promise<LiveRow[]> {
 
 export async function getLiveMatch(key: string): Promise<LiveRow | null> {
   try {
-    const [row] = await db()<LiveRow[]>`${liveSelect()} AND key = ${key}`;
+    const [row] = await db()<LiveRow[]>`${liveSelect()} AND l.key = ${key}`;
     return row ?? null;
   } catch {
     return null;

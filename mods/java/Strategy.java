@@ -813,6 +813,8 @@ public class Strategy {
    }
 
    FootBaller.DirAction GetActionDirToDest(FootBaller cFBaller, Vector vDest, boolean bPartition) {
+      // [mod] destinations des joueurs de champ bornées au terrain pendant le jeu (feintes, etc. ; ModBounds)
+      vDest = ModBounds.ClampDest(cFBaller, vDest);
       Vector vDiff = new Vector(vDest);
       vDiff.Sub(cFBaller.GetPosition());
       if (vDiff.Len() < 5.0E-4F) {

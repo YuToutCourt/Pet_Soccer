@@ -418,7 +418,7 @@ public class MenuInGame extends SoccerUserInterface {
          this.m_cEloRank.SetText(Text.Get("&SurvivalOver&"));
          this.m_cEloRank.SetTextColor(1.0F, 0.45F, 0.45F);
          int nCleared = ModSurvival.GetCleared();
-         this.m_cEloValue.SetText(nCleared + " " + Text.Get(nCleared > 1 ? "&SurvivalWaves&" : "&SurvivalWave&"));
+         this.m_cEloValue.SetText(nCleared + " " + ModLang.Plural(nCleared, "SurvivalWave"));
          this.m_cEloValue.SetTextColor(1.0F, 1.0F, 1.0F);
          if (ModSurvival.IsNewRecord()) {
             this.m_cEloDelta.SetText(Text.Get("&SurvivalNewRecord&"));

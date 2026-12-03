@@ -92,8 +92,12 @@ if (-not $release) { throw 'Version du mod introuvable (RELEASE dans mods\java\M
 $info = @("release=$release", "version=$version", "date=$(Get-Date -Format 'yyyy-MM-dd')", "code_pak_sha256=$sha")
 [IO.File]::WriteAllLines((Join-Path $Out 'mod.txt'), [string[]]$info, [Text.Encoding]::ASCII)
 
-# Rien de personnel dans le paquet : il part chez d'autres joueurs
-$leaks = @(Get-ChildItem $Out -Recurse -File | Where-Object { $_.Extension -in '.dat', '.log', '.db' -or $_.Name -eq 'debugconf.scr' })
+# Rien de personnel dans le paquet : il part chez d'autres joueurs. Les .dat de Data\Panel sont les polices du
+# jeu (une par langue, voir notes\i18n.md), pas des sauvegardes.
+$panel = Join-Path $Out 'data\Data\Panel\'
+$leaks = @(Get-ChildItem $Out -Recurse -File | Where-Object {
+    ($_.Extension -in '.log', '.db') -or $_.Name -eq 'debugconf.scr' -or
+    ($_.Extension -eq '.dat' -and -not $_.FullName.StartsWith($panel, [StringComparison]::OrdinalIgnoreCase)) })
 if ($leaks.Count -gt 0) { throw "Fichiers qui ne doivent pas partir : $($leaks.FullName -join ', ')" }
 
 if (Test-Path $Zip) { Remove-Item $Zip -Force }

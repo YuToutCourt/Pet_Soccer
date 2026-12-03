@@ -39,6 +39,12 @@ public class MenuOptions extends SoccerUserInterface {
          return;
       }
 
+      // [mod] langue du jeu
+      if (nCommand == 0 && "ID_LANG".equals(cSender.m_sId)) {
+         this.OnLang();
+         return;
+      }
+
       if (nCommand == 0) {
          int nID = this.TranslateIdToInt(cSender.m_sId);
          switch (nID) {
@@ -123,7 +129,36 @@ public class MenuOptions extends SoccerUserInterface {
       this.AddToSlideIn((UIButton)this.GetElem("ID_MATCH"), 0.15F);
       this.AddToSlideIn((UIButton)this.GetElem("ID_MODS"), 0.22500001F); // [mod]
       this.AddToSlideIn((UIButton)this.GetElem("ID_LOCAL"), 0.3F); // [mod]
-      this.AddToSlideIn((UIButton)this.GetElem("ID_BACK"), 0.375F);
+      this.AddToSlideIn((UIButton)this.GetElem("ID_LANG"), 0.375F); // [mod]
+      this.AddToSlideIn((UIButton)this.GetElem("ID_BACK"), 0.45F);
+      this.ShowLang();
+   }
+
+   // [mod] « langue : FR » : la langue du prochain lancement (ModLang)
+   static final int DLG_LANG = 40;
+
+   void ShowLang() {
+      UIButton b = (UIButton)this.GetElem("ID_LANG");
+      if (b != null) {
+         b.SetText(Text.Get("&MenuOptionsLang&") + " : " + ModLang._CODES[ModLang.m_nNextLang].toUpperCase());
+      }
+   }
+
+   void OnLang() {
+      ModLang.SetNext((ModLang.m_nNextLang + 1) % ModLang._CODES.length);
+      this.ShowLang();
+      if (ModLang.m_nNextLang != ModLang.m_nLang) {
+         String sName = Text.Get("&LangName" + ModLang.m_nNextLang + "&");
+         this.YesNoDialog(DLG_LANG, Text.Get("&LangTitle&"), Text.Get("&LangRestart1&") + sName + Text.Get("&LangRestart2&"), null, null);
+      }
+   }
+
+   void OnYesFromDlg(int nID) {
+      super.OnYesFromDlg(nID);
+      if (nID == DLG_LANG) {
+         SoccerGame.SaveAttrib();
+         GameObject.ExitGame();
+      }
    }
 
    void OnControls() {

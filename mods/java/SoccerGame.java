@@ -115,7 +115,8 @@ public class SoccerGame extends Game {
    }
 
    public void OnPreInitialize(String[] aParams) {
-      String sTexts = "data\\texts.scr";
+      ModLang.Load(); // [mod] langue choisie (lang.dat) : textes et polices de cette langue
+      String sTexts = ModLang.TextsFile();
       if (!Text.FromFile(sTexts)) {
          GameObject.CrashLog("Missing or corrupt file: " + sTexts + "\n");
       }

@@ -130,6 +130,7 @@ class ModLobby {
    static String m_sToken = "";
    static String m_sTokenOwner = null; // profil auquel appartient m_sToken
    static int m_nMyElo = 0; // Elo en ligne, donné par le serveur (0 : pas encore connu)
+   static String m_sMyShownName = ""; // « pseudo#tag » de mon compte, tel que les autres me voient (fin de PKT_INFO)
    static int m_nMyGames = 0;
    static int m_nPeerElo = 0;
    static int m_nOnline = 0; // joueurs connectés au serveur
@@ -353,6 +354,11 @@ class ModLobby {
       return m_sDebugName != null ? m_sDebugName : ProfileName();
    }
 
+   // Mon nom tel que les autres le voient : « yu#a3f9 » une fois connu du serveur, le pseudo seul avant
+   static String ShownName() {
+      return m_sMyShownName.length() > 0 ? m_sMyShownName : MyName();
+   }
+
    // Jeton du compte en ligne du profil courant : lu dans online.dat, tiré au premier passage. Le serveur
    // reconnaît le joueur à ce jeton (pas de mot de passe) : qui copie online.dat joue sous ce compte.
    static void LoadToken() {
@@ -495,6 +501,7 @@ class ModLobby {
       m_bRankedMatch = false;
       m_nRepMatch = 0;
       m_nMyElo = 0;
+      m_sMyShownName = "";
       m_nMyGames = 0;
       m_nOnline = 0;
       m_bTopKnown = false;
@@ -1598,6 +1605,10 @@ class ModLobby {
       int nSpecJoins = b.get() & 0xFF;
       String sPeer2Name = ModNet.GetString(b); // spectateur : l'invité du match regardé (sPeerName : l'hôte)
       m_nServerRulesRev = b.getShort() & 0xFFFF; // dialogue 8 : révision des stats d'équipe du serveur
+      // pseudo#tag de mon compte (ajouté après le dialogue 8, absent d'un serveur plus ancien)
+      if (b.remaining() > 0 && b.remaining() > (b.get(b.position()) & 0xFF)) {
+         m_sMyShownName = ModNet.GetString(b);
+      }
       // Mon compte et l'issue de mon dernier match classé : vrais quelle que soit la demande en cours
       m_nMyElo = nElo;
       m_nMyGames = nGames;

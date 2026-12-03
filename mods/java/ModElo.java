@@ -437,7 +437,7 @@ class ModElo {
       for (int r = 0; r < m_nRanks; r++) {
          for (int d = 0; d < DivisionsOf(r); d++) {
             int i = r * _MAX_DIVS + d;
-            String sFile = m_sStepBadge[i] != null ? m_sStepBadge[i] : m_sRankBadge[r];
+            String sFile = ModLang.Asset(m_sStepBadge[i] != null ? m_sStepBadge[i] : m_sRankBadge[r]); // [mod] badge traduit
             if (sFile != null) {
                tBadges[i] = new UITexture(sFile, 128.0F, 128.0F, 0.0F, 0.0F, 128.0F, 128.0F);
                tBadges[i].m_cWindow = cWnd;

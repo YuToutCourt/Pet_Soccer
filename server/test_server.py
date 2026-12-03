@@ -7,6 +7,7 @@ pet_soccer_test (testdb.py, ou la variable TEST_DATABASE_URL), jamais celle des 
 
 Affiche « OK » pour chaque point vérifié et sort avec le code 1 au premier échec.
 """
+import hashlib
 import json
 import os
 import random
@@ -48,6 +49,11 @@ class Game:
         self.seq = 0
         self.secret = 0  # secret de session, donné par le serveur
         self.new_socket()
+
+    @property
+    def shown(self):
+        """Nom montré aux autres : « pseudo#tag », tag = début de l'empreinte du jeton (store.Store._free_tag)."""
+        return "%s#%s" % (self.name, hashlib.sha256(self.token.encode("ascii")).hexdigest()[:store.TAG_MIN])
 
     def new_socket(self):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -187,9 +193,9 @@ def test_rooms(port):
     info = b.ask(P.PKT_JOIN, P.put_string(code.lower()))
     check("l'invité entre avec le code en minuscules",
           info["join_error"] == P.JOIN_OK and info["code"] == code and info["role"] == P.ROLE_GUEST
-          and info["members"] == 2 and info["peer_name"] == "Alice")
+          and info["members"] == 2 and info["peer_name"] == a.shown)
     info = a.ask(P.PKT_STATE, b"etat de A")
-    check("l'hôte voit l'invité", info["members"] == 2 and info["peer_name"] == "Bob")
+    check("l'hôte voit l'invité", info["members"] == 2 and info["peer_name"] == b.shown)
     info_b = b.ask(P.PKT_STATE, b"etat de B")
     a.recv(P.PKT_PEER)
     check("liaison directe : chacun reçoit l'adresse de l'autre et la même clé",
@@ -271,7 +277,7 @@ def test_stale(port):
     info = c.ask(P.PKT_JOIN, P.put_string(code))
     check("invité muet : un autre jeu prend sa place", info["join_error"] == P.JOIN_OK and info["role"] == P.ROLE_GUEST)
     check("l'ancien invité n'est plus dans le salon", b.ask(P.PKT_STATE, b"")["code"] == "")
-    check("l'hôte voit le nouvel invité", a.ask(P.PKT_STATE, b"")["peer_name"] == "Bob revenu")
+    check("l'hôte voit le nouvel invité", a.ask(P.PKT_STATE, b"")["peer_name"] == c.shown)
 
 
 def test_lag(port):
@@ -339,7 +345,7 @@ def test_ranked(port):
     check("deux joueurs dans la file : un salon classé, un hôte et un invité",
           info_a["code"] == info_b["code"] != "" and info_a["ranked"] and info_b["ranked"]
           and {info_a["role"], info_b["role"]} == {P.ROLE_HOST, P.ROLE_GUEST} and not info_a["queued"])
-    check("chacun voit le nom et l'Elo de l'autre", info_a["peer_name"] == "Bob" and info_a["peer_elo"] == 400)
+    check("chacun voit le nom et l'Elo de l'autre", info_a["peer_name"] == b.shown and info_a["peer_elo"] == 400)
     check("on n'entre pas dans une partie classée avec son code",
           c.ask(P.PKT_JOIN, P.put_string(info_a["code"]))["join_error"] == P.JOIN_UNKNOWN)
     host, guest = (a, b) if info_a["role"] == P.ROLE_HOST else (b, a)
@@ -371,7 +377,7 @@ def test_ranked(port):
 
     ranks = c.top()
     check("classement : le vainqueur devant, 2 joueurs classés", ranks["total"] == 2 and len(ranks["rows"]) == 2
-          and ranks["rows"][0]["name"] == host.name and ranks["rows"][0]["elo"] == 424 and ranks["rows"][0]["wins"] == 1
+          and ranks["rows"][0]["name"] == host.shown and ranks["rows"][0]["elo"] == 424 and ranks["rows"][0]["wins"] == 1
           and ranks["rows"][1]["losses"] == 1)
     check("un joueur sans match classé n'a pas de rang", ranks["my_rank"] == 0)
     check("le perdant est 2e", guest.top()["my_rank"] == 2)
@@ -503,6 +509,42 @@ def test_persist(port):
     check("serveur relancé : l'Elo et les matchs du compte sont gardés (%d Elo, %d matchs)" % (info["elo"], info["games"]),
           info["games"] == SAVED["games"] == 4 and info["elo"] == SAVED["elo"])
     check("le classement aussi", a.top()["total"] >= 2)
+
+
+def same_prefix_tokens(count):
+    """count jetons dont les empreintes commencent par les mêmes store.TAG_MIN caractères."""
+    seen = {}
+    for i in range(10 ** 7):
+        token = "tag%029d" % i
+        prefix = hashlib.sha256(token.encode("ascii")).hexdigest()[:store.TAG_MIN]
+        seen.setdefault(prefix, []).append(token)
+        if len(seen[prefix]) == count:
+            return seen[prefix]
+    raise SystemExit("pas de jetons au même début d'empreinte")
+
+
+def test_tags(port):
+    t1, t2, t3 = same_prefix_tokens(3)
+    d1, d2, d3 = (hashlib.sha256(t.encode("ascii")).hexdigest() for t in (t1, t2, t3))
+    yu = Game(port, 81, "yu", token=t1)
+    check("le jeu reçoit son pseudo#tag : début de l'empreinte du jeton", yu.hello()["my_name"] == "yu#" + d1[:4] == yu.shown)
+    info = Game(port, 82, "Yu", token=t2).hello()
+    check("autre « yu » au même début d'empreinte : un caractère de plus", info["my_name"] == "Yu#" + d2[:5])
+    check("reconnexion : le tag ne change pas", Game(port, 83, "yu", token=t1).hello()["my_name"] == "yu#" + d1[:4])
+    info = Game(port, 84, "bob", token=t3).hello()
+    check("pseudo libre : 4 caractères", info["my_name"] == "bob#" + d3[:4])
+    info = Game(port, 85, "YU", token=t3).hello()
+    check("passer de « bob » à « YU » : un tag libre pour ce pseudo (%s)" % info["my_name"],
+          info["my_name"] == "YU#" + (d3[:5] if d3[:5] != d2[:5] else d3[:6]))
+    with psycopg.connect(DB_URL) as conn:
+        rows = conn.execute("SELECT lower(name), tag FROM players WHERE lower(name) = 'yu'").fetchall()
+    check("en base : trois « yu », trois tags différents", len(rows) == 3 and len(set(rows)) == 3)
+    try:
+        with psycopg.connect(DB_URL, autocommit=True) as conn:
+            conn.execute("UPDATE players SET tag = %s WHERE token = %s", (d1[:4], d3))
+        check("en base : un tag pris deux fois pour un même pseudo est refusé", False)
+    except psycopg.errors.UniqueViolation:
+        check("en base : un tag pris deux fois pour un même pseudo est refusé", True)
 
 
 # ------------------------------------------------------------------ matchs enregistrés : salon privé, tactiques, statistiques
@@ -1093,7 +1135,7 @@ def test_spectators(port):
     host.report(1, P.MATCH_PLAYING, 2, 1)
     rows = live(s1)
     check("match classé en cours : dans la liste, avec noms, équipes et score",
-          len(rows) == 1 and rows[0]["code"] == code and rows[0]["host"] == host.name and rows[0]["guest"] == guest.name
+          len(rows) == 1 and rows[0]["code"] == code and rows[0]["host"] == host.shown and rows[0]["guest"] == guest.shown
           and rows[0]["host_animal"] == 7 and rows[0]["guest_animal"] == 12
           and (rows[0]["score_host"], rows[0]["score_guest"]) == (2, 1) and not rows[0]["league"])
 
@@ -1112,7 +1154,7 @@ def test_spectators(port):
     info = spectate(s1, code)
     check("spectateur : rôle, code, noms de l'hôte et de l'invité",
           info["join_error"] == P.JOIN_OK and info["role"] == P.ROLE_SPECTATOR and info["code"] == code
-          and info["peer_name"] == host.name and info["peer2_name"] == guest.name and info["spectators"] == 1)
+          and info["peer_name"] == host.shown and info["peer2_name"] == guest.shown and info["spectators"] == 1)
     info = host.ask(P.PKT_STATE, P.make_state(host=True, animal=7, match_id=1, teams=(7, 0, 12, 1)))
     check("l'hôte voit un spectateur et une arrivée", info["spectators"] == 1 and info["spectator_joins"] == 1)
     peer = s1.recv(P.PKT_PEER)
@@ -1360,6 +1402,7 @@ for name, test, args in (("salons", test_rooms, []), ("silence", test_timeout, [
                          ("classé : joueur disparu", test_ranked_lost, ["--lost", "1", "--claim", "2", "--timeout", "3"]),
                          ("classé : jeu relancé", test_takeover, ["--takeover", "1"]),
                          ("comptes gardés", test_persist, []),
+                         ("pseudo#tag unique", test_tags, []),
                          ("salon privé enregistré", test_private, []),
                          ("spectateurs", test_spectators, ["--max-spectators", "2"]),
                          ("ligue en ligne", test_league, LEAGUE_ARGS),

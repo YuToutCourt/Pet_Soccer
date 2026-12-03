@@ -23,7 +23,8 @@ SITUATIONS = ("play", "kickoff", "throw", "goalkick")  # ModTactics._SIT_*
 SCHEMA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schema.sql")
 DatabaseError = psycopg.Error
 
-_COLUMNS = "id, name, elo, games, wins, draws, losses, peak"
+_COLUMNS = "id, name, elo, games, wins, draws, losses, peak, tag"
+TAG_MIN = 4  # caractères de l'empreinte du jeton montrés après le pseudo (plus si un autre compte du même pseudo les a)
 
 
 def elo_delta(elo, games, opponent_elo, goals_for, goals_against):
@@ -46,9 +47,18 @@ def valid_token(token):
     return 16 <= len(token) <= 64 and token.isalnum() and token.isascii()
 
 
+def tagged(name, tag):
+    """Pseudo montré aux autres : « yu#a3f9 » (le pseudo seul pour un jeu sans compte)."""
+    return "%s#%s" % (name, tag) if tag else name
+
+
 class Player:
     def __init__(self, row):
-        self.id, self.name, self.elo, self.games, self.wins, self.draws, self.losses, self.peak = row
+        self.id, self.name, self.elo, self.games, self.wins, self.draws, self.losses, self.peak, self.tag = row
+
+    @property
+    def display(self):
+        return tagged(self.name, self.tag)
 
     def __repr__(self):
         return "%s#%d (%d)" % (self.name, self.id, self.elo)
@@ -164,17 +174,39 @@ class Store:
             return None
         digest = hashlib.sha256(token.encode("ascii")).hexdigest()
         name = clean_name(name)
-        row = self.db.one(
-            "INSERT INTO players (token, name, elo, peak, mod_version) VALUES (%s, %s, %s, %s, %s)"
-            " ON CONFLICT (token) DO UPDATE SET name = EXCLUDED.name, mod_version = EXCLUDED.mod_version, last_seen = now()"
-            " RETURNING " + _COLUMNS,
-            (digest, name, ELO_START, ELO_START, mod_version))
+
+        def body(c):
+            old = c.execute("SELECT id, tag, lower(name) = lower(%s) FROM players WHERE token = %s FOR UPDATE",
+                            (name, digest)).fetchone()
+            player_id = old[0] if old else None
+            # le tag reste tant que le pseudo ne change pas (à la casse près)
+            tag = old[1] if old and old[1] and old[2] else self._free_tag(c, digest, name, player_id)
+            if old is None:
+                row = c.execute(
+                    "INSERT INTO players (token, name, tag, elo, peak, mod_version) VALUES (%s, %s, %s, %s, %s, %s)"
+                    " RETURNING " + _COLUMNS, (digest, name, tag, ELO_START, ELO_START, mod_version)).fetchone()
+            else:
+                row = c.execute(
+                    "UPDATE players SET name = %s, tag = %s, mod_version = %s, last_seen = now() WHERE id = %s"
+                    " RETURNING " + _COLUMNS, (name, tag, mod_version, player_id)).fetchone()
+            c.execute("INSERT INTO player_names (player_id, name) VALUES (%s, %s)"
+                      " ON CONFLICT (player_id, name) DO UPDATE SET last_seen = now()", (row[0], name))
+            return row
+
+        row = self.db.transaction(body)
         player = self._player(row)
-        player.name = name
-        self.db.execute(
-            "INSERT INTO player_names (player_id, name) VALUES (%s, %s)"
-            " ON CONFLICT (player_id, name) DO UPDATE SET last_seen = now()", (player.id, name))
+        player.name, player.tag = row[1], row[8]
         return player
+
+    @staticmethod
+    def _free_tag(c, digest, name, player_id):
+        """Le plus court début de l'empreinte (TAG_MIN caractères au moins) qu'aucun autre compte de ce pseudo n'a."""
+        for n in range(TAG_MIN, len(digest) + 1):
+            tag = digest[:n]
+            if c.execute("SELECT 1 FROM players WHERE lower(name) = lower(%s) AND tag = %s AND id IS DISTINCT FROM %s",
+                         (name, tag, player_id)).fetchone() is None:
+                return tag
+        return digest  # deux empreintes égales : impossible (token est unique)
 
     def record_match(self, sides, score, goals, kind="ranked", rated=True, forfeit_side=None, room_code=None,
                      league=None, started=None, stadium=None, half_seconds=None, mod_version=None, stats=None):

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Tagged } from "@/components/Tagged";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
@@ -8,7 +9,7 @@ import Comparison from "@/components/Comparison";
 import { Delta, PageSkeleton, SectionTitle, TeamLogo } from "@/components/ui";
 import { HeatPitch, TacticPitch, type TacticPlayer } from "@/components/Pitch";
 import { ShotPitch } from "@/components/ShotPitch";
-import { fmtDate, footballerName, KINDS, pct, ROLES, SCHEMES, team } from "@/lib/game";
+import { fmtDate, fmtName, footballerName, KINDS, pct, ROLES, SCHEMES, team } from "@/lib/game";
 import { dict, href, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { getMatch } from "@/lib/queries";
@@ -182,17 +183,17 @@ async function MatchDetail({ params }: { params: PageProps<"/[lang]/match/[id]">
       <div className="card relative overflow-hidden px-4 py-7 sm:px-8">
         <div className="pointer-events-none absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 15% 50%, ${team(m.team_host).color}33, transparent 45%), radial-gradient(circle at 85% 50%, ${team(m.team_guest).color}33, transparent 45%)` }} />
         <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center sm:gap-6">
-          <SideHead id={m.host_id} name={m.host_name} animal={m.team_host} delta={m.rated ? m.delta_host : null} lang={lang} />
+          <SideHead id={m.host_id} name={m.host_name} tag={m.host_tag} animal={m.team_host} delta={m.rated ? m.delta_host : null} lang={lang} />
           <div>
             <div className="font-display text-5xl tabular sm:text-7xl">
               <span className={m.score_host > m.score_guest ? "title-gold" : "text-ball"}>{m.score_host}</span>
               <span className="mx-2 text-ink-muted">–</span>
               <span className={m.score_guest > m.score_host ? "title-gold" : "text-ball"}>{m.score_guest}</span>
             </div>
-            {m.forfeit && <div className="chip mt-2 border border-loss/40 bg-loss/15 text-loss">{t.forfeit} {m.forfeit_side === 0 ? m.host_name : m.guest_name}</div>}
+            {m.forfeit && <div className="chip mt-2 border border-loss/40 bg-loss/15 text-loss">{t.forfeit} {m.forfeit_side === 0 ? fmtName(m.host_name, m.host_tag) : fmtName(m.guest_name, m.guest_tag)}</div>}
             {m.golden_goal && <div className="mt-2 text-sm font-bold text-gold-300">{t.golden}</div>}
           </div>
-          <SideHead id={m.guest_id} name={m.guest_name} animal={m.team_guest} delta={m.rated ? m.delta_guest : null} lang={lang} />
+          <SideHead id={m.guest_id} name={m.guest_name} tag={m.guest_tag} animal={m.team_guest} delta={m.rated ? m.delta_guest : null} lang={lang} />
         </div>
         <div className="relative mt-5 flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm text-ink-dim">
           <span className="chip border border-line-strong text-gold-100">{KINDS[lang][m.kind] ?? m.kind}</span>
@@ -257,18 +258,18 @@ async function MatchDetail({ params }: { params: PageProps<"/[lang]/match/[id]">
                 <div className="mb-5 flex flex-wrap items-center gap-3">
                   <TeamLogo animal={s.animal} size={44} />
                   <div>
-                    <h2 className="title-game text-2xl">{s.name} <span className="text-ink-dim">· {tm.name}</span></h2>
+                    <h2 className="title-game text-2xl"><Tagged name={s.name} tag={s.tag} /> <span className="text-ink-dim">· {tm.name}</span></h2>
                     <p className="text-sm text-ink-dim">{t.scheme} : {SCHEMES[lang][s.scheme ?? ""] ?? s.scheme ?? t.unknownScheme}</p>
                   </div>
                 </div>
                 <p className="mb-4 rounded-xl border border-line bg-black/20 px-4 py-2.5 text-sm text-ink-dim">
-                  {t.sideNote(s.name)}
+                  {t.sideNote(fmtName(s.name, s.tag))}
                 </p>
                 <div className="grid gap-6 md:grid-cols-2">
                   <PitchFigure
                     lang={lang}
                     title={t.placement}
-                    help={players.some((p) => p.planned) ? t.placementHelp : t.placementAuto(s.name)}
+                    help={players.some((p) => p.planned) ? t.placementHelp : t.placementAuto(fmtName(s.name, s.tag))}
                     legend={players.some((p) => p.planned) ? <TacticLegend color={tm.color} lang={lang} /> : undefined}
                   >
                     <TacticPitch players={players} color={tm.color} id={`tac-${s.side}`} />
@@ -280,7 +281,7 @@ async function MatchDetail({ params }: { params: PageProps<"/[lang]/match/[id]">
                     <PitchFigure
                       lang={lang}
                       title={t.zones}
-                      help={t.zonesHelp(s.name)}
+                      help={t.zonesHelp(fmtName(s.name, s.tag))}
                       legend={<HeatLegend color="#ffd84a" lang={lang} />}
                     >
                       <HeatPitch grid={heat} color="#ffd84a" label={t.zones} id={`heat-${s.side}`} fieldScale />
@@ -290,7 +291,7 @@ async function MatchDetail({ params }: { params: PageProps<"/[lang]/match/[id]">
                     <PitchFigure
                       lang={lang}
                       title={t.ball}
-                      help={t.ballHelp(s.name)}
+                      help={t.ballHelp(fmtName(s.name, s.tag))}
                       legend={<HeatLegend color="#70a6ff" lang={lang} />}
                     >
                       <HeatPitch grid={ball} color="#70a6ff" label={t.ballLabel} id={`ball-${s.side}`} />
@@ -376,14 +377,14 @@ function HeatLegend({ color, lang }: { color: string; lang: Lang }) {
   );
 }
 
-function SideHead({ id, name, animal, delta, lang }: { id: number | null; name: string; animal: number | null; delta: number | null; lang: Lang }) {
+function SideHead({ id, name, tag, animal, delta, lang }: { id: number | null; name: string; tag: string | null; animal: number | null; delta: number | null; lang: Lang }) {
   return (
     <div className="flex min-w-0 flex-col items-center gap-1.5">
       <TeamLogo animal={animal} size={84} className="drop-shadow-[0_6px_12px_rgba(0,0,0,0.5)]" />
       {id ? (
-        <Link href={href(lang, `/player/${id}`)} className="max-w-full truncate font-display text-xl hover:text-gold-300 sm:text-2xl">{name}</Link>
+        <Link href={href(lang, `/player/${id}`)} className="max-w-full truncate font-display text-xl hover:text-gold-300 sm:text-2xl"><Tagged name={name} tag={tag} /></Link>
       ) : (
-        <span className="max-w-full truncate font-display text-xl sm:text-2xl">{name}</span>
+        <span className="max-w-full truncate font-display text-xl sm:text-2xl"><Tagged name={name} tag={tag} /></span>
       )}
       <span className="hidden text-sm text-ink-dim sm:block">{team(animal).name}</span>
       {delta != null && <span className="text-sm"><Delta value={delta} suffix=" Elo" /></span>}

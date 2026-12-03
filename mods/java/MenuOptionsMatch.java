@@ -65,7 +65,7 @@ public class MenuOptionsMatch extends SoccerUserInterface {
 
    public void FillTimeCombo() {
       for (int i = 0; i < CoreLogic._HALF_TIMES.length; i++) {
-         this.m_cHalfTime.AddItem(CoreLogic._HALF_TIMES[i] + Text.Get("&MenuOptionsMatchTimeSuffix&"), null);
+         this.m_cHalfTime.AddItem(CoreLogic._HALF_TIMES[i] + ModLang.Plural(CoreLogic._HALF_TIMES[i], "MenuOptionsMatchMinute"), null);
       }
    }
 

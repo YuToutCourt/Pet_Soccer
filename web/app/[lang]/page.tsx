@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Tagged } from "@/components/Tagged";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { nowSec } from "@/lib/game";
@@ -265,19 +266,6 @@ export default async function Home() {
         <Totals />
       </Suspense>
 
-      {/* --- Installation --- */}
-      <section id="installation">
-        <SectionTitle sub={t.installSub}>{t.install}</SectionTitle>
-        <video
-          src={lang === "fr" ? "/video/tuto_pet_soccer.mp4" : `/video/tuto_pet_soccer_${lang}.mp4`}
-          controls
-          muted
-          playsInline
-          preload="metadata"
-          className="aspect-video w-full rounded-2xl border border-line bg-black"
-        />
-      </section>
-
       {/* --- Fonctionnalités --- */}
       <section>
         <SectionTitle sub={t.featuresSub}>{t.featuresTitle}</SectionTitle>
@@ -375,7 +363,7 @@ async function TopPlayers() {
               <Link href={href(lang, `/player/${p.id}`)} className="flex items-center gap-3 rounded-2xl border border-line bg-black/15 px-3 py-2.5 transition hover:border-line-strong hover:bg-black/25">
                 <span className={`w-6 text-center font-display text-xl ${i === 0 ? "text-gold-300" : i === 1 ? "text-[#d6d6d6]" : i === 2 ? "text-[#cd7f32]" : "text-ink-muted"}`}>{i + 1}</span>
                 <RankBadge elo={p.elo} lang={lang} size={34} />
-                <span className="min-w-0 flex-1 truncate font-bold">{p.name}</span>
+                <span className="min-w-0 flex-1 truncate font-bold"><Tagged name={p.name} tag={p.tag} /></span>
                 <TeamLogo animal={p.team} size={26} />
                 <span className="w-14 text-right font-display text-lg tabular">{p.elo}</span>
               </Link>

@@ -2,7 +2,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { TeamLogo } from "@/components/Badges";
-import { fmtAgo, fmtDelta, KINDS, team } from "@/lib/game";
+import { Tagged } from "@/components/Tagged";
+import { fmtAgo, fmtDelta, fmtName, KINDS, team } from "@/lib/game";
 import { dict, href, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import type { MatchRow } from "@/lib/queries";
@@ -194,11 +195,11 @@ export async function Pagination({ page, pages, href }: { page: number; pages: n
   );
 }
 
-function PlayerName({ id, name, lang }: { id: number | null; name: string; lang: Lang }) {
+function PlayerName({ id, name, tag, lang }: { id: number | null; name: string; tag: string | null; lang: Lang }) {
   return id ? (
-    <Link href={href(lang, `/player/${id}`)} className="font-bold text-ink hover:text-gold-300">{name}</Link>
+    <Link href={href(lang, `/player/${id}`)} className="font-bold text-ink hover:text-gold-300"><Tagged name={name} tag={tag} /></Link>
   ) : (
-    <span className="font-bold text-ink">{name}</span>
+    <span className="font-bold text-ink"><Tagged name={name} tag={tag} /></span>
   );
 }
 
@@ -212,12 +213,12 @@ export async function MatchLine({ m, now }: { m: MatchRow; now: number }) {
     <div className="group relative grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl border border-line bg-black/15 px-3 py-3 transition hover:border-line-strong hover:bg-black/25 sm:px-4">
       <div className="flex min-w-0 items-center justify-end gap-2.5 text-right">
         <div className="min-w-0">
-          <div className={`relative z-10 truncate ${hostWon ? "" : "opacity-80"}`}><PlayerName id={m.host_id} name={m.host_name} lang={lang} /></div>
+          <div className={`relative z-10 truncate ${hostWon ? "" : "opacity-80"}`}><PlayerName id={m.host_id} name={m.host_name} tag={m.host_tag} lang={lang} /></div>
           {m.rated && <div className="text-xs"><Delta value={m.delta_host} suffix=" Elo" /></div>}
         </div>
         <TeamLogo animal={m.team_host} size={36} className="shrink-0" />
       </div>
-      <Link href={href(lang, `/match/${m.id}`)} className="flex flex-col items-center px-1 after:absolute after:inset-0 after:content-['']" aria-label={t.vs(m.host_name, m.guest_name)}>
+      <Link href={href(lang, `/match/${m.id}`)} className="flex flex-col items-center px-1 after:absolute after:inset-0 after:content-['']" aria-label={t.vs(fmtName(m.host_name, m.host_tag), fmtName(m.guest_name, m.guest_tag))}>
         <span className="font-display text-2xl tabular text-ball">
           <span className={hostWon ? "text-gold-300" : ""}>{m.score_host}</span>
           <span className="mx-1 text-ink-muted">–</span>
@@ -232,7 +233,7 @@ export async function MatchLine({ m, now }: { m: MatchRow; now: number }) {
       <div className="flex min-w-0 items-center gap-2.5">
         <TeamLogo animal={m.team_guest} size={36} className="shrink-0" />
         <div className="min-w-0">
-          <div className={`relative z-10 truncate ${guestWon ? "" : "opacity-80"}`}><PlayerName id={m.guest_id} name={m.guest_name} lang={lang} /></div>
+          <div className={`relative z-10 truncate ${guestWon ? "" : "opacity-80"}`}><PlayerName id={m.guest_id} name={m.guest_name} tag={m.guest_tag} lang={lang} /></div>
           {m.rated && <div className="text-xs"><Delta value={m.delta_guest} suffix=" Elo" /></div>}
         </div>
       </div>

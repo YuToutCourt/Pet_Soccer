@@ -17,10 +17,12 @@
   -Game      : dossier du jeu (celui de PetSoccer.exe). Sans lui, le dossier est cherché, puis demandé.
   -Server    : adresse du serveur de jeu en ligne (nom ou IP), donnée par celui qui l'héberge
   -Port      : port UDP du serveur (7777 par défaut)
+  -Lang      : langue du jeu (fr, en ou pl) si le joueur n'en a pas encore choisi une (lang.dat). Sans lui : la langue
+               de l'édition du jeu installée (son texts.scr d'origine), sinon le français.
   -Uninstall : remet les fichiers d'origine et retire ceux du mod
   -Quiet     : ne pose aucune question et n'attend pas à la fin (installation automatique)
 #>
-param([string]$Game = '', [string]$Server = '', [int]$Port = 0, [switch]$Uninstall, [switch]$Quiet)
+param([string]$Game = '', [string]$Server = '', [int]$Port = 0, [string]$Lang = '', [switch]$Uninstall, [switch]$Quiet)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -140,6 +142,27 @@ function Remove-GameShortcut([string]$GameDir) {
 }
 
 # Adresse et port du serveur écrits dans un online.scr, ou $null
+# Langue de l'édition du jeu installée, d'après son texts.scr d'origine (le mod ne le remplace plus, mais les
+# versions d'avant la 1.12 le faisaient : l'original est alors dans mod_backup) : fr, en, pl, ou '' (autre édition).
+function Get-EditionLang([string]$GameDir, [string]$BackupDir) {
+    foreach ($p in (Join-Path $BackupDir 'Data\texts.scr'), (Join-Path $GameDir 'Data\texts.scr')) {
+        if (-not (Test-Path $p)) { continue }
+        $text = [IO.File]::ReadAllText($p, $Enc)
+        $m = [regex]::Match($text, 'String\(\s*"MenuMainMatch"\s*,\s*"([^"]*)"')
+        if (-not $m.Success) { continue }
+        switch ($m.Groups[1].Value.Trim()) {
+            'mecz'  { return 'pl' }
+            'match' {
+                # « match » : édition française ou anglaise
+                if ($text -match 'String\(\s*"MenuMainOptions"\s*,\s*"options"' -and $text -match '"CLDefaultPlayerName"\s*,\s*"Player"') { return 'en' }
+                return 'fr'
+            }
+            default { return '' }
+        }
+    }
+    return ''
+}
+
 function Get-ServerLine([string]$Path) {
     if (-not (Test-Path $Path)) { return $null }
     $match = [regex]::Match([IO.File]::ReadAllText($Path, $Enc), '(?m)^Server\("([^"]*)",\s*(\d+)\)')
@@ -198,6 +221,8 @@ if ($Uninstall) {
         Copy-Item (Join-Path $Backup $rel) (Join-Path $GameDir $rel) -Force
     }
     Remove-Item $Backup -Recurse -Force
+    # la langue du mod (le jeu d'origine n'a que celle de son édition)
+    Remove-Item (Join-Path $GameDir 'lang.dat') -Force -ErrorAction SilentlyContinue
     # le lanceur
     Remove-Item (Join-Path $GameDir 'mod_maj') -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item (Join-Path $GameDir 'Jouer.bat') -Force -ErrorAction SilentlyContinue
@@ -272,6 +297,33 @@ foreach ($rel in $dataFiles) {
     New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
     Copy-Item (Join-Path $Data $rel) $target -Force
 }
+
+# Langue de l'édition installée, lue avant de remettre son texts.scr d'origine juste en dessous
+$editionLang = Get-EditionLang $GameDir $Backup
+
+# Fichiers qu'une version précédente du mod installait et que celle-ci ne livre plus (ex. Data\texts.scr, remplacé
+# par Data\lang\<langue>\texts.scr en 1.12) : l'original du jeu revient, ou le fichier du mod est retiré
+foreach ($rel in @($known | Where-Object { $dataFiles -notcontains $_ })) {
+    $target = Join-Path $GameDir $rel
+    $saved  = Join-Path $Backup $rel
+    if (Test-Path $saved) {
+        Copy-Item $saved $target -Force
+        Remove-Item $saved -Force
+    } elseif (Test-Path $target) {
+        Remove-Item $target -Force
+    }
+}
+$known = @($known | Where-Object { $dataFiles -contains $_ })
+
+# Langue du jeu (lang.dat, réglable dans Options) : celle déjà choisie est gardée ; sinon celle de l'installeur,
+# sinon celle de l'édition du jeu, sinon le français
+$langPath = Join-Path $GameDir 'lang.dat'
+if (-not (Test-Path $langPath)) {
+    $code = if (@('fr', 'en', 'pl') -contains $Lang) { $Lang } elseif ($editionLang) { $editionLang } else { 'fr' }
+    [IO.File]::WriteAllText($langPath, "$code`r`n", [Text.Encoding]::ASCII)
+}
+$gameLang = ([IO.File]::ReadAllText($langPath)).Trim()
+
 New-Item -ItemType Directory -Force $Backup | Out-Null
 [IO.File]::WriteAllLines($ListPath, [string[]]@(@($known + $dataFiles) | Sort-Object -Unique))
 
@@ -311,6 +363,7 @@ if (Test-Path (Join-Path $Here 'update.ps1')) {
 
 Write-Host ''
 Write-Host "Mod installé (version $($modInfo['release']), version en ligne $($modInfo['version']), paquet du $($modInfo['date'])) : $($classFiles.Count) classes, $($dataFiles.Count) fichiers." -ForegroundColor Green
+Write-Host "Langue du jeu : $gameLang (modifiable dans Options)"
 if ($address) {
     Write-Host "Serveur en ligne : $address, port UDP $udpPort"
 } else {

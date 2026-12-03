@@ -20,6 +20,26 @@ CREATE TABLE IF NOT EXISTS players (
     last_seen timestamptz NOT NULL DEFAULT now()
 );
 
+-- Tag montré après le pseudo (« yu#a3f9 ») : début de l'empreinte du jeton, 4 caractères, plus si un autre compte du
+-- même pseudo (majuscules comprises) a déjà ce début. Unique par pseudo : deux comptes ne s'affichent jamais pareil.
+ALTER TABLE players ADD COLUMN IF NOT EXISTS tag text;
+-- Comptes d'avant le tag : du plus ancien au plus récent, les anciens gardent leurs 4 caractères
+DO $$
+DECLARE
+    p record;
+    n integer;
+BEGIN
+    FOR p IN SELECT id, token, name FROM players WHERE tag IS NULL ORDER BY id LOOP
+        n := 4;
+        WHILE n < length(p.token) AND EXISTS (
+                SELECT 1 FROM players o WHERE lower(o.name) = lower(p.name) AND o.tag = left(p.token, n)) LOOP
+            n := n + 1;
+        END LOOP;
+        UPDATE players SET tag = left(p.token, n) WHERE id = p.id;
+    END LOOP;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS players_name_tag ON players (lower(name), tag);
+
 -- Pseudos portés par chaque compte
 CREATE TABLE IF NOT EXISTS player_names (
     player_id integer NOT NULL REFERENCES players (id) ON DELETE CASCADE,

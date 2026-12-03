@@ -426,19 +426,21 @@ def make_match_stats(match_id, teams, golden_goal=False, heat_size=(12, 8)):
 def make_info(seq, status, code="", role=ROLE_NONE, members=0, peer_name="", join_error=JOIN_OK, flags=0,
               elo=0, games=0, peer_elo=0, online=0, result=(0, RESULT_NONE, 0, 0),
               key=0, peer_addr=NO_ADDR, peer_local=NO_ADDR, queue_range=0, secret=0, spectators=0, spectator_joins=0,
-              peer2_name="", rules_rev=0):
+              peer2_name="", rules_rev=0, my_name=""):
     """result = (numéro du match, issue RESULT_*, façon HOW_*, variation d'Elo).
     key, peer_addr, peer_local : liaison directe (rooms.Lobby.link). queue_range : écart d'Elo accepté.
     secret : secret de session du jeu (0 dans un refus). spectators, spectator_joins : spectateurs du salon et
     compteur de leurs arrivées. peer2_name : pour un spectateur, le nom de l'invité (peer_name est celui de l'hôte).
-    rules_rev : révision des stats d'équipe du serveur (team_rules.py), 0 s'il n'en impose pas."""
+    rules_rev : révision des stats d'équipe du serveur (team_rules.py), 0 s'il n'en impose pas.
+    my_name : « pseudo#tag » du compte du jeu, tel que les autres le voient (ajouté à la fin : les jeux qui ne le
+    lisent pas l'ignorent, pas de nouvelle version du dialogue)."""
     return (_HEAD.pack(MAGIC, PKT_INFO) + struct.pack(">iB", seq, status) + put_string(code)
             + bytes([role, members]) + put_string(peer_name)
             + _INFO_TAIL.pack(join_error, flags, elo, games, peer_elo, online, result[0], result[1], result[2], result[3])
             + struct.pack(">i", key) + put_addr(peer_addr) + put_addr(peer_local)
             + struct.pack(">hI", max(0, min(32767, int(queue_range))), secret)
             + bytes([min(255, spectators), spectator_joins & 0xFF]) + put_string(peer2_name)
-            + struct.pack(">H", rules_rev))
+            + struct.pack(">H", rules_rev) + put_string(my_name))
 
 
 def make_rules(rev, body):
@@ -580,7 +582,8 @@ def read_info(data):
     spectators, spectator_joins = data[off + 6], data[off + 7]
     peer2_name, off = get_string(data, off + 8)
     (rules_rev,) = struct.unpack_from(">H", data, off)
-    return dict(rules_rev=rules_rev, spectators=spectators, spectator_joins=spectator_joins, peer2_name=peer2_name, secret=secret, key=key, peer_addr=peer_addr, peer_local=peer_local, queue_range=queue_range, seq=seq, status=status, code=code, role=role, members=members, peer_name=peer_name,
+    my_name = get_string(data, off + 2)[0] if off + 2 < len(data) else ""
+    return dict(my_name=my_name, rules_rev=rules_rev, spectators=spectators, spectator_joins=spectator_joins, peer2_name=peer2_name, secret=secret, key=key, peer_addr=peer_addr, peer_local=peer_local, queue_range=queue_range, seq=seq, status=status, code=code, role=role, members=members, peer_name=peer_name,
                 join_error=join_error, queued=bool(flags & INFO_QUEUED), ranked=bool(flags & INFO_RANKED),
                 league=bool(flags & INFO_LEAGUE),
                 elo=elo, games=games, peer_elo=peer_elo, online=online,

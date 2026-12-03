@@ -59,6 +59,11 @@ def _cut(name, size):
     return name if len(name) <= size else name[: size - 1] + "…"
 
 
+def _pseudo(name):
+    """« yu#a3f9 » -> « yu » : pour les colonnes étroites (tableau des stats)."""
+    return name.rpartition("#")[0] or name
+
+
 def _signed(d):
     return "±0" if not d else ("+%d" % d if d > 0 else "%d" % d)
 
@@ -105,7 +110,7 @@ def profile(look, lang, p):
         rows = []
         for r in p["recent"][:5]:
             line = "%s %s **%d – %d** %s %s" % (FORM.get(r["result"], "⬜"), look.team(r["animal"]), r["goals"], r["opp_goals"],
-                                                look.team(r["opp_animal"]), _cut(r["opp_name"], 16))
+                                                look.team(r["opp_animal"]), _cut(r["opp_name"], 21))
             if r["delta"]:
                 line += " `%s`" % _signed(r["delta"])
             u = look.url(lang, "/match/%d" % r["id"])
@@ -140,7 +145,7 @@ def leaderboard(look, lang, rows, total, rank=None):
         tier = Tier(r["elo"])
         pos = MEDALS.get(r["pos"]) or "`%2d.`" % r["pos"]
         lines.append("%s %s **%s** · %s · %s `%d-%d-%d`" % (
-            pos, look.rank(tier), _cut(r["name"], 16), number(r["elo"], lang), look.team(r["team"]),
+            pos, look.rank(tier), _cut(r["name"], 21), number(r["elo"], lang), look.team(r["team"]),
             r["wins"], r["draws"], r["losses"]))
     e.description = "\n".join(lines)
     e.set_footer(text="Pet Soccer · " + t["players_count"].format(n=total), icon_url=look.img("P_Logo.png"))
@@ -177,7 +182,7 @@ def match(look, lang, m):
         if s["elo_before"] is None or s["elo_after"] is None:
             continue
         before, after = Tier(s["elo_before"]), Tier(s["elo_after"])
-        elo_lines.append("%s **%s** %s → %s `%s`" % (look.rank(after), _cut(s["name"], 16), number(s["elo_before"], lang),
+        elo_lines.append("%s **%s** %s → %s `%s`" % (look.rank(after), _cut(s["name"], 21), number(s["elo_before"], lang),
                                                      number(s["elo_after"], lang), _signed(s["delta"])))
         if before.key() != after.key():
             key = "promoted" if s["elo_after"] > s["elo_before"] else "demoted"
@@ -196,7 +201,7 @@ def match(look, lang, m):
             goals = [ev for ev in m["events"] if ev["side"] == side]
             text = "\n".join("`%2d'` %s%s" % (ev["minute"], footballer(_scorer_team(ev, h, g), ev["number"]),
                                                " (%s)" % t["own_goal"] if ev["kind"] == "own_goal" else "") for ev in goals)
-            e.add_field(name="%s %s" % (t["goals"], _cut(s["name"], 14)), value=text or "—")
+            e.add_field(name="%s %s" % (t["goals"], _cut(s["name"], 19)), value=text or "—")
 
     # statistiques
     if m["has_stats"] and h["shots"] is not None:
@@ -209,7 +214,7 @@ def match(look, lang, m):
             (t["st_supers"], h["supers"], g["supers"]),
         ]
         width = max(len(r[0]) for r in rows)
-        table = ["%s %8s %8s" % (" " * width, _cut(h["name"], 8), _cut(g["name"], 8))]
+        table = ["%s %8s %8s" % (" " * width, _cut(_pseudo(h["name"]), 8), _cut(_pseudo(g["name"]), 8))]
         table += ["%s %8s %8s" % (r[0].ljust(width), r[1], r[2]) for r in rows]
         e.add_field(name="📊 " + t["stats"], value="```\n%s\n```" % "\n".join(table), inline=False)
         tactics = " · ".join("%s %s" % (look.team(s["animal"]), scheme_name(s["scheme"], lang)) for s in (h, g) if s["scheme"])
@@ -219,7 +224,7 @@ def match(look, lang, m):
 
 
 def _bold(side):
-    return "**%s**" % _cut(side["name"], 16)
+    return "**%s**" % _cut(side["name"], 21)
 
 
 def _scorer_team(ev, h, g):
@@ -246,8 +251,8 @@ def live(look, lang, rows):
         else:
             clock = "🔴 %d'" % r["minute"] + (" · " + t["golden_time"] if r["half"] == 2 else "")
         name = "%s · %s" % (clock, KINDS[lang].get(r["kind"], r["kind"]))
-        value = "%s **%s** %d – %d **%s** %s" % (look.team(r["host_animal"]), _cut(r["host_name"], 16), r["score_host"],
-                                                 r["score_guest"], _cut(r["guest_name"], 16), look.team(r["guest_animal"]))
+        value = "%s **%s** %d – %d **%s** %s" % (look.team(r["host_animal"]), _cut(r["host_name"], 21), r["score_host"],
+                                                 r["score_guest"], _cut(r["guest_name"], 21), look.team(r["guest_animal"]))
         if r["spectators"]:
             value += " · 👁️ " + t["spectators"].format(n=r["spectators"])
         u = look.url(lang, "/match/%d" % r["match_id"]) if r["ended"] and r["match_id"] else look.url(lang, "/direct/" + r["key"])

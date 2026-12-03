@@ -1,6 +1,8 @@
 # Génère les badges de rang Elo (256x256 RGBA, net même agrandi en fin de match) dans le style des logos d'équipe
 # (data/menu/logos/T_Logo_*.png) : anneau métallique, disque coloré, nom en arc, emblème, reflet.
 # Usage : python mods/art/make_rank_logos.py  ->  mods/data/Data/Menu/logos/T_Rank_*.png (et web/public/img/ranks)
+# Les badges en anglais et en polonais (nom du rang traduit) vont dans logos/en et logos/pl : ModElo.LoadBadges
+# prend ceux de la langue du jeu (ModLang).
 # Un badge par rang (T_Rank_<Rang>.png, étoiles = numéro du rang) et un par division (T_Rank_<Rang>_<div>.png :
 # 1 étoile = division 3, la plus basse ; 3 étoiles = division 1). Le dernier rang (Challenger) n'a pas de division.
 import math
@@ -23,6 +25,12 @@ WEB_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "web", "public", "
 DIVISIONS = 3              # comme Divisions() dans data/elo.scr
 
 GOLD = ((255, 244, 160), (236, 186, 40), (140, 88, 0))
+
+# nom du rang dans les autres langues (même ordre que RANKS), comme EloRank<n> dans data/lang/<langue>/texts.scr
+TEXTS = {
+    "en": ["WOOD", "BRONZE", "SILVER", "GOLD", "PLATINUM", "DIAMOND", "CHALLENGER"],
+    "pl": ["DREWNO", "BRĄZ", "SREBRO", "ZŁOTO", "PLATYNA", "DIAMENT", "CHALLENGER"],
+}
 
 # nom de fichier, texte, matière (clair, moyen, sombre), disque (centre, bord), emblème, déco
 RANKS = [
@@ -259,7 +267,7 @@ def stars_on_arc(img, n, radius, size, col, step=14):
         outline_poly(d, pts, (20, 16, 12, 255), max(3, int(size * 0.18)))
 
 
-def make(index, name, text, mat, disc, emblem, deco, div=0):
+def make(index, name, text, mat, disc, emblem, deco, div=0, lang=None):
     """div = 0 : badge du rang entier ; 1..DIVISIONS : badge d'une division."""
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
 
@@ -325,6 +333,10 @@ def make(index, name, text, mat, disc, emblem, deco, div=0):
 
     out = img.resize((OUT, OUT), Image.LANCZOS)
     fname = "T_Rank_%s.png" % name if not div else "T_Rank_%s_%d.png" % (name, div)
+    if lang:
+        os.makedirs(os.path.join(OUT_DIR, lang), exist_ok=True)
+        out.save(os.path.join(OUT_DIR, lang, fname))
+        return out
     out.save(os.path.join(OUT_DIR, fname))
     if os.path.isdir(WEB_DIR):
         out.save(os.path.join(WEB_DIR, fname))
@@ -339,6 +351,13 @@ def main():
         if i < len(RANKS) - 1:
             row += [make(i, *r, div=d) for d in range(DIVISIONS, 0, -1)]
         rows.append(row)
+    for lang, texts in TEXTS.items():
+        for i, r in enumerate(RANKS):
+            r = (r[0], texts[i]) + tuple(r[2:])
+            row = [make(i, *r, lang=lang)]
+            if i < len(RANKS) - 1:
+                row += [make(i, *r, div=d, lang=lang) for d in range(DIVISIONS, 0, -1)]
+            rows.append(row)
     # planche d'aperçu (pas utilisée par le jeu) : une ligne par rang, rang entier puis divisions 3, 2, 1
     cols = 1 + DIVISIONS
     sheet = Image.new("RGBA", (8 + cols * 136, 8 + len(rows) * 136), (70, 90, 60, 255))

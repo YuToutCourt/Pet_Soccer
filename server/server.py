@@ -123,13 +123,14 @@ class Server:
                    rules_rev=self.rules.rev if self.rules is not None else 0,
                    elo=player.elo if player else 0, games=player.games if player else 0,
                    online=len(self.lobby.sessions), result=session.result,
-                   queue_range=self.lobby.accepted_gap(session, self.lobby.now) if queued else 0, secret=session.secret)
+                   queue_range=self.lobby.accepted_gap(session, self.lobby.now) if queued else 0, secret=session.secret,
+                   my_name=player.display if player else "")
         watched = session.watching
         if watched is not None:
             host, guest = watched.host, watched.guest
-            return P.make_info(seq, P.STATUS_OK, watched.code, P.ROLE_SPECTATOR, watched.members(), host.name,
+            return P.make_info(seq, P.STATUS_OK, watched.code, P.ROLE_SPECTATOR, watched.members(), host.shown_name,
                                peer_elo=host.player.elo if host.player else 0, spectators=len(watched.spectators),
-                               peer2_name=guest.name if guest else "", **own)
+                               peer2_name=guest.shown_name if guest else "", **own)
         if room is None:
             return P.make_info(seq, P.STATUS_OK, **own)
         peer = room.peer(session)
@@ -139,7 +140,7 @@ class Server:
         if room.league is not None:
             own["flags"] |= P.INFO_LEAGUE
         key, peer_addr, peer_local = self.lobby.link(session)
-        return P.make_info(seq, P.STATUS_OK, room.code, role, room.members(), peer.name if peer else "",
+        return P.make_info(seq, P.STATUS_OK, room.code, role, room.members(), peer.shown_name if peer else "",
                            peer_elo=peer.player.elo if peer and peer.player else 0,
                            key=key, peer_addr=peer_addr, peer_local=peer_local,
                            spectators=len(room.spectators), spectator_joins=room.spectator_joins, **own)
@@ -149,7 +150,7 @@ class Server:
         store = self.lobby.store
         if store is None:
             return P.make_ranks(0, 0, [])
-        rows = [(i + 1, p.name, p.elo, p.wins, p.draws, p.losses) for i, p in enumerate(store.top(P.TOP_ROWS))]
+        rows = [(i + 1, p.display, p.elo, p.wins, p.draws, p.losses) for i, p in enumerate(store.top(P.TOP_ROWS))]
         return P.make_ranks(store.rank(session.player) if session.player else 0, store.total(), rows)
 
     def known_login(self, session, name, token):
@@ -335,7 +336,7 @@ class Server:
             self.send(P.make_league_info(seq, P.LGE_LIMIT), session.addr)
             return
         wall = leagues.clock()
-        error = leagues.command(session.player, session.name, cmd, args, wall)
+        error = leagues.command(session.player, session.shown_name, cmd, args, wall)
         if cmd == P.LG_PLAY and error == P.LGE_NONE:
             error = self.lobby.league_play(session, now)
         self.send(P.make_league_info(seq, error, leagues.view(session.player, known, wall, self.presence)), session.addr)

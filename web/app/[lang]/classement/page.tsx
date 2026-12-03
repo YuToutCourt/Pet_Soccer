@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Tagged } from "@/components/Tagged";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -208,7 +209,7 @@ function Row({ p, pos, now, lang }: { p: LeaderRow; pos: number; now: number; la
         <div className="flex items-center gap-3">
           <RankBadge elo={p.elo} lang={lang} size={34} />
           <div className="min-w-0">
-            <Link href={langHref(lang, `/player/${p.id}`)} className="font-bold text-ink hover:text-gold-300">{p.name}</Link>
+            <Link href={langHref(lang, `/player/${p.id}`)} className="font-bold text-ink hover:text-gold-300"><Tagged name={p.name} tag={p.tag} /></Link>
             <div className="text-xs text-ink-muted">
               <span style={{ color: r.color }}>{t.label}</span> · {tr.seen} {fmtAgo(p.last_seen, now, lang)}
             </div>
@@ -251,7 +252,7 @@ function Podium({ players, lang }: { players: LeaderRow[]; lang: Lang }) {
             <RankBadge elo={p.elo} lang={lang} size={positions[i] === 1 ? 84 : 68} />
             <span className="absolute -bottom-1 -right-2"><TeamLogo animal={p.team} size={30} /></span>
           </div>
-          <div className="mt-3 max-w-full truncate font-display text-2xl group-hover:text-gold-100">{p.name}</div>
+          <div className="mt-3 max-w-full truncate font-display text-2xl group-hover:text-gold-100"><Tagged name={p.name} tag={p.tag} /></div>
           <div className="font-display text-3xl tabular" style={{ color: rings[i] }}>{p.elo}</div>
           <div className="mt-1 text-xs font-bold text-ink-muted tabular">
             {p.wins} {w} · {p.draws} {d} · {p.losses} {l}

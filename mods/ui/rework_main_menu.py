@@ -2,6 +2,7 @@
 #  - « multijoueur » (avec sa manette 3D) mène au serveur en ligne ; le bouton « en ligne » (ID_ONLINE) disparaît ;
 #  - « mods » (ID_MODS) quitte le menu principal pour l'écran Options (data/menu/scr/Options*.scr) ;
 #  - « multi local » (ID_LOCAL, ajouté le 2026-11-30) dans Options : l'ancien multijoueur local ;
+#  - « langue : FR » (ID_LANG, ajouté le 2026-12-03) dans Options : langue du jeu (ModLang) ;
 #  - deux icônes à côté de options / quitter : site web (ID_SITE) et Discord (ID_DISCORD), texture P_Liens.png
 #    (mods/art/make_link_icons.py).
 # Relançable. Les Options*.scr sont repris de game_pristine à chaque fois.
@@ -105,8 +106,15 @@ def options(res):
     k = next(k for k in range(len(local)) if local[k].strip().startswith("LogicPos("))
     local[k] = re.sub(r"LogicPos\([^)]*\)", "LogicPos(0.0,0.6)", local[k])
     lines = lines[:j + 1] + [" ", "      // [mod] multijoueur local (MenuOptions.OnLocal)"] + local + lines[j + 1:]
+    # « langue : FR » : langue du jeu au prochain lancement (MenuOptions.OnLang, ModLang) ; texte posé par le Java
+    i, j = button_block(lines, "ID_LOCAL")
+    lang = [l.replace("ID_LOCAL", "ID_LANG").replace("&&MenuOptionsLocal&&", "&&MenuOptionsLang&&") for l in lines[i:j + 1]
+            if not l.strip().startswith("// [mod]")]
+    k = next(k for k in range(len(lang)) if lang[k].strip().startswith("LogicPos("))
+    lang[k] = re.sub(r"LogicPos\([^)]*\)", "LogicPos(0.0,0.75)", lang[k])
+    lines = lines[:j + 1] + [" ", "      // [mod] langue du jeu (MenuOptions.OnLang)"] + lang + lines[j + 1:]
     i, j = button_block(lines, "ID_BACK")
-    set_first(lines, i, j, "LogicPos", "0.0,0.75")
+    set_first(lines, i, j, "LogicPos", "0.0,0.9")
     save(os.path.join(SCR_DIR, "Options%s.scr" % res), lines)
 
 

@@ -2,6 +2,21 @@
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
+
+def _shown(alias, name=None):
+    """SQL du pseudo montré : « yu#a3f9 » (le tag est unique par pseudo), le pseudo seul pour un jeu sans compte.
+    alias : la table players jointe ; name : la colonne du pseudo (alias.name par défaut)."""
+    return "%s || coalesce('#' || %s.tag, '')" % (name or alias + ".name", alias)
+
+
+def split_tag(text):
+    """« yu#a3f9 » -> (« yu », « a3f9 ») ; sans tag (ou tag pas hexadécimal) : (texte, None)."""
+    name, sep, tag = text.rpartition("#")
+    if not sep or not all(c in "0123456789abcdefABCDEF" for c in tag):
+        return text, None
+    return name, tag.lower()
+
+
 _MATCH_SELECT = """
     SELECT m.id, extract(epoch FROM m.played_at)::float8 AS played, m.kind, m.rated, m.outcome, m.forfeit_side,
            m.score_host, m.score_guest, m.has_stats, m.golden_goal, m.duration_s, m.league_id
@@ -33,13 +48,26 @@ class Data:
     # --- joueurs ---
 
     async def search_players(self, text, limit=25):
-        like = "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        def escape(t):
+            return t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        name, tag = split_tag(text)
+        if tag is not None:
+            # « yu#a3 » : ce pseudo-là, tag qui commence par la saisie
+            return await self.all(
+                "SELECT id, " + _shown("p") + " AS name, elo FROM players p WHERE games > 0 AND lower(name) = lower(%s)"
+                " AND tag LIKE %s ORDER BY elo DESC LIMIT %s", name, escape(tag) + "%", limit)
         return await self.all(
-            "SELECT id, name, elo FROM players WHERE games > 0 AND name ILIKE %s ORDER BY elo DESC LIMIT %s", like, limit)
+            "SELECT id, " + _shown("p") + " AS name, elo FROM players p WHERE games > 0 AND name ILIKE %s"
+            " ORDER BY elo DESC LIMIT %s", "%" + escape(text) + "%", limit)
 
     async def find_player(self, name):
         if name.isdigit():
             row = await self.one("SELECT id FROM players WHERE id = %s", int(name))
+            if row:
+                return row["id"]
+        pseudo, tag = split_tag(name)
+        if tag:
+            row = await self.one("SELECT id FROM players WHERE lower(name) = lower(%s) AND tag = %s", pseudo, tag)
             if row:
                 return row["id"]
         row = await self.one("SELECT id FROM players WHERE lower(name) = lower(%s) ORDER BY games DESC LIMIT 1", name)
@@ -47,9 +75,9 @@ class Data:
 
     async def player(self, pid):
         p = await self.one("""
-            SELECT id, name, elo, games, wins, draws, losses, peak,
+            SELECT id, """ + _shown("p") + """ AS name, elo, games, wins, draws, losses, peak,
                    extract(epoch FROM now() - last_seen)::float8 AS seen_ago
-            FROM players WHERE id = %s""", pid)
+            FROM players p WHERE id = %s""", pid)
         if not p:
             return None
         p["pos"], p["total"] = (await self.one("""
@@ -67,16 +95,17 @@ class Data:
             FROM match_players WHERE player_id = %s AND shots IS NOT NULL""", pid)
         p["recent"] = await self.all("""
             SELECT m.id, m.kind, m.outcome, mp.result, mp.goals, mp.delta, mp.animal,
-                   o.goals AS opp_goals, o.name AS opp_name, o.animal AS opp_animal
+                   o.goals AS opp_goals, """ + _shown("op", "o.name") + """ AS opp_name, o.animal AS opp_animal
             FROM match_players mp
             JOIN matches m ON m.id = mp.match_id
             JOIN match_players o ON o.match_id = m.id AND o.side <> mp.side
+            LEFT JOIN players op ON op.id = o.player_id
             WHERE mp.player_id = %s ORDER BY m.played_at DESC LIMIT 10""", pid)
         return p
 
     async def leaderboard(self, low=None, high=None, limit=10):
         return await self.all("""
-            SELECT p.id, p.pos, p.name, p.elo, p.games, p.wins, p.draws, p.losses,
+            SELECT p.id, p.pos, """ + _shown("p") + """ AS name, p.elo, p.games, p.wins, p.draws, p.losses,
                    (SELECT mp.animal FROM match_players mp WHERE mp.player_id = p.id AND mp.animal IS NOT NULL
                     GROUP BY mp.animal ORDER BY count(*) DESC LIMIT 1) AS team
             FROM (SELECT *, (row_number() OVER (ORDER BY elo DESC, games DESC, id))::int AS pos
@@ -95,7 +124,9 @@ class Data:
         m = await self.one(_MATCH_SELECT + " WHERE m.id = %s", mid)
         if not m:
             return None
-        m["sides"] = await self.all("SELECT * FROM match_players WHERE match_id = %s ORDER BY side", mid)
+        m["sides"] = await self.all(
+            "SELECT mp.*, " + _shown("p", "mp.name") + " AS name FROM match_players mp"
+            " LEFT JOIN players p ON p.id = mp.player_id WHERE mp.match_id = %s ORDER BY mp.side", mid)
         if len(m["sides"]) != 2:
             return None
         m["events"] = await self.all(
@@ -130,9 +161,11 @@ class Data:
     async def live(self):
         try:
             return await self.all("""
-                SELECT key, kind, host_id, host_name, host_animal, host_elo, guest_id, guest_name, guest_animal, guest_elo,
+                SELECT key, kind, host_id, """ + _shown("hp", "l.host_name") + """ AS host_name, host_animal, host_elo,
+                       guest_id, """ + _shown("gp", "l.guest_name") + """ AS guest_name, guest_animal, guest_elo,
                        score_host, score_guest, minute, half, spectators, ended, outcome, match_id
-                FROM live_matches WHERE updated > now() - interval '30 seconds'
+                FROM live_matches l LEFT JOIN players hp ON hp.id = l.host_id LEFT JOIN players gp ON gp.id = l.guest_id
+                WHERE updated > now() - interval '30 seconds'
                 ORDER BY ended, coalesce(host_elo, 0) + coalesce(guest_elo, 0) DESC, started_at DESC LIMIT 10""")
         except Exception:
             return []

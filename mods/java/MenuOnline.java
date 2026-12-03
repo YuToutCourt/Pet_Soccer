@@ -326,7 +326,7 @@ public class MenuOnline extends SoccerUserInterface {
       String sMe = "";
       if (bShow && ModLobby.m_nNet == ModLobby._NET_ONLINE && ModLobby.m_nMyElo > 0) {
          int nRank = ModElo.GetRankIndex(ModLobby.m_nMyElo);
-         sMe = ModLobby.MyName() + " : " + ModElo.GetRankLabel(ModLobby.m_nMyElo) + ", " + ModLobby.m_nMyElo + " Elo, ";
+         sMe = ModLobby.ShownName() + " : " + ModElo.GetRankLabel(ModLobby.m_nMyElo) + ", " + ModLobby.m_nMyElo + " Elo, ";
          if (ModLobby.m_bTopKnown && ModLobby.m_nMyRank > 0) {
             sMe = sMe + T("OnlineRank") + ModLobby.m_nMyRank + T("OnlineOf") + ModLobby.m_nTopTotal;
          } else {
@@ -460,7 +460,7 @@ public class MenuOnline extends SoccerUserInterface {
       String sSel = "";
       if (bKnown && nSel >= 0) {
          int[] t = ModLobby.m_tLiveInfo[nSel];
-         sSel = TeamName(t[2]) + " - " + TeamName(t[3]) + (t[6] > 0 ? ", " + t[6] + T(t[6] > 1 ? "OnlineSpecN" : "OnlineSpec1") : "");
+         sSel = TeamName(t[2]) + " - " + TeamName(t[3]) + (t[6] > 0 ? ", " + t[6] + ModLang.Plural(t[6], "OnlineSpec") : "");
          if (this.m_cTopMe != null) {
             this.m_cTopMe.SetTextColor(1.0F, 0.82F, 0.25F);
          }
@@ -514,7 +514,7 @@ public class MenuOnline extends SoccerUserInterface {
 
    // dans un salon : à gauche l'hôte, à droite l'invité
    void RefreshRoom(boolean bOnline, boolean bHost) {
-      String sMe = ModLobby.MyName() + T("OnlineYou");
+      String sMe = ModLobby.ShownName() + T("OnlineYou");
       boolean bPeer = ModLobby.m_bPeerHere;
       boolean bPeerTeam = bPeer && ModLobby.m_bPeerState && ModLobby.IsValidTeam(ModLobby.m_nPeerAnimal, ModLobby.m_nPeerClothes);
       int nHostAnimal = bHost ? ModLobby.m_nMyAnimal : (bPeerTeam ? ModLobby.m_nPeerAnimal : -1);
@@ -567,7 +567,7 @@ public class MenuOnline extends SoccerUserInterface {
       this.Set(this.m_cBack, T("OnlineLeave"));
       // « Partie classée, 2 spectateurs » : l'hôte voit qui regarde (le serveur ne le dit qu'à lui)
       int nSpec = bHost ? ModLobby.m_nSpectators : 0;
-      String sSpec = nSpec > 0 ? ", " + nSpec + T(nSpec > 1 ? "OnlineSpecN" : "OnlineSpec1") : "";
+      String sSpec = nSpec > 0 ? ", " + nSpec + ModLang.Plural(nSpec, "OnlineSpec") : "";
       this.SetMsg(0, (bRanked ? T("OnlineRankedRoom") : T("OnlineRoomCode") + ModLobby.m_sRoom) + sSpec, 1.0F, 0.82F, 0.25F);
       boolean bHostBusy = !bHost && bPeer && ModLobby.m_bPeerState && ModLobby.m_nPeerMatchId != 0;
       if (bRanked) {

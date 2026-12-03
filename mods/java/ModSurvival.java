@@ -341,6 +341,6 @@ class ModSurvival {
 
    // « 3 manches réussies »
    static String GetClearedText(int n) {
-      return n + " " + Text.Get(n > 1 ? "&SurvivalWavesCleared&" : "&SurvivalWaveCleared&");
+      return n + " " + ModLang.Plural(n, "SurvivalWaveCleared");
    }
 }

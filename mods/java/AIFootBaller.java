@@ -1460,6 +1460,7 @@ public class AIFootBaller extends FootBaller {
 
    public void Update() {
       if (this.m_bInited && super.m_bLiving) {
+         ModBounds.Update(this); // [mod] joueurs sortis du terrain
          if (!this.m_bHasSingleUpdate) {
             float fValidPosDist = this.GetDistanceTo(this.m_vValidPos);
             if ((!GameField.m_cBall.IsOutside() || AIMatch.IsMatchState(5) || AIMatch.IsMatchState(4))

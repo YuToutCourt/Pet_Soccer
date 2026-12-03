@@ -67,6 +67,11 @@ class Session:
     def __repr__(self):
         return "%s (%s:%d)" % (self.name, self.addr[0], self.addr[1])
 
+    @property
+    def shown_name(self):
+        """Nom montré aux autres jeux : « pseudo#tag » du compte, le pseudo seul sans compte."""
+        return self.player.display if self.player is not None else self.name
+
 
 class Room:
     """Un salon : l'hôte qui l'a créé, et au plus un invité."""
@@ -397,8 +402,7 @@ class Lobby:
             hs = host.match_state if host.match_state and host.match_state["match_id"] == room.live else None
             teams = hs["teams"] if hs else (0, 0, 0, 0)
             report = host.report if host.report is not None and host.report[0] == room.live else None
-            rows.append(dict(code=room.code, host=host.player.name if host.player else host.name,
-                             guest=guest.player.name if guest.player else guest.name,
+            rows.append(dict(code=room.code, host=host.shown_name, guest=guest.shown_name,
                              host_elo=host.player.elo if host.player else 0, guest_elo=guest.player.elo if guest.player else 0,
                              host_animal=teams[0], guest_animal=teams[2],
                              score_host=report[2] if report else 0, score_guest=report[3] if report else 0,

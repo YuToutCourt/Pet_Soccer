@@ -171,7 +171,15 @@ séparés. Un salon privé à code ne compte jamais pour l'Elo.
   jeton, et n'en garde que l'empreinte.
 - Perdre `online.dat`, c'est perdre son compte (un nouveau est créé à 400). Le copier, c'est prêter son compte :
   ne pas le donner avec le jeu à un ami.
-- Le nom affiché est celui du profil, pris au dernier passage. Deux joueurs peuvent porter le même nom.
+- Le nom affiché est celui du profil, pris au dernier passage, suivi d'un tag : `yu#a3f9`. Le tag est le début de
+  l'empreinte du jeton (4 caractères, plus si un autre compte du même pseudo, majuscules comprises, les a déjà) ; il
+  est gardé en base (`players.tag`, index unique sur `lower(name), tag`) et ne change que si le pseudo change. Deux
+  comptes ne s'affichent donc jamais pareil, et le tag ne montre rien du jeton lui-même. En base, `players.name` et
+  `match_players.name` restent le pseudo seul : le serveur (noms envoyés aux jeux : salon, classement, direct,
+  ligue), le site et le bot ajoutent le tag. Le site ouvre `/player/yu%23a3f9` ; la recherche « yu#a3 » cherche ce
+  pseudo-là et un tag qui commence ainsi.
+- `INFO` finit par le `pseudo#tag` du jeu lui-même (chaîne, après la révision des stats, sans nouvelle version du
+  dialogue : un jeu plus ancien ignore la fin du paquet). L'écran « en ligne » l'affiche (`ModLobby.ShownName`).
 
 ### Elo
 

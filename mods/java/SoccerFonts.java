@@ -18,6 +18,7 @@ public class SoccerFonts extends Fonts {
    }
 
    boolean AddAndLoadFont(String sFontID, String sTTFName, int iHeight) {
+      sTTFName = ModLang.Font(sTTFName); // [mod] polices de la langue du jeu (Data\Panel\fr ou pl)
       Fonts.AddFont(sFontID, sTTFName, iHeight);
       if (super.m_cModule == null) {
          Tools.CrashLogError("SoccerFonts.AddAndLoadFont m_cModule == null");

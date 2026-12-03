@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { RankBadge, TeamLogo } from "@/components/Badges";
+import { Tagged } from "@/components/Tagged";
 import { tierOf } from "@/lib/game";
 import { count, dict, href, type PluralForms } from "@/lib/i18n";
 import type { PlayerHit } from "@/lib/queries";
@@ -167,7 +168,7 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
               >
                 <RankBadge elo={h.elo} lang={lang} size={28} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-bold text-ink">{h.name}</span>
+                  <span className="block truncate font-bold text-ink"><Tagged name={h.name} tag={h.tag} /></span>
                   <span className="block text-xs text-ink-muted">
                     {h.games > 0 ? (
                       <>
