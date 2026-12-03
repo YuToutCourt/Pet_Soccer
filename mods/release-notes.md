@@ -1,23 +1,20 @@
-## Mod de Pet Soccer
+## Pet Soccer Online
 
-Ce zip contient le mod, pas le jeu : il te faut Pet Soccer (Techland, 2002) installé sur ton PC.
+### Nouveau joueur : installer
 
-### 1. Installer le jeu
-
-Si tu as le jeu en ISO : clic droit sur le fichier, puis **Monter**, puis lance l'installation.
-
-### 2. Installer le mod
-
-1. Télécharge **`PetSoccerMod-update.zip`** plus bas, dans *Assets*.
-2. Ferme le jeu, puis **décompresse tout le zip** dans un dossier. Ne lance pas l'installeur depuis l'aperçu du zip.
-3. Double-clique sur **`Installer.bat`**. Il trouve le dossier du jeu (ou te le demande), garde les fichiers d'origine
-   dans `mod_backup`, puis installe le mod.
-4. Lance le jeu avec le raccourci **« Pet Soccer (mod) »** créé sur le bureau (ou `Jouer.bat`, dans le dossier du jeu).
+1. Télécharge **`PetSoccerOnline-Setup.exe`** avec le bouton « Télécharger » du site de Pet Soccer Online, et lance-le.
+2. Si Pet Soccer n'est pas sur ton PC, l'installeur l'installe : suis les étapes de l'installeur du jeu
+   quand sa fenêtre s'ouvre (le dossier proposé convient).
+3. Le mod s'installe ensuite tout seul. Lance le jeu avec le raccourci **« Pet Soccer (mod) »** du bureau.
 
 > Si Windows affiche « Windows a protégé votre ordinateur » : *Informations complémentaires*, puis *Exécuter quand même*.
-> Le script est lisible : ouvre `install.ps1` avec le Bloc-notes pour voir ce qu'il fait.
 
-### 3. Mises à jour : automatiques
+### Déjà installé : rien à faire
+
+`PetSoccerMod-update.zip` est la mise à jour que télécharge tout seul le raccourci « Pet Soccer (mod) ». Pour
+installer le mod à la main sur un jeu déjà là : décompresse ce zip et double-clique sur **`Installer.bat`**.
+
+### Mises à jour : automatiques
 
 Tu n'as plus rien à télécharger. À chaque lancement par le raccourci **« Pet Soccer (mod) »**, une petite fenêtre
 cherche une nouvelle version du mod ici. Si elle en trouve une, elle l'installe, puis le jeu se lance.
@@ -32,4 +29,6 @@ Pour jouer en ligne, tout le monde doit avoir la même version du mod. Passe tou
 
 ### Retirer le mod
 
-Double-clique sur **`Desinstaller.bat`** : le jeu redevient comme avant. Tes sauvegardes restent en place.
+Installé avec `PetSoccerOnline-Setup.exe` : désinstalle **Pet Soccer Online** depuis *Paramètres > Applications*.
+Installé à la main : double-clique sur **`Desinstaller.bat`**. Le jeu redevient comme avant, tes sauvegardes restent
+en place.

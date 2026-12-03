@@ -69,7 +69,16 @@ function Update-Mod {
     $release = Invoke-RestMethod -Uri $Api -UseBasicParsing -TimeoutSec 10 -Headers @{ 'User-Agent' = 'PetSoccerMod-updater' }
     $latest = ConvertTo-Version $release.tag_name
     if (-not $latest) { Write-Host "Release « $($release.tag_name) » sans numéro de version : ignorée."; return }
-    if ($current -and $latest -le $current) { Write-Host 'Le mod est à jour.'; return }
+    # le mod a pu disparaître du jeu (installeur du jeu relancé, code.pak d'origine remis) : il ajoute ses classes à
+    # code.pak, qui est alors plus gros que l'original gardé dans mod_backup. Sinon, on réinstalle la même version.
+    $original = Join-Path $Game 'mod_backup\code.pak'
+    $missing = -not (Test-Path $original) -or ((Get-Item (Join-Path $Game 'code.pak')).Length -le (Get-Item $original).Length)
+    if ($missing) {
+        Write-Host 'Le mod n''est pas en place dans le jeu : il va être réinstallé.' -ForegroundColor Yellow
+    } elseif ($current -and $latest -le $current) {
+        Write-Host 'Le mod est à jour.'
+        return
+    }
 
     $asset = @($release.assets | Where-Object { $_.name -eq $AssetName }) | Select-Object -First 1
     if (-not $asset) { Write-Host "La version $latest n'a pas de $AssetName : rien à installer."; return }

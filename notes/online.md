@@ -387,12 +387,27 @@ Deux numéros différents :
 Publier une version : augmenter `RELEASE`, puis
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File mods\package.ps1 -Server ton.adresse -Publish
+powershell -ExecutionPolicy Bypass -File mods\package.ps1 -Server gostycorp.dev -Setup -Publish -Vps <user>@<vps>
 ```
 
-`-Publish` (outil `gh`) envoie le paquet sous le nom `PetSoccerMod-update.zip` dans la release GitHub dont le tag
-est `RELEASE` (créée si elle n'existe pas, sinon le fichier est remplacé). Le gros zip avec l'ISO peut rester à côté
-dans la même release.
+- `-Publish` (outil `gh`) envoie `PetSoccerMod-update.zip` dans la release GitHub de tag `v<RELEASE>` (titre
+  `Pet_Soccer_Online_v<RELEASE>`, créée avec `mods\release-notes.md` si elle n'existe pas, sinon le fichier est
+  remplacé) : le mod seul (quelques Mo, sans l'ISO), que télécharge le lanceur des joueurs.
+- `-Vps` envoie par SSH `PetSoccerOnline-Setup.exe` (Inno Setup 6, `mods\setup\PetSoccerOnline.iss`) dans
+  `~/pet_soccer/downloads` du VPS (autre dossier : `-VpsDir`). Ce dossier est monté dans le site
+  (`public/downloads`) : le bouton « Télécharger » pointe sur `/api/download`, qui compte le clic (volume
+  `pet_soccer_web_data`) puis renvoie vers `/downloads/PetSoccerOnline-Setup.exe`, servi par Next avec sa taille et
+  la reprise des téléchargements. Next ne liste `public/` qu'à son démarrage : au tout premier envoi, `-Vps`
+  redémarre le site ; ensuite, remplacer l'exe suffit. Sans exe sur le serveur, le bouton mène aux releases GitHub.
+  Sur le VPS, créer `downloads` soi-même avant le premier `docker compose up` (sinon Docker le crée au nom de root
+  et `scp` ne peut plus y écrire).
+- L'installeur des nouveaux joueurs contient `pet_soccer.iso` s'il est à la racine du dépôt,
+  installe le jeu s'il manque (l'installeur NSIS de l'ISO met le jeu dans `<dossier>\Pet Soccer\game` et note
+  `<dossier>` dans le registre), puis lance `install.ps1 -Quiet` et crée le raccourci « Pet Soccer (mod) ».
+  Il se désinstalle depuis « Applications » (`install.ps1 -Uninstall`).
+
+Pour écrire les notes de version avant, créer la release soi-même (`gh release create v1.12 --title ... --notes-file ...`),
+puis lancer `-Publish`, qui y ajoute les fichiers.
 
 Chez les joueurs, l'installation met en place `<jeu>\mod_maj\update.ps1` (avec le `mod.txt` de la version
 installée), `<jeu>\Jouer.bat` et le raccourci « Pet Soccer (mod) » sur le bureau (installation normale seulement,

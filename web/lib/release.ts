@@ -1,4 +1,5 @@
 // Dernière version du mod, lue sur les Releases GitHub (gardée 1 h en mémoire).
+import { getSetup, SETUP_URL } from "@/lib/download";
 import type { Lang } from "@/lib/i18n";
 
 export const REPO = "YuToutCourt/Pet_Soccer";
@@ -28,7 +29,14 @@ interface GhAsset {
 let cached: { at: number; value: Release } | null = null;
 const TTL = 3600_000;
 
+/** Version et notes : dernière Release GitHub. Le fichier : l'installeur servi par ce site s'il est en place. */
 export async function getRelease(): Promise<Release> {
+  const [gh, setup] = await Promise.all([getGithubRelease(), getSetup()]);
+  if (!setup) return gh;
+  return { ...gh, downloadUrl: SETUP_URL, size: setup.size, downloads: setup.downloads };
+}
+
+async function getGithubRelease(): Promise<Release> {
   if (cached && Date.now() - cached.at < TTL) return cached.value;
   let value = FALLBACK;
   try {
@@ -39,7 +47,12 @@ export async function getRelease(): Promise<Release> {
     if (res.ok) {
       const data = await res.json();
       const assets: GhAsset[] = data.assets ?? [];
-      const zip = assets.find((a) => a.name === "PetSoccerMod.zip") ?? assets.find((a) => a.name.endsWith(".zip"));
+      // l'installeur en un seul fichier d'abord, sinon le zip du mod
+      const setup = assets.find((a) => a.name === "PetSoccerOnline-Setup.exe");
+      const zip =
+        setup ??
+        assets.find((a) => a.name === "PetSoccerMod.zip") ??
+        assets.find((a) => a.name.endsWith(".zip"));
       value = {
         tag: data.tag_name ?? "",
         name: data.name ?? data.tag_name ?? "",
@@ -47,7 +60,9 @@ export async function getRelease(): Promise<Release> {
         pageUrl: data.html_url ?? RELEASES_URL,
         publishedAt: data.published_at ? Date.parse(data.published_at) / 1000 : null,
         size: zip?.size ?? null,
-        downloads: assets.reduce((n, a) => n + (a.download_count ?? 0), 0),
+        // avec l'installeur, seuls ses téléchargements comptent : PetSoccerMod-update.zip est surtout
+        // téléchargé par le lanceur des joueurs déjà installés, à chaque mise à jour
+        downloads: setup ? setup.download_count : assets.reduce((n, a) => n + (a.download_count ?? 0), 0),
       };
     }
   } catch {

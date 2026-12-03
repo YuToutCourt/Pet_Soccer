@@ -53,8 +53,16 @@ services:
       # mot de passe à part (lu par libpq) : il peut contenir / + = @ sans casser l'URL
       DATABASE_URL: postgresql://pet-soccer@postgres:5432/pet-soccer
       PGPASSWORD: ${POSTGRES_PASSWORD}
+      DOWNLOAD_DIR: /app/public/downloads
+      DATA_DIR: /app/data
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
+    volumes:
+      # installeur des nouveaux joueurs (bouton du site, /api/download) : y déposer PetSoccerOnline-Setup.exe
+      # (mods\package.ps1 -Setup -Vps), sans redémarrer le site
+      - ./downloads:/app/public/downloads:ro
+      # compteur de téléchargements
+      - pet_soccer_web_data:/app/data
     depends_on:
       game:
         condition: service_started
@@ -84,3 +92,4 @@ services:
 
 volumes:
   pet_soccer_postgres_data:
+  pet_soccer_web_data:

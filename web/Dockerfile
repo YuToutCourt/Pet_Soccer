@@ -15,6 +15,8 @@ FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0
 RUN addgroup -S petsoccer && adduser -S -G petsoccer petsoccer
+# data : compteur de téléchargements de l'installeur (volume Docker, écrit par le site)
+RUN mkdir -p /app/data && chown petsoccer:petsoccer /app/data
 COPY --from=build --chown=petsoccer:petsoccer /app/.next/standalone ./
 COPY --from=build --chown=petsoccer:petsoccer /app/.next/static ./.next/static
 COPY --from=build --chown=petsoccer:petsoccer /app/public ./public

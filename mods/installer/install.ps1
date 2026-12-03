@@ -43,11 +43,23 @@ function Test-GameDir([string]$Dir) {
         -and (Test-Path (Join-Path $Dir 'Data')))
 }
 
+# Le dossier du jeu dans $Dir ou juste en dessous, ou $null. L'installeur de l'ISO met le jeu dans
+# <dossier choisi>\Pet Soccer\game, et note <dossier choisi> dans le registre.
+function Resolve-GameDir([string]$Dir) {
+    if (-not $Dir) { return $null }
+    foreach ($sub in '', 'game', 'Pet Soccer\game', 'Pet Soccer') {
+        $candidate = if ($sub) { Join-Path $Dir $sub } else { $Dir }
+        if (Test-GameDir $candidate) { return $candidate }
+    }
+    return $null
+}
+
 # Le dossier du jeu : celui donné, sinon celui que l'installeur d'origine a noté dans le registre, sinon les
 # endroits habituels, sinon on le demande.
 function Find-GameDir {
     if ($Game) {
-        if (Test-GameDir $Game) { return (Resolve-Path $Game).Path }
+        $dir = Resolve-GameDir $Game
+        if ($dir) { return (Resolve-Path $dir).Path }
         Stop-Install "Pet Soccer n'est pas dans « $Game » (PetSoccer.exe, code.pak et Data doivent s'y trouver)."
     }
     $found = @()
@@ -61,10 +73,11 @@ function Find-GameDir {
             $found += $path
         }
     }
-    $found += 'C:\Jeux\Pet Soccer', 'C:\Games\Pet Soccer', "${env:ProgramFiles(x86)}\Pet Soccer", "$env:ProgramFiles\Pet Soccer",
+    $found += 'C:\Jeux\Pet Soccer', 'C:\Jeux', 'C:\Games\Pet Soccer', "${env:ProgramFiles(x86)}\Pet Soccer", "$env:ProgramFiles\Pet Soccer",
               "${env:ProgramFiles(x86)}\Techland\Pet Soccer"
     foreach ($dir in $found) {
-        if (-not (Test-GameDir $dir)) { continue }
+        $dir = Resolve-GameDir $dir
+        if (-not $dir) { continue }
         $dir = (Resolve-Path $dir).Path
         if ($Quiet) { return $dir }
         # trouvé tout seul : on demande avant de toucher à ce dossier (il peut y avoir plusieurs copies du jeu)
@@ -80,10 +93,11 @@ function Find-GameDir {
     $dialog.Description = 'Dossier où Pet Soccer est installé (celui de PetSoccer.exe)'
     $dialog.ShowNewFolderButton = $false
     if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { Stop-Install 'Aucun dossier choisi.' }
-    if (-not (Test-GameDir $dialog.SelectedPath)) {
+    $dir = Resolve-GameDir $dialog.SelectedPath
+    if (-not $dir) {
         Stop-Install "Pet Soccer n'est pas dans « $($dialog.SelectedPath) » (PetSoccer.exe, code.pak et Data doivent s'y trouver)."
     }
-    return $dialog.SelectedPath
+    return $dir
 }
 
 function Test-CanWrite([string]$Dir) {

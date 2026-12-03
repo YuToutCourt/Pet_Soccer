@@ -11,14 +11,24 @@
              server\server.py). Sans elle, l'installeur la demande à chaque ami.
   -Port    : port UDP du serveur (7777 par défaut)
   -NoBuild : ne relance pas mods\build.ps1 avant (les classes de build\classes sont prises telles quelles)
-  -Publish : publie le paquet sur GitHub (outil gh), dans la release dont le tag est la version du mod
-             (ModVersion.RELEASE, ex. 3.2), sous le nom PetSoccerMod-update.zip. La release est créée si elle
-             n'existe pas. Le lanceur des joueurs (update.ps1) la trouve et l'installe au prochain lancement.
+  -Setup   : fabrique aussi build\PetSoccerOnline-Setup.exe, l'installeur en un seul fichier pour les nouveaux
+             joueurs (mods\setup, Inno Setup 6). Si pet_soccer.iso est à la racine du dépôt, le jeu est dedans.
+             Demande -Server : cet installeur ne pose pas de question au joueur.
+  -Publish : publie sur GitHub (outil gh), dans la release de tag v<version> (ModVersion.RELEASE, ex. v1.12,
+             titre Pet_Soccer_Online_v1.12) : PetSoccerMod-update.zip (le mod seul, sans l'ISO : c'est ce que
+             télécharge le lanceur des joueurs, update.ps1, au prochain lancement). La release est créée si
+             elle n'existe pas, avec mods\release-notes.md : pour écrire les notes avant, crée-la toi-même
+             (gh release create v1.12 ...). L'installeur n'y va pas : il est sur le VPS (-Vps).
+  -Vps     : avec -Setup, envoie PetSoccerOnline-Setup.exe sur le VPS par SSH (scp), dans ~/pet_soccer/downloads :
+             le bouton du site (/api/download) le sert aussitôt (le site n'est redémarré qu'au tout premier
+             envoi). Ex. -Vps ubuntu@gostycorp.dev
+  -VpsDir  : dossier du dépôt sur le VPS (pet_soccer par défaut, relatif au dossier personnel)
 
   La version du mod (montrée au menu principal) est ModVersion.RELEASE dans mods\java\ModVersion.java :
   l'augmenter avant chaque nouveau paquet, sinon le lanceur des joueurs ne verra pas la mise à jour.
 #>
-param([string]$Server = '', [int]$Port = 7777, [switch]$NoBuild, [switch]$Publish)
+param([string]$Server = '', [int]$Port = 7777, [switch]$NoBuild, [switch]$Setup, [switch]$Publish,
+      [string]$Vps = '', [string]$VpsDir = 'pet_soccer')
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -34,6 +44,8 @@ $enc      = [Text.Encoding]::GetEncoding(1252)   # les .scr sont en cp1252 + CRL
 $bom      = New-Object Text.UTF8Encoding($true)
 
 if ($Server -and $Server -notmatch '^[A-Za-z0-9.\-]+$') { throw "« $Server » n'est pas une adresse de serveur." }
+if ($Vps -and -not $Setup) { throw '-Vps envoie l''installeur : il faut aussi -Setup.' }
+if ($Setup -and -not $Server) { throw '-Setup demande -Server : l''installeur en un seul fichier ne demande pas l''adresse au joueur.' }
 
 if (-not $NoBuild) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') | Out-Null
@@ -95,18 +107,50 @@ if ($Server) {
     Write-Host '     pas d''adresse de serveur dans le paquet (-Server) : l''installeur la demandera à chaque ami'
 }
 
+if ($Setup) {
+    $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+              "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $iscc) { throw 'Inno Setup 6 introuvable : installe-le (https://jrsoftware.org/isdl.php) ou retire -Setup.' }
+    & $iscc /Q "/DModVersion=$release" (Join-Path $PSScriptRoot 'setup\PetSoccerOnline.iss')
+    if ($LASTEXITCODE -ne 0) { throw 'La compilation de l''installeur (mods\setup\PetSoccerOnline.iss) a échoué.' }
+    $exeSize = [Math]::Round((Get-Item (Join-Path $Root 'build\PetSoccerOnline-Setup.exe')).Length / 1MB, 1)
+    $withIso = if (Test-Path (Join-Path $Root 'pet_soccer.iso')) { 'avec le jeu (pet_soccer.iso)' } else { 'sans le jeu : pas de pet_soccer.iso à la racine, le joueur devra choisir son .iso' }
+    Write-Host "[ok] build\PetSoccerOnline-Setup.exe : $exeSize Mo, $withIso"
+}
+
 if ($Publish) {
+    $tag = "v$release"
     # le nom que cherche le lanceur des joueurs (update.ps1)
-    $asset = Join-Path $Root 'build\PetSoccerMod-update.zip'
-    Copy-Item $Zip $asset -Force
+    $assets = @(Join-Path $Root 'build\PetSoccerMod-update.zip')
+    Copy-Item $Zip $assets[0] -Force
     # par cmd : sous PowerShell 5, rediriger la sortie d'erreur d'un programme avec « Stop » arrête le script
-    & cmd /c "gh release view $release >nul 2>&1"
+    & cmd /c "gh release view $tag >nul 2>&1"
     if ($LASTEXITCODE -eq 0) {
-        & gh release upload $release $asset --clobber
+        & gh release upload $tag @assets --clobber
     } else {
-        & gh release create $release $asset --title "pet_soccer_mod_V$release" --notes "Mod de Pet Soccer, version $release. Avec le raccourci « Pet Soccer (mod) », le jeu se met à jour tout seul."
+        & gh release create $tag @assets --title "Pet_Soccer_Online_$tag" --notes-file (Join-Path $PSScriptRoot 'release-notes.md')
     }
     if ($LASTEXITCODE -ne 0) { throw 'La publication sur GitHub a échoué (gh auth status ?).' }
-    Write-Host "[ok] publié sur GitHub : release $release, PetSoccerMod-update.zip"
+    Write-Host "[ok] publié sur GitHub : release $tag, $(($assets | ForEach-Object { Split-Path -Leaf $_ }) -join ', ')"
+}
+
+if ($Vps) {
+    # envoyé sous un autre nom puis renommé : un joueur qui télécharge pendant l'envoi a l'ancien exe en entier
+    $exe = Join-Path $Root 'build\PetSoccerOnline-Setup.exe'
+    $dir = "$VpsDir/downloads"
+    & ssh $Vps "mkdir -p '$dir'"
+    if ($LASTEXITCODE -ne 0) { throw "Connexion SSH à $Vps impossible." }
+    & ssh $Vps "test -f '$dir/PetSoccerOnline-Setup.exe'"
+    $first = $LASTEXITCODE -ne 0
+    & scp $exe "${Vps}:$dir/PetSoccerOnline-Setup.exe.part"
+    if ($LASTEXITCODE -ne 0) { throw "L'envoi de l'installeur sur $Vps a échoué." }
+    & ssh $Vps "mv -f '$dir/PetSoccerOnline-Setup.exe.part' '$dir/PetSoccerOnline-Setup.exe'"
+    if ($LASTEXITCODE -ne 0) { throw "Le renommage de l'installeur sur $Vps a échoué." }
+    if ($first) {
+        # Next ne connaît les fichiers de public/ qu'à son démarrage : une seule fois, au tout premier envoi
+        & ssh $Vps "cd '$VpsDir' && docker compose restart web"
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Premier envoi : redémarre le site à la main (docker compose restart web)." }
+    }
+    Write-Host "[ok] installeur envoyé sur le VPS : $Vps, ~/$dir (bouton du site : /api/download)"
 }
 exit 0

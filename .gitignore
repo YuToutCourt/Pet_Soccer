@@ -20,3 +20,5 @@ crash.log
 graph.json
 # Notes perso de mise en ligne
 VPS.md
+# Installeur servi par le site sur le VPS (docker-compose.yml, service web)
+downloads/

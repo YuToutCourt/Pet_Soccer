@@ -143,6 +143,13 @@ online = open(os.path.join(game, "Data", "online.scr"), "rb").read()
 check("lanceur : l'adresse du serveur et les sauvegardes sont gardées", b'Server("exemple.duckdns.org", 7780)' in online
       and all(sha(os.path.join(game, s)) == before[s] for s in ("settings.dat", "online.dat")))
 
+# le mod disparu du jeu (installeur du jeu relancé après le mod) : même version, mais réinstallée
+shutil.copy2(os.path.join(backup, "code.pak"), os.path.join(game, "code.pak"))
+code, out = launch()
+check("lanceur : mod disparu du jeu, la même version est réinstallée",
+      code == 0 and "pas en place" in out and installed_release() == release
+      and os.path.getsize(os.path.join(game, "code.pak")) > os.path.getsize(os.path.join(backup, "code.pak")))
+
 code, out = run("-Uninstall")
 print(out.strip())
 check("désinstallation réussie", code == 0)
