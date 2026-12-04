@@ -84,6 +84,21 @@ clic qui donne le focus : le curseur restait décalé de 29,35 pixels), puis la 
 Quand la souris touche le bord gauche ou haut de l'image, un grand mouvement vers ce bord recale aussi l'axe. Un appui de bouton hors de
 la zone de jeu est retiré. Le curseur Windows est caché sur la zone de jeu quand le jeu a le focus (`WM_SETCURSOR`).
 
+**Curseur placé par le Java (corrigé le 2026-12-04)** : le Java place lui-même le curseur par la native
+`GameObject.SetCursorPos(Vector)` : centre de l'écran au lancement et à l'ouverture de la plupart des écrans
+(`CenterCursor`), position retenue au retour (`SetInitialCursorPos`), x bloqué pendant qu'on tire une barre de
+défilement (`ButtonScrollBar`). Le DLL ne le voyait pas : un décalage restait jusqu'au prochain recalage (souris sortie
+de la fenêtre, bord gauche ou haut). Signalé par l'utilisateur comme un « mur » : la souris touche le bas de l'écran
+avant le curseur du jeu. Reproduit dès l'écran de connexion (souris à 0,6/0,985 de l'image, curseur du jeu à 0,5/0,51).
+Correctif : la native est enregistrée dans `FUN_1009ffd0` par `push 0x1009fad0` en `0x100a53dd` ; le DLL remplace
+ce pointeur par une enveloppe qui appelle l'original puis lit `fX`/`fY` du `Vector` par JNI (table : 31, 94, 102).
+À la lecture souris suivante, `g_cur_x/y` prend cette position et le mouvement part de là. Les positions sont en
+pixels du jeu, comme `g_w`/`g_h` (960,720 en HD). Vérifié dans `game_dev_c` : après « profil » (recentrage avec la
+souris en 418,1165), curseur exact en bas de l'écran. Si l'octet d'enregistrement ne correspond pas (autre
+`ChromeEngine.dll`), le journal le dit et rien n'est changé.
+Le moteur garde la position du curseur dans chaque objet d'interface (`[obj + 0xcc] + 0x28/0x2c`, en flottants),
+pas dans une variable globale.
+
 En match, la souris tourne la caméra (`SoccerCamera.OnInputMouseAxis`) : elle reçoit maintenant les mouvements de la
 souris Windows sur la fenêtre, et un grand mouvement au recalage, que la caméra ignore (`m_fMaxAngle`).
 

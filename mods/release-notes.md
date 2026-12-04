@@ -1,5 +1,10 @@
 ## Pet Soccer Online
 
+### Nouveau dans la 1.13
+
+- **Souris en fenêtre corrigée** : le curseur du jeu pouvait se décaler de la souris après un changement d'écran
+  de menu, comme un mur qui empêchait de descendre jusqu'en bas. Il suit maintenant la souris partout.
+
 ### Nouveau joueur : installer
 
 1. Télécharge **`PetSoccerOnline-Setup.exe`** avec le bouton « Télécharger » du site de Pet Soccer Online, et lance-le.

@@ -648,6 +648,48 @@ static float mouse_scale(void) {
     return 1.0f;
 }
 
+// Le Java place lui-meme le curseur du jeu (GameObject.SetCursorPos) : centre a chaque nouvel ecran de menu
+// (CenterCursor), position retenue au retour (SetInitialCursorPos), x bloque pendant qu'on tire une barre de
+// defilement (ButtonScrollBar). Sans le savoir, g_cur_x/y restaient sur l'ancienne position et le decalage durait
+// jusqu'au prochain recalage : souvent un « mur » en bas ou a droite. La native est enveloppee pour noter la position.
+static void (WINAPI *o_SetCursorPosNative)(void **env, void *self, void *vec);
+static volatile LONG g_setpos;       // 1 : le Java a place le curseur en g_set_x/y
+static volatile float g_set_x, g_set_y;
+static void WINAPI h_SetCursorPosNative(void **env, void *self, void *vec) {
+    o_SetCursorPosNative(env, self, vec);
+    if (!env || !vec) return;
+    // Table JNI (jni.h) : 31 GetObjectClass, 94 GetFieldID, 102 GetFloatField. Champs de Vector : fX, fY.
+    void **fn = (void **)*env;
+    static void *fx, *fy;
+    if (!fx || !fy) {
+        void *cls = ((void *(WINAPI *)(void **, void *))fn[31])(env, vec);
+        if (!cls) return;
+        fx = ((void *(WINAPI *)(void **, void *, const char *, const char *))fn[94])(env, cls, "fX", "F");
+        fy = ((void *(WINAPI *)(void **, void *, const char *, const char *))fn[94])(env, cls, "fY", "F");
+        if (!fx || !fy) { fx = fy = 0; L("SetCursorPos : champs fX/fY introuvables"); return; }
+    }
+    g_set_x = ((float (WINAPI *)(void **, void *, void *))fn[102])(env, vec, fx);
+    g_set_y = ((float (WINAPI *)(void **, void *, void *))fn[102])(env, vec, fy);
+    g_setpos = 1;
+    if (g_debug) L("Java SetCursorPos %.1f,%.1f", g_set_x, g_set_y);
+}
+
+// Les natives de GameObject sont enregistrees dans FUN_1009ffd0 : push <fonction> ; mov ecx,0x102d2740 ; call.
+// Celle de SetCursorPos est poussee en 0x100a53dd (empreinte du ChromeEngine.dll du jeu, sha256 96c3db37...).
+static void hook_setcursorpos(BYTE *ce) {
+    BYTE *push = ce + 0xa53dd;
+    DWORD want = (DWORD)(ce + 0x9fad0);
+    if (push[0] != 0x68 || *(DWORD *)(push + 1) != want || push[5] != 0xb9) {
+        L("attention : enregistrement de SetCursorPos non reconnu, curseur Java non suivi");
+        return;
+    }
+    o_SetCursorPosNative = (void *)want;
+    DWORD p; VirtualProtect(push + 1, 4, PAGE_EXECUTE_READWRITE, &p);
+    *(DWORD *)(push + 1) = (DWORD)h_SetCursorPosNative;
+    VirtualProtect(push + 1, 4, p, &p);
+    FlushInstructionCache(GetCurrentProcess(), push, 5);
+}
+
 static void put(DIDEVICEOBJECTDATA *d, DWORD *k, DWORD ofs, LONG v) {
     memset(&d[*k], 0, sizeof(d[0]));
     d[*k].dwOfs = ofs; d[*k].dwData = (DWORD)v; d[*k].dwTimeStamp = GetTickCount(); d[*k].dwSequence = ++g_seq;
@@ -694,6 +736,12 @@ static HRESULT WINAPI h_GetDeviceData(void *t, DWORD sz, DIDEVICEOBJECTDATA *d, 
         static int slam_left;
         LONG big_x = (LONG)((g_w * 4 + 1000) / s), big_y = (LONG)((g_h * 4 + 1000) / s);
         if (g_resync) { g_resync = 0; slam_left = 2; }
+        if (InterlockedExchange(&g_setpos, 0) && !slam_left) {
+            // Le Java vient de placer le curseur : le prochain mouvement part de la.
+            g_cur_x = (int)lroundf(g_set_x); g_cur_y = (int)lroundf(g_set_y);
+            if (g_cur_x < 0) g_cur_x = 0;
+            if (g_cur_y < 0) g_cur_y = 0;
+        }
         if (slam_left) {
             slam_left--;
             put(d, &k, DIMOFS_X, -big_x);
@@ -797,5 +845,6 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID res) {
     o_GetProcAddress = patch_iat(kgl, "KERNEL32.dll", "GetProcAddress", h_GetProcAddress);
     o_SwapBuffers = patch_iat(kgl, "GDI32.dll", "SwapBuffers", h_SwapBuffers);
     if (!o_CreateWindowExA || !o_GetProcAddress || !o_SwapBuffers) L("attention : imports non trouves");
+    hook_setcursorpos((BYTE *)ce);
     return TRUE;
 }
