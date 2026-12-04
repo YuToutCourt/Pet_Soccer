@@ -13,10 +13,21 @@ function redirect(to: string): Response {
   return new Response(null, { status: 302, headers: { Location: to, "Cache-Control": "no-store" } });
 }
 
-export async function GET() {
+// IP du joueur : le site est derrière le reverse proxy, qui la transmet dans X-Forwarded-For / X-Real-IP
+function clientIp(h: Headers): string {
+  return h.get("x-forwarded-for")?.split(",")[0].trim() || h.get("x-real-ip") || "?";
+}
+
+export async function GET(request: Request) {
   const to = await target();
   if (!to) return redirect(RELEASES_URL); // pas d'exe sur ce serveur (site de développement)
-  countDownload();
+  const h = request.headers;
+  countDownload({
+    ip: clientIp(h),
+    ua: h.get("user-agent") ?? "",
+    lang: h.get("accept-language")?.split(",")[0] ?? "",
+    referer: h.get("referer") ?? "",
+  });
   return redirect(to);
 }
 

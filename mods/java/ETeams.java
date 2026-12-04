@@ -176,6 +176,65 @@ public class ETeams {
       return !IsTeamAnimal(nAnimal) ? 1.0F : Math.max(0.1F, 1.0F + (m_nSkillsTurning[nAnimal] - 90) * m_fSpeedPerPoint);
    }
 
+   // [mod] écran de choix d'équipe : stat 0 = Force, 1 = Précision, 2 = Vitesse (Réflexe), sur les équipes jouables
+   static final int _STAT_STRENGTH = 0;
+   static final int _STAT_ACCURACY = 1;
+   static final int _STAT_SPEED = 2;
+
+   private static int[] StatArray(int nStat) {
+      return nStat == _STAT_STRENGTH ? m_nSkillsStrength : (nStat == _STAT_ACCURACY ? m_nSkillsAccuracy : m_nSkillsTurning);
+   }
+
+   static float GetStatValue(int nStat, int nAnimal) {
+      LoadStats();
+      return !IsTeamAnimal(nAnimal) ? 90.0F : StatArray(nStat)[nAnimal];
+   }
+
+   static float GetStatAverage(int nStat) {
+      LoadStats();
+      int[] t = StatArray(nStat);
+      float fSum = 0.0F;
+
+      for (int i = 0; i < t.length; i++) {
+         fSum += t[i];
+      }
+
+      return fSum / t.length;
+   }
+
+   // plus grand écart à la moyenne (au moins 1) : l'équipe la plus éloignée remplit la demi-barre
+   static float GetStatMaxSpread(int nStat) {
+      float fAvg = GetStatAverage(nStat);
+      int[] t = StatArray(nStat);
+      float fMax = 1.0F;
+
+      for (int i = 0; i < t.length; i++) {
+         fMax = Math.max(fMax, Math.abs(t[i] - fAvg));
+      }
+
+      return fMax;
+   }
+
+   // multiplicateur en match pour une valeur de stat (mêmes formules que GetShotPowerMul, GetShotDeviationMul, GetSpeedMul)
+   static float StatMul(int nStat, float fValue) {
+      LoadStats();
+      if (nStat == _STAT_STRENGTH) {
+         return Math.max(0.1F, 1.0F + (fValue - 90.0F) * m_fShotPowerPerPoint);
+      } else {
+         return nStat == _STAT_ACCURACY
+            ? Math.max(0.1F, 1.0F + (90.0F - fValue) * m_fShotDeviationPerPoint)
+            : Math.max(0.1F, 1.0F + (fValue - 90.0F) * m_fSpeedPerPoint);
+      }
+   }
+
+   // effet en match comparé à la moyenne des équipes, en % arrondi (positif = mieux que la moyenne)
+   static int GetStatEffectPct(int nStat, int nAnimal) {
+      float fTeam = StatMul(nStat, GetStatValue(nStat, nAnimal));
+      float fAvg = StatMul(nStat, GetStatAverage(nStat));
+      float fPct = nStat == _STAT_ACCURACY ? (1.0F - fTeam / fAvg) * 100.0F : (fTeam / fAvg - 1.0F) * 100.0F;
+      return Math.round(fPct);
+   }
+
    // [mod] Force : multiplicateur de la portée de tir (Strategy.ShotRadius) ; seulement un bonus au-dessus de 90 :
    // sous 90 la portée reste celle du jeu d'origine (la pénalité faisait s'effondrer Robot et Panthère, série 2)
    static float GetShotRangeMul(int nAnimal) {

@@ -138,7 +138,7 @@ def panda_ears():
     return EAR_BOXES & panda_fur(load(os.path.join(SRC, "Textures", "Tshirts", "mis_01.png")))
 
 
-def panda(a, ears):
+def panda(a, ears, kit_to_blue=False):
     fur = panda_fur(a)
     # la luminance garde le modelé de la fourrure (la valeur HSV du bleu clair est presque constante)
     lum = a[..., 0] * 0.30 + a[..., 1] * 0.59 + a[..., 2] * 0.11
@@ -147,6 +147,12 @@ def panda(a, ears):
     black = np.array([0.10, 0.10, 0.12])[None, None] * (0.45 + 0.9 * shade)[..., None]
     dark = np.maximum((LIMBS | EYES | ears).astype(np.float64), EYE_PATCH)[..., None]
     out = np.where(fur[..., None], white * (1 - dark) + black * dark, a)
+    if kit_to_blue:     # maillot 01 rouge -> bleu (le Panda n'avait pas de bleu ; seul le maillot est rouge)
+        h, s, v = rgb_to_hsv(a)
+        kit = ((h < 0.07) | (h > 0.93)) & (s > 0.45) & (v > 0.2) & ~fur
+        vk = v / max(np.percentile(v[kit], 95), 1e-3) if kit.any() else v
+        blue = hsv_to_rgb(np.full_like(h, 0.60), np.full_like(h, 0.85), np.clip(0.15 + 0.80 * vk, 0, 1))
+        out = np.where(kit[..., None], blue, out)
     return out
 
 
@@ -200,6 +206,24 @@ def tiger(a, kit_to_yellow=False):
     return out
 
 
+# --- Têtes neuves (mods/art/tda/make_animal_meshes.py) ------------------------------------------
+# peinture cuite des têtes, posée dans la zone de texture que la tête d'origine occupait
+HEADS = os.path.join(os.path.dirname(__file__), "tda", "heads")
+
+
+def with_head(a, name):
+    p = os.path.join(HEADS, name + "_head.png")
+    if not os.path.exists(p):
+        return a
+    h = load_rgba(p)
+    al = h[..., 3:]
+    return a * (1 - al) + h[..., :3] * al
+
+
+def load_rgba(path):
+    return np.asarray(Image.open(path).convert("RGBA")).astype(np.float64) / 255
+
+
 def recolor_icon(src, dst, hue):
     im = Image.open(src).convert("RGBA")
     a = np.asarray(im).astype(np.float64) / 255
@@ -215,14 +239,18 @@ def main():
     out = os.path.join(OUT, "Textures", "Tshirts")
     ears = panda_ears()
     for k in SKINS:
-        save(panda(load(os.path.join(tsh, "mis_%s.png" % k)), ears), os.path.join(out, "panda_%s.png" % k))
-        save(tiger(load(os.path.join(tsh, "pantera_%s.png" % k)), kit_to_yellow=(k == "01")),
+        save(with_head(panda(load(os.path.join(tsh, "mis_%s.png" % k)), ears, kit_to_blue=(k == "01")), "panda"),
+             os.path.join(out, "panda_%s.png" % k))
+        save(with_head(tiger(load(os.path.join(tsh, "pantera_%s.png" % k)), kit_to_yellow=(k == "01")), "tygrys"),
              os.path.join(out, "tygrys_%s.png" % k))
     icons = os.path.join(SRC, "Menu", "TShirtsIcons")
     iout = os.path.join(OUT, "Menu", "TShirtsIcons")
     os.makedirs(iout, exist_ok=True)
     for n in ["01", "02", "03", "04", "05"]:
-        Image.open(os.path.join(icons, "misie%s.png" % n)).save(os.path.join(iout, "pandy%s.png" % n))
+        if n == "01":     # maillot 01 du panda passé du rouge au bleu
+            recolor_icon(os.path.join(icons, "misie01.png"), os.path.join(iout, "pandy01.png"), 0.60)
+        else:
+            Image.open(os.path.join(icons, "misie%s.png" % n)).save(os.path.join(iout, "pandy%s.png" % n))
         if n == "01":     # maillot 01 du tigre passé du bleu au jaune
             recolor_icon(os.path.join(icons, "pantery01.png"), os.path.join(iout, "tygrysy01.png"), 0.135)
         else:

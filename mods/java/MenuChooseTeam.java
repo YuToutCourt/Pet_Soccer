@@ -19,9 +19,23 @@ public class MenuChooseTeam extends SoccerUserInterface {
    UIStatic cTeamName = null;
    UIStatic cTeamInfo = null;
    UIWindow cTeamLogo = null;
-   UIProgressSkills cPrgStrength = null;
-   UIProgressSkills cPrgAccuracy = null;
-   UIProgressSkills cPrgTurning = null;
+   // [mod] barres des stats (Force, Précision, Vitesse) : elles partent de la gauche, la moyenne des équipes est au
+   // milieu ; orange dans la moyenne, vert au-dessus, rouge en dessous ; effet en clair à droite :
+   // mise en page mods/ui/make_choose_team_scr.py, texture mods/art/make_stat_bars.py
+   static final String _TEX = "data/menu/stat_bars.png";
+   static final float[] _TEX_GREEN = new float[]{2.0F, 18.0F, 62.0F, 30.0F};
+   static final float[] _TEX_RED = new float[]{2.0F, 34.0F, 62.0F, 46.0F};
+   static final float[] _TEX_ORANGE = new float[]{2.0F, 66.0F, 62.0F, 78.0F};
+   static final float _BAR_X = 0.1F;
+   static final float _BAR_W = 0.8F;
+   static final String[] _STAT_IDS = new String[]{"STRENGTH", "ACCURACY", "TURNING"};
+   static final String[] _STAT_KEYS = new String[]{"TeamStatStrength", "TeamStatAccuracy", "TeamStatSpeed"};
+   UIStatic[] m_tStatEffect = new UIStatic[3];
+   UIWindow[] m_tStatFill = new UIWindow[3];
+   UITexture[] m_tStatGreen = new UITexture[3];
+   UITexture[] m_tStatRed = new UITexture[3];
+   UITexture[] m_tStatOrange = new UITexture[3];
+   boolean m_bStatsLogged = false;
    UIStatic m_cToWinText = null;
 
    void OnOK() {
@@ -182,9 +196,15 @@ public class MenuChooseTeam extends SoccerUserInterface {
          }
       }
 
-      this.cPrgStrength = (UIProgressSkills)this.GetElem("ID_PROGRESS_STRENGTH");
-      this.cPrgAccuracy = (UIProgressSkills)this.GetElem("ID_PROGRESS_ACCURACY");
-      this.cPrgTurning = (UIProgressSkills)this.GetElem("ID_PROGRESS_TURNING");
+      for (int i = 0; i < 3; i++) {
+         this.m_tStatEffect[i] = (UIStatic)this.GetElem("ID_EFFECT_" + _STAT_IDS[i]);
+         this.m_tStatFill[i] = this.GetElem("ID_FILL_" + _STAT_IDS[i]);
+         if (this.m_tStatFill[i] != null) {
+            this.m_tStatGreen[i] = MakeTexture(this.m_tStatFill[i], _TEX_GREEN);
+            this.m_tStatRed[i] = MakeTexture(this.m_tStatFill[i], _TEX_RED);
+            this.m_tStatOrange[i] = MakeTexture(this.m_tStatFill[i], _TEX_ORANGE);
+         }
+      }
       this.m_cToWinText = (UIStatic)this.GetElem("ID_MENU_CHOOSE");
    }
 
@@ -231,9 +251,11 @@ public class MenuChooseTeam extends SoccerUserInterface {
       String sText = null;
       sText = this.tTeams[nTeam].m_sInfo;
       this.cTeamInfo.SetText(sText);
-      this.cPrgStrength.SetValue(5 - (100 - this.tTeams[nTeam].m_nSkillStrength) / 5);
-      this.cPrgAccuracy.SetValue(5 - (100 - this.tTeams[nTeam].m_nSkillAccuracy) / 5);
-      this.cPrgTurning.SetValue(5 - (100 - this.tTeams[nTeam].m_nSkillTurning) / 5);
+      for (int i = 0; i < 3; i++) {
+         this.ShowStat(i, this.tTeams[nTeam].m_nAnimalType);
+      }
+
+      this.LogStats();
       if (m_cModuleShowFB != null) {
          m_cModuleShowFB.SetFootballer(this.tTeams[nTeam].m_nAnimalType, this.tTeams[nTeam].m_nAnimalClothes);
       }
@@ -250,6 +272,70 @@ public class MenuChooseTeam extends SoccerUserInterface {
       } else {
          this.m_cToWinText.SetText("");
       }
+   }
+
+   static UITexture MakeTexture(UIWindow cWnd, float[] r) {
+      UITexture cTex = new UITexture(_TEX, 64.0F, 128.0F, r[0], r[1], r[2], r[3]);
+      cTex.m_cWindow = cWnd;
+      cTex.m_nId = cWnd.AddTexture(_TEX);
+      return cTex;
+   }
+
+   // [mod] une stat : barre remplie depuis la gauche ; la moyenne des équipes tombe au milieu (repère), l'équipe la plus
+   // éloignée de la moyenne va jusqu'à un bout. Orange si l'effet en match arrondi est dans la moyenne (1 % ou moins),
+   // sinon vert au-dessus et rouge en dessous ; texte = effet en match en %
+   void ShowStat(int nStat, int nAnimal) {
+      UIWindow cFill = this.m_tStatFill[nStat];
+      UIStatic cText = this.m_tStatEffect[nStat];
+      if (cFill == null || cText == null) {
+         return;
+      }
+
+      float fDev = ETeams.GetStatValue(nStat, nAnimal) - ETeams.GetStatAverage(nStat);
+      float fRatio = 0.5F + 0.5F * fDev / ETeams.GetStatMaxSpread(nStat);
+      float fWidth = _BAR_W * Math.max(0.03F, Math.min(1.0F, fRatio));
+      int nPct = ETeams.GetStatEffectPct(nStat, nAnimal);
+      Vector vPos = cFill.GetLogicPos();
+      cFill.SetLogicPos(new Vector(_BAR_X, vPos.fY, 0.0F));
+      cFill.SetLogicSize(new Vector(fWidth, cFill.GetLogicSize().fY, 0.0F));
+      cFill.SetTextureAlpha(1.0F);
+      if (Math.abs(nPct) <= 1) {
+         cFill.SetTexture(this.m_tStatOrange[nStat]);
+         cText.SetText(Text.Get("&TeamStatAverage&"));
+         cText.SetTextColor(1.0F, 0.75F, 0.35F);
+      } else {
+         cFill.SetTexture(nPct > 0 ? this.m_tStatGreen[nStat] : this.m_tStatRed[nStat]);
+         String sKey = _STAT_KEYS[nStat] + (nPct > 0 ? "Up" : "Down");
+         cText.SetText(Replace(Text.Get("&" + sKey + "&"), "#", String.valueOf(Math.abs(nPct))));
+         if (nPct > 0) {
+            cText.SetTextColor(0.55F, 1.0F, 0.5F);
+         } else {
+            cText.SetTextColor(1.0F, 0.55F, 0.45F);
+         }
+      }
+   }
+
+   static String Replace(String s, String sOld, String sNew) {
+      int i = s.indexOf(sOld);
+      return i < 0 ? s : s.substring(0, i) + sNew + s.substring(i + sOld.length());
+   }
+
+   // [mod] une fois par lancement, les effets de toutes les équipes dans crash.log (contrôle de l'écran)
+   void LogStats() {
+      if (this.m_bStatsLogged) {
+         return;
+      }
+
+      this.m_bStatsLogged = true;
+      String sLine = "[mod] stats menu (moyennes " + ETeams.GetStatAverage(0) + " / " + ETeams.GetStatAverage(1) + " / "
+         + ETeams.GetStatAverage(2) + ")\n";
+
+      for (int a = 0; a < EAnimals._ANIMALS_COUNT; a++) {
+         sLine = sLine + "  " + EAnimals.m_sNames[a] + " : force " + ETeams.GetStatEffectPct(0, a) + " %, precision "
+            + ETeams.GetStatEffectPct(1, a) + " %, vitesse " + ETeams.GetStatEffectPct(2, a) + " %\n";
+      }
+
+      GameObject.CrashLog(sLine);
    }
 
    public void Show() {

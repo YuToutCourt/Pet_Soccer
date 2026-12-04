@@ -1,7 +1,7 @@
 // [mod] joueur Tigre : copie d'AIPanther (meme modele 3D)
 public class AITiger extends AIFootBaller {
    void UpdateExtents() {
-      super.vMeshExtents = new Vector(60.0F, 74.0F, 60.0F);
+      super.vMeshExtents = new Vector(62.0F, 74.0F, 60.0F);
       super.UpdateExtents();
    }
 

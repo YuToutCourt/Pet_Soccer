@@ -9,7 +9,7 @@ Tous les animaux partagent les mêmes scripts d'animation et de vitesse (`Data\A
 et `AIGoalkeeper.scr`, via `EAnimals.GetAnimalScrFile`). Les fichiers `lion.scr`, `bull.scr`… sont des restes inutilisés.
 → En match, les 12 équipes sont mécaniquement identiques.
 
-Libellés du menu (`texts.scr`) : Force / Précision / **Réflexe** (`m_nSkillsTurning`).
+Libellés du menu (`texts.scr`) : Force / Précision / **Réflexe** (`m_nSkillsTurning`), renommé **Vitesse** par le mod.
 
 ## Mod : stats branchées sur le gameplay
 Les valeurs sont lues dans `data\team_stats.scr` (`mods\data\Data\team_stats.scr`) au premier accès
@@ -33,6 +33,35 @@ Limites connues :
 - la vitesse ne change pas la cadence de l'animation (léger glissement des pieds aux valeurs extrêmes) ;
 - les virages du joueur contrôlé sont instantanés (`FootBaller.ChangeDirectionLogic` → `SetDir`), d'où le choix
   de relier « Réflexe » à la vitesse plutôt qu'à la rotation.
+
+## Affichage dans le menu (2026-12-04)
+Les 5 points d'origine (`UIProgressSkills`, `5 - (100 - v) / 5` en division entière) cachaient les écarts : 86 et 90
+donnaient 3 points, 100 et 108 une barre pleine. L'écran de choix d'équipe montre maintenant, pour chaque stat :
+- une **barre remplie depuis la gauche** (choix de l'utilisateur, après une 1re version qui partait du milieu) : la
+  moyenne des 14 équipes tombe au repère du milieu, l'équipe la plus éloignée de la moyenne va jusqu'à un bout
+  (`ETeams.GetStatAverage`, `GetStatMaxSpread`). **Orange** si l'effet arrondi est de 1 % ou moins (« dans la
+  moyenne »), **vert** au-dessus, **rouge** en dessous ;
+- l'**effet en match comparé à la moyenne**, en % (`ETeams.GetStatEffectPct`, mêmes formules et coefficients
+  `Effects` que le jeu) : « tirs N % plus forts », « tirs N % plus précis » (dispersion), « course N % plus rapide » ;
+  « dans la moyenne » sous 1 %.
+En ligne, les stats du serveur remplacent les tableaux d'`ETeams` : le menu les montre sans rien de plus.
+« Réflexe » s'appelle maintenant **Vitesse** (seul effet réel). Fichiers : `MenuChooseTeam.ShowStat`,
+`mods/ui/make_choose_team_scr.py` (ChooseTeam*.scr), `mods/art/make_stat_bars.py` (stat_bars.png).
+
+Pièges vus en le faisant :
+- dans un même parent, le moteur dessine un élément déclaré plus tôt **au-dessus** des suivants ;
+- un `Static` déclaré avec `Text("")` n'affiche pas le texte qu'on lui donne ensuite ;
+- seules les polices FLRoman de la résolution en cours sont chargées (`SoccerFonts`) : `FLRoman21` n'existe pas en
+  1024 ; `FLRomanSmall` est chargée partout.
+
+## Bug : stats jamais appliquées hors ligne (corrigé le 2026-12-04)
+`mods\data\Data\team_stats.scr` avait été réécrit en fins de ligne **LF** dans la copie de travail (git, avec
+`core.autocrlf=true`, n'y voit pas de différence). Le lecteur de scripts du moteur n'en lit alors aucune ligne, sans
+erreur : « stats chargees » s'affiche, mais les tableaux gardent les valeurs du code (celles du jeu d'origine) et les
+coefficients par défaut. Hors ligne, l'équilibrage n'était donc pas appliqué ; en ligne si (le serveur envoie ses
+stats). Les zips publiés 1.8 et 1.13 contiennent le fichier en LF : les joueurs sont touchés jusqu'à la version
+suivante. Fichier remis en CRLF, et `mods\build.ps1` refuse désormais tout `.scr` de `mods\data` en LF.
+À vérifier : les séries de méta faites pendant que le fichier était en LF ont tourné sans ces stats.
 
 ## Correction annexe
 `AIFootBaller.Kick` décompilée ne recompilait pas (`this.this$0 = this$0`, artefact Vineflower) :

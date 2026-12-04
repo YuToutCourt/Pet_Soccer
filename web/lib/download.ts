@@ -47,7 +47,19 @@ export async function getSetup(): Promise<SetupInfo | null> {
 // un seul écrivain à la fois : deux téléchargements simultanés ne perdent pas de clic
 let queue: Promise<void> = Promise.resolve();
 
-export function countDownload(): void {
+/** Qui a cliqué : une ligne JSON par clic dans DATA_DIR/downloads.log, et dans docker logs. */
+export interface DownloadHit {
+  ip: string;
+  ua: string;
+  lang: string;
+  referer: string;
+}
+
+const LOG = path.join(DATA_DIR, "downloads.log");
+
+export function countDownload(hit: DownloadHit): void {
+  const line = JSON.stringify({ at: new Date().toISOString(), ...hit });
+  console.log("download", line);
   queue = queue
     .then(async () => {
       const n = (await readCount()) + 1;
@@ -55,6 +67,7 @@ export function countDownload(): void {
       const tmp = `${COUNTER}.tmp`;
       await fs.writeFile(tmp, JSON.stringify({ count: n }));
       await fs.rename(tmp, COUNTER);
+      await fs.appendFile(LOG, line + "\n");
     })
     .catch((e) => console.error("compteur de téléchargements :", e));
 }

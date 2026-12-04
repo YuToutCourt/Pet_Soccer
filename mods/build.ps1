@@ -104,6 +104,14 @@ if ((Test-Path $cc) -and (-not (Test-Path $winfixDll) -or (Get-Item $winfixSrc).
 
 # --- Données : superpose mods\data sur game_dev ---
 if (Test-Path $DataSrc) {
+    # Le lecteur de scripts du moteur ne lit rien dans un .scr en fins de ligne LF (seulement CRLF) : la ligne est
+    # ignorée sans erreur. Vu le 2026-12-04 : team_stats.scr réécrit en LF, stats d'équipe jamais appliquées hors ligne.
+    $lf = @(Get-ChildItem $DataSrc -Recurse -Filter *.scr | Where-Object {
+        ([IO.File]::ReadAllText($_.FullName, [Text.Encoding]::GetEncoding(1252)) -replace "`r`n", '') -match "`n"
+    })
+    if ($lf.Count -gt 0) {
+        throw ".scr en fins de ligne LF (le jeu ne les lit pas) : $($lf.FullName -join ', ')"
+    }
     Write-Host '[data] mods\data -> game_dev'
     robocopy $DataSrc $Dev /E /XX /NDL /NJH /NJS /NP
     if ($LASTEXITCODE -ge 8) { throw "robocopy a échoué ($LASTEXITCODE)" }

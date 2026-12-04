@@ -30,8 +30,8 @@ public class EAnimals {
       "rekin.3da",
       "zolw.3da",
       "robocik.3da",
-      "mis.3da",
-      "pantera.3da"
+      "panda.3da", // [mod] modèles propres (mods/art/tda/make_animal_meshes.py), mêmes os et animations que mis / pantera
+      "tygrys.3da"
    };
    static final String m_sMeshNameMenuUnavail = "data/menu/Unavail.3da";
    static final String[][] m_sTextureNormal = new String[][]{

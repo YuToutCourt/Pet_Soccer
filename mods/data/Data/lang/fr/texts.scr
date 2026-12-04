@@ -24,8 +24,15 @@ String("MenuMainContinueChQuestion", "Continuer le championnat actuel ?")
 String("MenuChooseTeamInfoFrame", "infos équipe")
 
 String("MenuChooseTeamLabelStrength", "Force")
-String("MenuChooseTeamLabelTurning", "Réflexe")
+String("MenuChooseTeamLabelTurning", "Vitesse")
 String("MenuChooseTeamLabelAccuracy", "Précision")
+String("TeamStatAverage", "dans la moyenne")
+String("TeamStatStrengthUp", "tirs # % plus forts")
+String("TeamStatStrengthDown", "tirs # % moins forts")
+String("TeamStatAccuracyUp", "tirs # % plus précis")
+String("TeamStatAccuracyDown", "tirs # % moins précis")
+String("TeamStatSpeedUp", "course # % plus rapide")
+String("TeamStatSpeedDown", "course # % plus lente")
 
 String("MenuChooseTeamToWin", "gagner")
 

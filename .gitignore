@@ -22,3 +22,8 @@ graph.json
 VPS.md
 # Installeur servi par le site sur le VPS (docker-compose.yml, service web)
 downloads/
+# Scripts de test et de débogage des modèles .3DA (jetables)
+mods/art/tda/test_bighead.py
+mods/art/tda/view_new.py
+mods/art/tda/montage.py
+mods/art/tda/selftest.py

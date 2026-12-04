@@ -24,8 +24,15 @@ String("MenuMainContinueChQuestion", "Continue current championship?")
 String("MenuChooseTeamInfoFrame", "team info")
 
 String("MenuChooseTeamLabelStrength", "Strength")
-String("MenuChooseTeamLabelTurning", "Reflex")
+String("MenuChooseTeamLabelTurning", "Speed")
 String("MenuChooseTeamLabelAccuracy", "Accuracy")
+String("TeamStatAverage", "average")
+String("TeamStatStrengthUp", "shots #% stronger")
+String("TeamStatStrengthDown", "shots #% weaker")
+String("TeamStatAccuracyUp", "shots #% more accurate")
+String("TeamStatAccuracyDown", "shots #% less accurate")
+String("TeamStatSpeedUp", "runs #% faster")
+String("TeamStatSpeedDown", "runs #% slower")
 
 String("MenuChooseTeamToWin", "to win")
 

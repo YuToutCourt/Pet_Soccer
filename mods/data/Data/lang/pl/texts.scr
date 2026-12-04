@@ -24,8 +24,15 @@ String("MenuMainContinueChQuestion", "Chcesz kontynuowaæ aktualne mistrzostwa?")
 String("MenuChooseTeamInfoFrame", "zespó³")
 
 String("MenuChooseTeamLabelStrength", "Si³a")
-String("MenuChooseTeamLabelTurning", "Refleks")
+String("MenuChooseTeamLabelTurning", "Szybkoœæ")
 String("MenuChooseTeamLabelAccuracy", "Celnoœæ")
+String("TeamStatAverage", "przeciêtnie")
+String("TeamStatStrengthUp", "strza³y mocniejsze o #%")
+String("TeamStatStrengthDown", "strza³y s³absze o #%")
+String("TeamStatAccuracyUp", "strza³y celniejsze o #%")
+String("TeamStatAccuracyDown", "strza³y mniej celne o #%")
+String("TeamStatSpeedUp", "bieg szybszy o #%")
+String("TeamStatSpeedDown", "bieg wolniejszy o #%")
 
 String("MenuChooseTeamToWin", "do wygrania")
 

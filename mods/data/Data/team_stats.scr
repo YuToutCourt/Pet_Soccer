@@ -3,7 +3,9 @@
 //   Force     -> puissance des tirs, portee de tir, tirs droits en hauteur plutot que lobs (ForceEffects)
 //   Precision -> ecart gauche-droite des tirs (plus haut = plus precis ; la hauteur ne change pas)
 //   Reflexe   -> vitesse de deplacement (gardien compris)
-// Barres du menu : 100 = 5 points, 95 = 4, 90 = 3, 85 = 2, 80 = 1 (plus de 100 = barre pleine).
+// Menu (choix de l'equipe) : barre remplie depuis la gauche, moyenne des 14 equipes au milieu ; orange dans la
+//   moyenne, vert au-dessus, rouge en dessous ; l'equipe la plus eloignee va jusqu'au bout. Texte = effet en match
+//   compare a la moyenne (Effects ci-dessous). Ce fichier doit rester en CRLF : en LF, le jeu n'en lit rien.
 //
 // Effects(a, b, c) : effet en % par point d'ecart a 90
 //   a = puissance des tirs, b = dispersion, c = vitesse.
