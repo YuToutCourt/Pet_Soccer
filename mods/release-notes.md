@@ -1,9 +1,23 @@
 ## Pet Soccer Online
 
-### Nouveau dans la 1.13
+### Nouveau dans la 2.0
 
-- **Souris en fenêtre corrigée** : le curseur du jeu pouvait se décaler de la souris après un changement d'écran
-  de menu, comme un mur qui empêchait de descendre jusqu'en bas. Il suit maintenant la souris partout.
+- **Nouveaux Panda et Tigre** : les deux équipes ont des modèles 3D refaits, avec des têtes neuves et des
+  maillots redessinés. Les animations restent les mêmes.
+- **Choix de l'équipe repensé** : chaque barre de stat part de la moyenne des 14 équipes (orange = dans la
+  moyenne, vert = au-dessus, rouge = en dessous). En dessous, l'effet réel en match est écrit en clair, par
+  exemple « tirs 8 % plus forts ». La stat « Réflexe » s'appelle maintenant « Vitesse ».
+
+### Équilibrage
+
+- **Stats des équipes hors ligne corrigées** : depuis la 1.8, le fichier des stats d'équipe n'était pas lu hors
+  ligne, et toutes les équipes jouaient pareil contre l'IA. Chaque équipe a maintenant ses vraies forces et
+  faiblesses, comme en ligne.
+
+### À savoir
+
+- En ligne, la 2.0 ne joue qu'avec la 2.0 : la mise à jour est automatique au prochain lancement par le
+  raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 
