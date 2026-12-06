@@ -105,7 +105,7 @@ souris Windows sur la fenêtre, et un grand mouvement au recalage, que la camér
 ## Réglages (`winfix.ini`, section `[window]`)
 
 `x`, `y`, `w`, `h`, `maximized`, `fullscreen`, `orig_fullscreen`, `orig_w`, `orig_h`, `pending` (écrits par le
-DLL), `hd=0` pour le rendu en 1024×768 agrandi, `enabled=0` pour désactiver, `debug=1` pour journaliser chaque
+DLL), `hd=0` pour le rendu en 1024×768 agrandi, `enabled=0` pour désactiver (désactivé d'office sur NVIDIA, `nvidia=1` pour forcer : `notes/nvidia.md`), `debug=1` pour journaliser chaque
 position de souris, les viewports et `GetDeviceCaps` dans `winfix.log`.
 
 ## Compilation

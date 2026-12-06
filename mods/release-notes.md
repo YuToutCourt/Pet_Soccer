@@ -1,23 +1,24 @@
 ## Pet Soccer Online
 
-### Nouveau dans la 2.0
+### Nouveau dans la 2.1
 
-- **Nouveaux Panda et Tigre** : les deux équipes ont des modèles 3D refaits, avec des têtes neuves et des
-  maillots redessinés. Les animations restent les mêmes.
-- **Choix de l'équipe repensé** : chaque barre de stat part de la moyenne des 14 équipes (orange = dans la
-  moyenne, vert = au-dessus, rouge = en dessous). En dessous, l'effet réel en match est écrit en clair, par
-  exemple « tirs 8 % plus forts ». La stat « Réflexe » s'appelle maintenant « Vitesse ».
+- **Boutons retour en rouge** : dans tous les menus, les boutons « Retour », « Annuler », « Non » et « Quitter »
+  sont rouges, pour ne plus les confondre avec ceux qui valident.
+- **Mi-temps en ligne plus longue** : la pause dure maintenant 60 secondes (au lieu de 30) pour revoir sa
+  tactique. Le temps restant s'affiche aussi sur l'écran Tactique.
 
-### Équilibrage
+### Corrections
 
-- **Stats des équipes hors ligne corrigées** : depuis la 1.8, le fichier des stats d'équipe n'était pas lu hors
-  ligne, et toutes les équipes jouaient pareil contre l'IA. Chaque équipe a maintenant ses vraies forces et
-  faiblesses, comme en ligne.
+- **Cartes NVIDIA** : la fenêtre moderne faisait planter le jeu chez certains joueurs NVIDIA. En attendant un
+  vrai correctif, elle se désactive toute seule sur les PC qui ont une carte NVIDIA : le jeu s'y lance comme le
+  jeu d'origine, avec une souris normale.
+- **En ligne, ballon chez l'invité** : le ballon tourne maintenant sur lui-même quand il roule, comme chez l'hôte.
+- **Match entre amis** : quand l'invité quitte le salon, le salon se ferme aussi pour l'hôte.
 
 ### À savoir
 
-- En ligne, la 2.0 ne joue qu'avec la 2.0 : la mise à jour est automatique au prochain lancement par le
-  raccourci « Pet Soccer (mod) ».
+- La 2.1 joue en ligne avec la 2.0. La mise à jour reste automatique au prochain lancement par le raccourci
+  « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 

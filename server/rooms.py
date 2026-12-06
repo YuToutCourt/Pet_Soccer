@@ -316,7 +316,7 @@ class Lobby:
         if room.guest is not None:
             if now - room.guest.last_seen < self.stale:
                 return P.JOIN_FULL
-            self.leave(room.guest, "muet depuis %d s, remplacé" % (now - room.guest.last_seen))
+            self.leave(room.guest, "muet depuis %d s, remplacé" % (now - room.guest.last_seen), keep_room=True)
         if room.host.mod_version != session.mod_version:
             return P.JOIN_VERSION
         self.leave(session, "rejoint un autre salon")
@@ -325,9 +325,9 @@ class Lobby:
         self.log("salon %s : %r rejoint %r" % (code, session, room.host))
         return P.JOIN_OK
 
-    def leave(self, session, why="quitte", silent=False):
-        """Sort le joueur de la file d'attente et de son salon. Le salon ferme si c'est l'hôte qui sort, ou
-        si c'est une partie classée : l'autre joueur en sort aussi."""
+    def leave(self, session, why="quitte", silent=False, keep_room=False):
+        """Sort le joueur de la file d'attente et de son salon. Le salon ferme : l'autre joueur en sort aussi.
+        keep_room : seulement l'invité sort, le salon reste à l'hôte (invité muet remplacé par un autre)."""
         if session in self.queue:
             self.queue.remove(session)
             self.log("file d'attente : %r sort (%s)" % (session, why))
@@ -337,7 +337,7 @@ class Lobby:
             return
         self.exit_live(session, why, silent)
         session.room = None
-        if room.host is session or room.ranked:
+        if room.host is session or room.ranked or not keep_room:
             for other in (room.host, room.guest):
                 if other is not None:
                     other.room = None

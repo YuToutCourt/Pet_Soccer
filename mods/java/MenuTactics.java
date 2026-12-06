@@ -31,6 +31,7 @@ public class MenuTactics extends SoccerUserInterface {
    int m_nSituation = ModTactics._SIT_PLAY;
    int m_nSelected = 0;
    boolean m_bOpen = false; // [mod] l'écran est affiché
+   String m_sBaseTitle = ""; // [mod] titre sans le temps de la pause de mi-temps en ligne
 
    MenuTactics() {
       super.m_sFiles = new String[]{"data\\menu\\scr\\tactics640.scr", "data\\menu\\scr\\tactics.scr", "data\\menu\\scr\\tactics1024.scr"};
@@ -104,7 +105,8 @@ public class MenuTactics extends SoccerUserInterface {
       TeamData td = this.GetTeamData();
       this.m_nAnimal = td != null ? td.m_nAnimalType : -1;
       this.m_cComp = ModTactics.GetComposition(this.m_nAnimal);
-      this.m_cTitle.SetText(Text.Get("&TacticsTitle&") + (td != null ? " : " + td.m_sName : ""));
+      this.m_sBaseTitle = Text.Get("&TacticsTitle&") + (td != null ? " : " + td.m_sName : "");
+      this.m_cTitle.SetText(this.m_sBaseTitle);
       this.m_nSchemeIndex = this.FindScheme(this.m_cComp.m_sScheme);
       this.m_nSituation = ModTactics._SIT_PLAY;
       this.m_nSelected = 0;
@@ -114,6 +116,7 @@ public class MenuTactics extends SoccerUserInterface {
       this.CenterCursor();
       super.Show();
       this.m_bOpen = true;
+      this.ShowHalfBreak(ModNet.HalfBreakLeft());
       // les pions se placent d'après la carte : une fois l'écran affiché, sa position réelle est connue
       this.RefreshMap();
    }
@@ -121,6 +124,16 @@ public class MenuTactics extends SoccerUserInterface {
    public void Hide() {
       this.m_bOpen = false;
       super.Hide();
+   }
+
+   // [mod] en ligne, pause de mi-temps : temps avant la reprise ajouté au titre (ModNet.HalfBreakShow), -1 hors
+   // de la pause
+   void ShowHalfBreak(int nLeft) {
+      if (!this.m_bOpen || this.m_cTitle == null) {
+         return;
+      }
+
+      this.m_cTitle.SetText(nLeft < 0 ? this.m_sBaseTitle : this.m_sBaseTitle + "   -   " + Text.Get("&OnlineHalfResume&") + " " + nLeft + " s");
    }
 
    // [mod] en ligne : la pause de mi-temps finit pendant que l'écran est ouvert (ModNet). Ce qui est réglé est

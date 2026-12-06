@@ -166,7 +166,7 @@ Interface("UI_SURVIVAL")
          CanCheck(0)
          MouseLeaveDestroyFocus(1)
          CheckSound("data/sounds/click")
-         TextureCheckedRect("data/menu/p_menu.png",1024.0,1024.0,203.0,946.0,402.0,992.0)
+         TextureCheckedRect("data/menu/p_menuback.png",256.0,128.0,1.0,65.0,200.0,111.0)
          TextureDisabledRect("data/menu/p_menu.png",1024.0,1024.0,1.0,946.0,200.0,992.0)
          TextDisableColor(0.5019608,0.5019608,0.5019608)
          CallPressPeriod(0.1)
@@ -192,7 +192,7 @@ Interface("UI_SURVIVAL")
          ParentCenteringY(0)
          ParentSizingX(0)
          ParentSizingY(0)
-         TextureRect("data/menu/p_menu.png",1024.0,1024.0,801.0,1.0,1000.0,47.0)
+         TextureRect("data/menu/p_menuback.png",256.0,128.0,1.0,1.0,200.0,47.0)
       }// [UIMenuButtonFlying] ID_CANCEL
    }// [UIMenu] ID_MENU
 

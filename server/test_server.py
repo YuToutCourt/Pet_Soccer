@@ -242,8 +242,11 @@ def test_rooms(port):
     check("le relais suit la nouvelle adresse de l'invité", b.recv(P.PKT_SNAP) is not None)
 
     b.ask(P.PKT_LEAVE)
-    check("l'invité sort, l'hôte reste seul", a.ask(P.PKT_STATE, b"")["members"] == 1)
-    check("un autre invité peut entrer", c.ask(P.PKT_JOIN, P.put_string(code))["join_error"] == P.JOIN_OK)
+    info = a.ask(P.PKT_STATE, b"")
+    check("l'invité sort : le salon ferme aussi pour l'hôte", info["code"] == "" and info["role"] == P.ROLE_NONE)
+    a.ask(P.PKT_CREATE)
+    code = a.ask(P.PKT_STATE, b"")["code"]
+    check("un autre invité peut entrer dans un nouveau salon", c.ask(P.PKT_JOIN, P.put_string(code))["join_error"] == P.JOIN_OK)
     a.ask(P.PKT_LEAVE)
     info = c.ask(P.PKT_STATE, b"")
     check("l'hôte sort : le salon ferme pour l'invité", info["code"] == "" and info["role"] == P.ROLE_NONE)
@@ -675,7 +678,10 @@ def test_private(port):
     check("l'invité quitte le match : forfait enregistré, toujours sans Elo", m3 == ("forfeit", 1, False))
     check("... et Bob n'a toujours aucun match classé", b.hello()["games"] == 0)
 
+    check("... et le salon ferme aussi pour l'hôte", a.ask(P.PKT_STATE, b"")["code"] == "")
+
     # un invité sans compte
+    code = a.ask(P.PKT_CREATE)["code"]
     c.ask(P.PKT_JOIN, P.put_string(code))
     c.ask(P.PKT_STATE, P.make_state(True, False, 3, 0, "", match_id=604, teams=(7, 0, 3, 0)))
     play(a, c, 604)

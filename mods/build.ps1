@@ -102,6 +102,10 @@ if ((Test-Path $cc) -and (-not (Test-Path $winfixDll) -or (Get-Item $winfixSrc).
     if ($LASTEXITCODE -ne 0) { throw 'La compilation de winfix.c a échoué' }
 }
 
+# --- Boutons retour / annuler en rouge : rejoué à chaque build, après d'éventuels make_*_scr.py ---
+& python (Join-Path $PSScriptRoot 'ui\color_back_buttons.py') | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'mods\ui\color_back_buttons.py a échoué' }
+
 # --- Données : superpose mods\data sur game_dev ---
 if (Test-Path $DataSrc) {
     # Le lecteur de scripts du moteur ne lit rien dans un .scr en fins de ligne LF (seulement CRLF) : la ligne est

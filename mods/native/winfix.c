@@ -80,6 +80,7 @@ static int g_sizemove;              // deplacement ou redimensionnement a la sou
 static int g_creating;              // pendant la creation de la fenetre (pas d'enregistrement)
 static int g_debug;                 // winfix.ini [window] debug=1 : journal detaille (souris, viewports)
 static int g_hd;                    // haute definition (winfix.ini hd=1, par defaut)
+static int g_on;                    // winfix actif (sinon le DLL ne fait que passer DirectInput, souris d'origine)
 static int g_orig_fs = -1;          // Fullscreen() d'origine de VideoSettings.scr (-1 : inconnu)
 static WINDOWPLACEMENT g_wp = { sizeof(WINDOWPLACEMENT) };  // placement fenetre a restaurer en sortant du plein ecran
 static volatile LONG g_resync = 1;  // recaler le curseur du jeu au prochain sondage
@@ -790,7 +791,7 @@ static HRESULT WINAPI h_CreateDevice(void *t, REFGUID g, void **dev, LPUNKNOWN u
 __declspec(dllexport) HRESULT WINAPI DirectInputCreateA(HINSTANCE h, DWORD v, LPDIRECTINPUTA *out, LPUNKNOWN u) {
     if (!o_DirectInputCreateA) return DIERR_GENERIC;
     HRESULT r = o_DirectInputCreateA(h, v, out, u);
-    if (r == DI_OK && out && *out) {
+    if (r == DI_OK && out && *out && g_on) {
         static void **vt;
         if (!vt) { vt = *(void ***)*out; hook_vtbl(vt, 3, h_CreateDevice, &o_CreateDevice); }
     }
@@ -798,6 +799,19 @@ __declspec(dllexport) HRESULT WINAPI DirectInputCreateA(HINSTANCE h, DWORD v, LP
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+
+// Une carte NVIDIA (VEN_10DE) parmi les adaptateurs d'affichage, branchee a un ecran ou non (machines a deux cartes).
+static int has_nvidia(void) {
+    DISPLAY_DEVICEA d;
+    for (DWORD i = 0; ; i++) {
+        d.cb = sizeof d;
+        if (!EnumDisplayDevicesA(NULL, i, &d, 0)) return 0;
+        if (strstr(d.DeviceID, "VEN_10DE") || strstr(d.DeviceString, "NVIDIA")) {
+            L("adaptateur %s (%s)", d.DeviceString, d.DeviceID);
+            return 1;
+        }
+    }
+}
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID res) {
     if (why == DLL_PROCESS_DETACH) {
@@ -822,11 +836,24 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID res) {
     if (real) o_DirectInputCreateA = (void *)GetProcAddress(real, "DirectInputCreateA");
     L("winfix 1 : dinput systeme %s", o_DirectInputCreateA ? "charge" : "INTROUVABLE");
 
-    if (!ini_get("enabled", 1)) { L("desactive dans winfix.ini"); return TRUE; }
-    g_debug = ini_get("debug", 0);
-    g_hd = ini_get("hd", 1);
     GetModuleFileNameA(inst, g_video, MAX_PATH);
     strcpy(strrchr(g_video, '\\') + 1, "Data\\VideoSettings.scr");
+    // Correctif provisoire : le pilote OpenGL NVIDIA plante avec winfix (notes/nvidia.md). Sur une machine qui a une
+    // carte NVIDIA, on se desactive, sauf si nvidia=1 dans winfix.ini (pour tester un vrai correctif).
+    int off = !ini_get("enabled", 1);
+    if (off) L("desactive dans winfix.ini");
+    else if (has_nvidia() && !ini_get("nvidia", 0)) { L("carte NVIDIA : desactive (nvidia=1 pour forcer)"); off = 1; }
+    if (off) {
+        if (ini_get("pending", 0)) {   // un lancement precedent avec winfix a laisse Fullscreen() dans le fichier
+            write_video(ini_get("orig_fullscreen", 0), ini_get("orig_w", 0), ini_get("orig_h", 0));
+            ini_set("pending", 0);
+            L("VideoSettings remis comme a l'origine");
+        }
+        return TRUE;
+    }
+    g_on = 1;
+    g_debug = ini_get("debug", 0);
+    g_hd = ini_get("hd", 1);
     if (g_hd) video_prepare();
 
     // Pixels reels de l'ecran, meme avec une mise a l'echelle Windows (sinon image floue et tailles faussees).

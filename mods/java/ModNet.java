@@ -1016,6 +1016,9 @@ class ModNet {
       if (nKey != m_nHalfShown) {
          m_nHalfShown = nKey;
          cModule.m_cMenuInGameModule.m_cMenuInGame.ShowHalfBreak();
+         if (cModule.m_cMenuInGameModule.m_cMenuTactics != null) {
+            cModule.m_cMenuInGameModule.m_cMenuTactics.ShowHalfBreak(nLeft); // [mod] le temps reste visible sur l'écran Tactique
+         }
       }
    }
 
@@ -2915,6 +2918,11 @@ class ModNet {
          m_vTmpPos.fY = cA.tBall[1] + (cB.tBall[1] - cA.tBall[1]) * fK;
          m_vTmpPos.fZ = cA.tBall[2] + (cB.tBall[2] - cA.tBall[2]) * fK;
          GameField.m_cBall.SetPosition(m_vTmpPos);
+         // Ballon figé (ClientFreezeAll) : plus de Ball.OnPhysicsUpdate, donc plus de rotation. Elle se déduit
+         // du chemin parcouru, comme chez l'hôte (pas dans les mains de l'arbitre).
+         if (cA.nBallOwner != _OBJ_REFEREE) {
+            GameField.m_cBall.UpdateRotation(0.0F);
+         }
          SoccerModule.GetHud().UpdateBallPosition(GameField.m_cBall);
          ClientFocus(m_tTeam[0], cNew.nFocus0, cNew.nMark0);
          ClientFocus(m_tTeam[1], cNew.nFocus1, cNew.nMark1);

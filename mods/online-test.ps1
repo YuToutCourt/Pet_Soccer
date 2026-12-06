@@ -35,7 +35,7 @@
   -NoCode  : avec -League, game_dev_b rejoint sans code (la dernière ligue ouverte)
   -Golden  : avec -League, but en or à égalité dans les matchs entre les deux jeux, même hors playoffs
   -NoSkip  : les jeux automatiques (-Bot, -HostBot) ne cliquent pas « continuer » à la mi-temps : la pause va
-             au bout de son temps (HalfBreak de online.scr, 30 s)
+             au bout de son temps (HalfBreak de online.scr, 60 s)
   -Spectate : avec -Ranked ou -League, un troisième jeu (game_dev_c, mods\build.ps1 -Third) regarde le match en
              spectateur : il ouvre la liste des matchs en cours, prend le premier, puis revient à la liste.
   -SpectateAt : avec -Spectate, le spectateur n'est lancé que ce nombre de secondes après les deux joueurs

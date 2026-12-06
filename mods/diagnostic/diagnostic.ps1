@@ -51,6 +51,39 @@ try {
     else { Say "Defender : aucune detection sur le jeu" }
 } catch { Say "Defender : impossible de lire l'historique ($($_.Exception.Message))" }
 
+# --- Journaux du jeu ---
+# Le jeu vide crash.log a chaque lancement : on lit les journaux AVANT de le relancer.
+$dirs = @($Game)
+$vs = Join-Path $env:LOCALAPPDATA ('VirtualStore' + ($Game -replace '^[A-Za-z]:\', ''))
+if (Test-Path -LiteralPath $vs) { $dirs += $vs }
+function Show-GameLogs([string[]]$names, [int]$tail) {
+    $found = $false
+    foreach ($d in $dirs) {
+        foreach ($n in $names) {
+            $p = Join-Path $d $n
+            if (Test-Path -LiteralPath $p) {
+                $found = $true
+                Say "== $p ($((Get-Item -LiteralPath $p).LastWriteTime))"
+                if ($n -ne 'gl_ext.txt') { Get-Content -LiteralPath $p -Tail $tail | ForEach-Object { Say $_ } }
+            }
+        }
+    }
+    if (-not $found) { Say "Aucun journal : le jeu s'arrete avant d'ecrire quoi que ce soit." }
+}
+Say ""
+Say "--- Journaux de la derniere partie (avant le lancement de test) ---"
+Show-GameLogs @('crash.log','winfix.log','FXLog.txt','benchmark.log','gl_ext.txt') 120
+
+# --- Fenetre moderne (dinput.dll) ---
+Say ""
+Say "--- Fenetre moderne ---"
+$wf = Join-Path $Game 'dinput.dll'
+if (Test-Path -LiteralPath $wf) {
+    Say "dinput.dll present ($((Get-Item -LiteralPath $wf).Length) octets)"
+    $wi = Join-Path $Game 'winfix.ini'
+    if (Test-Path -LiteralPath $wi) { Get-Content -LiteralPath $wi | ForEach-Object { Say "winfix.ini : $_" } }
+} else { Say "dinput.dll absent (fenetre d'origine)" }
+
 # --- Lancement ---
 $start = Get-Date
 if (-not $NoLaunch) {
@@ -94,24 +127,12 @@ try {
     else { Say "Aucun plantage de PetSoccer enregistre." }
 } catch { Say "Aucun evenement lisible ($($_.Exception.Message))" }
 
-# --- Journaux du jeu ---
-Say ""
-Say "--- Journaux du jeu ---"
-$dirs = @($Game)
-$vs = Join-Path $env:LOCALAPPDATA ('VirtualStore\' + ($Game -replace '^[A-Za-z]:\\', ''))
-if (Test-Path -LiteralPath $vs) { $dirs += $vs }
-$found = $false
-foreach ($d in $dirs) {
-    foreach ($n in 'crash.log','FXLog.txt','TexError.log','benchmark.log','loadtime.txt','gl_ext.txt') {
-        $p = Join-Path $d $n
-        if (Test-Path -LiteralPath $p) {
-            $found = $true
-            Say "== $p ($((Get-Item -LiteralPath $p).LastWriteTime))"
-            if ($n -ne 'gl_ext.txt') { Get-Content -LiteralPath $p -Tail 40 | ForEach-Object { Say $_ } }
-        }
-    }
+# --- Journaux du lancement de test ---
+if (-not $NoLaunch) {
+    Say ""
+    Say "--- Journaux du lancement de test ---"
+    Show-GameLogs @('crash.log','TexError.log','loadtime.txt') 40
 }
-if (-not $found) { Say "Aucun journal : le jeu s'arrete avant d'ecrire quoi que ce soit." }
 
 $out = Join-Path ([Environment]::GetFolderPath('Desktop')) 'rapport-petsoccer.txt'
 $lines | Set-Content -LiteralPath $out -Encoding UTF8

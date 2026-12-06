@@ -18,7 +18,7 @@ RankedHalf(4)
 
 // pause a la mi-temps d'un match en ligne, en secondes (0 = pas de limite) : le temps de revoir sa tactique.
 // Le match reprend avant si les deux joueurs cliquent sur continuer. C'est le reglage de l'hote qui compte.
-HalfBreak(30)
+HalfBreak(60)
 
 // liaison directe entre les deux jeux quand c'est possible (1), ou tout par le serveur (0)
 Direct(1)

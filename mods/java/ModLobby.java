@@ -106,7 +106,7 @@ class ModLobby {
    static int m_nServerPort = 7777;
    static int m_nTeammateLevel = 5; // niveau de l'IA des coéquipiers, le même pour tous les matchs en ligne
    static int m_nRankedHalf = 4; // minutes d'une mi-temps en partie classée
-   static int m_nHalfBreak = 30; // secondes de pause à la mi-temps d'un match en ligne (0 : pas de limite)
+   static int m_nHalfBreak = 60; // secondes de pause à la mi-temps d'un match en ligne (0 : pas de limite)
    static boolean m_bDirect = true; // liaison directe entre les deux jeux quand c'est possible
    static int m_nDebugDirect = -1; // NetDirect(0 ou 1) : remplace la ligne Direct de online.scr
    static boolean m_bConfigLoaded = false;
