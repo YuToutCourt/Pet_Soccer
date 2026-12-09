@@ -284,7 +284,7 @@ export async function getPlayer(id: number) {
            extract(epoch FROM created)::float8 AS created, extract(epoch FROM last_seen)::float8 AS last_seen
     FROM players WHERE id = ${id}`;
   if (!p) return null;
-  const [matches, rankRow, rated, teams, schemes, averages, form] = await Promise.all([
+  const [matches, rankRow, rated, teams, schemes, averages, form, dodges] = await Promise.all([
     sql<MatchRow[]>`${matchSelect()} WHERE h.player_id = ${id} OR gu.player_id = ${id} ORDER BY m.played_at DESC LIMIT 20`,
     sql<{ pos: number; total: number }[]>`
       SELECT (1 + count(*) FILTER (WHERE elo > ${p.elo}))::int AS pos, count(*)::int AS total
@@ -313,12 +313,23 @@ export async function getPlayer(id: number) {
     sql<{ result: string; id: number }[]>`
       SELECT mp.result, m.id FROM match_players mp JOIN matches m ON m.id = mp.match_id
       WHERE mp.player_id = ${id} ORDER BY m.played_at DESC LIMIT 10`,
+    // salons classés quittés avant le match (dodges) : de l'Elo perdu hors match, à mettre dans la courbe
+    sql<{ played: number; elo_before: number; elo_after: number; opp: string | null }[]>`
+      SELECT extract(epoch FROM d.at)::float8 AS played, d.elo_before, d.elo_after,
+             (SELECT o.name || '#' || o.tag FROM players o WHERE o.id = d.opponent_id) AS opp
+      FROM dodges d WHERE d.player_id = ${id} ORDER BY d.at DESC LIMIT 60`,
   ]);
-  rated.reverse();
-  const history = rated.length
+  // matchs classés et dodges dans l'ordre du temps (« X » : dodge), les 60 derniers
+  const steps = [
+    ...rated.map((r) => ({ ...r, id: r.id as number | null })),
+    ...dodges.map((d) => ({ ...d, id: null as number | null, result: "X" })),
+  ]
+    .sort((a, b) => a.played - b.played)
+    .slice(-60);
+  const history = steps.length
     ? [
-        { i: 0, elo: rated[0].elo_before, played: rated[0].played, id: null as number | null, result: null as string | null, opp: null as string | null },
-        ...rated.map((r, i) => ({ i: i + 1, elo: r.elo_after, played: r.played, id: r.id, result: r.result, opp: r.opp })),
+        { i: 0, elo: steps[0].elo_before, played: steps[0].played, id: null as number | null, result: null as string | null, opp: null as string | null },
+        ...steps.map((r, i) => ({ i: i + 1, elo: r.elo_after, played: r.played, id: r.id, result: r.result, opp: r.opp })),
       ]
     : [];
   return {

@@ -28,6 +28,9 @@
   -TeamA, -TeamB : avec -Server ou -Ranked, équipe et tenue de game_dev et de game_dev_b, par exemple
              -TeamA '7,0' -TeamB '12,1'
   -QuitAt  : avec -Ranked, game_dev_b quitte le match tout seul après ce nombre de secondes (test du forfait)
+  -NoReady : avec -Ranked, les deux jeux ne se mettent pas prêts : le match part à la fin du compte à rebours
+  -DodgeAt : avec -Ranked, game_dev_b quitte le salon classé ce nombre de secondes après y être entré (dodge)
+  -RankedWait : avec -Ranked, durée du compte à rebours du salon classé en secondes (90 par défaut)
   -NoDirect : avec -Server, -Menus ou -Ranked, pas de liaison directe : tout le match passe par le serveur.
              -Lag et -Loss la coupent aussi, puisqu'ils n'agissent que sur les paquets relayés.
   -CutDirect : la liaison directe casse 20 s après le début du match : les jeux doivent revenir au relais
@@ -53,7 +56,8 @@
 param([switch]$Bot, [switch]$HostBot, [int]$Port = 7777, [int]$Half = 0, [switch]$Server, [switch]$Menus,
       [switch]$Ranked, [int]$Lag = 0, [int]$Loss = 0, [int]$Matches = 1, [string]$TeamA = '', [string]$TeamB = '',
       [int]$QuitAt = 0, [switch]$NoDirect, [switch]$NoSkip, [switch]$CutDirect, [switch]$League, [switch]$Golden, [switch]$NoCode,
-      [switch]$ResetDb, [switch]$Spectate, [int]$SpectateAt = 0, [switch]$SlowDirect)
+      [switch]$ResetDb, [switch]$Spectate, [int]$SpectateAt = 0, [switch]$SlowDirect,
+      [switch]$NoReady, [int]$DodgeAt = 0, [int]$RankedWait = 0)
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
@@ -74,7 +78,8 @@ function Write-DebugConf([string]$Dir, [string[]]$Lines) {
     $decl = '!Debug(i)', '!ShowFPS(i)', '!AllTeams(i)', '!AllExtras(i)', '!MenuOn(i)', '!FirstLevel(i)',
             '!NetHost(i)', '!NetJoin(s,i)', '!NetBot(i)', '!NetHalf(i)',
             '!NetServer(s,i)', '!NetAuto(i)', '!NetCode(s)', '!NetTeam(i,i)', '!NetMatches(i)',
-            '!NetName(s)', '!NetQuit(i)', '!NetDirect(i)', '!NetNoSkip(i)', '!NetGolden(i)'
+            '!NetName(s)', '!NetQuit(i)', '!NetDirect(i)', '!NetNoSkip(i)', '!NetGolden(i)',
+            '!NetNoReady(i)', '!NetDodge(i)'
     $body = @('Debug(1)', 'ShowFPS(1)', 'AllTeams(1)') + $Lines
     [IO.File]::WriteAllText((Join-Path $Dir 'debugconf.scr'), (($decl + '' + $body) -join $nl) + $nl, $enc)
 }
@@ -111,6 +116,7 @@ try {
         if ($Lag -gt 0) { $srvArgs += @('--lag', $Lag) }
         if ($Loss -gt 0) { $srvArgs += @('--loss', $Loss) }
         if ($NoDirect) { $srvArgs += '--no-direct' }
+        if ($RankedWait -gt 0) { $srvArgs += @('--ranked-wait', $RankedWait) }
         $serverProc = Start-Process python -ArgumentList $srvArgs -PassThru -WindowStyle Hidden `
             -RedirectStandardOutput $log -RedirectStandardError (Join-Path $Root 'build\online-server.err.log')
         Write-Host "[serveur] port UDP $Port, journal : build\online-server.log"
@@ -131,6 +137,8 @@ try {
             $hostLines += @('NetAuto(4)', "NetMatches($Matches)")
             $client += @('NetAuto(4)', "NetMatches($Matches)")
             if ($QuitAt -gt 0) { $client += "NetQuit($QuitAt)" }
+            if ($NoReady) { $hostLines += 'NetNoReady(1)'; $client += 'NetNoReady(1)' }
+            if ($DodgeAt -gt 0) { $client += "NetDodge($DodgeAt)" }
         }
         if ($TeamA -and -not $Menus) { $hostLines += "NetTeam($TeamA)" }
         if ($TeamB -and -not $Menus) { $client += "NetTeam($TeamB)" }

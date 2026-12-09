@@ -112,8 +112,9 @@ par l'état du salon : une perte se rattrape au paquet suivant.
   « jeu inconnu », redit `HELLO` avec son secret, garde sa place et reçoit un nouveau secret à sa nouvelle adresse.
   Un `HELLO` sans le bon secret pour un jeu connu n'a de réponse que depuis l'adresse de ce jeu (réponse perdue).
   Le secret passe en clair : il protège des inconnus, pas de quelqu'un qui écoute le même réseau.
-- **Pas d'amplification** : le jeu complète ses paquets par des zéros jusqu'à 96 octets (`protocol.LOBBY_MIN_SIZE`,
-  `ModLobby._MIN_SIZE`) ; le serveur ignore les plus courts. À une adresse qu'il n'a pas vérifiée (sans le secret),
+- **Pas d'amplification** : le jeu complète ses paquets par des zéros jusqu'à 160 octets (`protocol.LOBBY_MIN_SIZE`,
+  `ModLobby._MIN_SIZE` ; 96 jusqu'au dialogue 8) ; le serveur ignore les plus courts. Un refus (`INFO` d'un état
+  autre que 0) s'arrête à l'état. `PKT_SOLO`, sans réponse, reste à 96 (`protocol.SOLO_MIN_SIZE`). À une adresse qu'il n'a pas vérifiée (sans le secret),
   il ne répond jamais plus gros que la demande (`Server.reply`). Classement et ligue ne partent qu'à l'adresse du jeu.
 - **Limites** (`server.py`) : `--ip-rate` paquets de salon par seconde et par adresse IP (60, le double d'un coup),
   `--ip-hello` nouveaux jeux et lectures de compte dans la base par seconde et par IP (2, vingt d'un coup),
@@ -129,7 +130,8 @@ par l'état du salon : une perte se rattrape au paquet suivant.
   match changent.
 - **Version du dialogue** : `ModLobby._LOBBY_PROTO` et `protocol.LOBBY_PROTO` (3 depuis la phase 5, 4 depuis la
   ligue en ligne, `notes/online-league.md`, 5 depuis `MATCH_STATS`, 6 depuis le secret de session, 7 depuis les
-  spectateurs, 8 depuis l'empreinte des fichiers de règles). Le serveur
+  spectateurs, 8 depuis l'empreinte des fichiers de règles, 9 depuis le compte à rebours du salon classé et les
+  dodges). Le serveur
   accepte les versions de `protocol.LOBBY_PROTOS` (la dernière seulement : un jeu sans secret de session laisserait la
   faille ouverte) ; un jeu d'une autre version voit « Le serveur n'a pas la même version ».
 - Même équipe et même tenue des deux côtés : l'invité prend la tenue suivante.
@@ -148,6 +150,13 @@ par l'état du salon : une perte se rattrape au paquet suivant.
    est tiré au sort.
 3. Chacun choisit son équipe et sa tactique puis clique « prêt ». Quand les deux sont prêts, le match part tout seul.
    Stade : celui de l'équipe de l'hôte. Durée : `RankedHalf` de `online.scr` (2 x 4 min).
+   **Compte à rebours** (2026-12-09, choix de l'utilisateur) : le salon affiche « Partie classée - départ dans 42 s »
+   (`--ranked-wait`, 90 s). À zéro, chaque jeu se met prêt d'office avec ses choix du moment (`ModLobby.CountdownFrame`),
+   revient au salon s'il était dans l'écran d'équipe ou de tactique, et l'hôte lance le match. Les boutons d'équipe,
+   de tactique et « pas prêt » sont alors grisés. Le serveur envoie les secondes restantes à la fin de `INFO`.
+   Si le match n'est toujours pas parti `--ranked-grace` (30 s) plus tard (jeu modifié, souci technique), le serveur
+   ferme le salon : dodge pour qui n'était pas prêt, rien si les deux l'étaient. Pas de compte à rebours dans un salon
+   de ligue, ni après le premier match d'un salon (revanche).
 4. À la fin, l'écran de fin de match montre le nouvel Elo en ligne et sa variation. Retour dans le salon : revanche
    (comptée aussi) ou « quitter ».
 
@@ -209,7 +218,7 @@ ou, en liaison directe, quand son jeu dit qu'il en envoie (drapeau de `MATCH`).
 | Un joueur quitte en disant « l'autre ne répond plus » | Forfait pour l'autre si le serveur n'a plus reçu de paquet de match de lui depuis 4 s (`--lost`) ; sinon pas compté après 6 s (`--claim`) |
 | Le jeu de l'hôte est relancé pendant le match | Forfait pour l'hôte : le match qu'il simulait est perdu |
 | Un joueur part avant que les deux jeux aient échangé des paquets de match | Pas compté |
-| Un joueur quitte le salon classé avant le match (l'autre ne se met pas prêt, par exemple) | Rien : aucun match n'existe, aucun Elo ne bouge. Le salon ferme, chacun repasse par « partie rapide ». |
+| Un joueur quitte le salon classé de la partie rapide avant le premier match (dodge), ou son jeu se tait 30 s | Il perd `store.dodge_penalty` : 5 Elo, fois le nombre de dodges d'affilée (5, 10, 15... jusqu'à 50), série remise à 0 par un match classé joué (`players.dodge_streak`, table `dodges`). L'autre ne perd rien, voit « Ton adversaire est parti » et repart dans la file avec son temps d'attente (devant les autres). Ce choix de l'utilisateur (2026-12-09) remplace « quitter ne coûte rien ». Le site met les dodges dans la courbe d'Elo. |
 | Les deux jeux se taisent en même temps | Pas compté |
 
 - **Salon privé** : même suivi (`MATCH` envoyé pour tout match en ligne depuis la version 8), le match est enregistré

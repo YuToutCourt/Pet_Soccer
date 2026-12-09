@@ -15,13 +15,18 @@ export interface EloPoint {
 }
 
 const T = dict(
-  { result: { W: "Victoire", D: "Nul", L: "Défaite" } as Record<string, string>, vs: "contre", start: "Départ" },
   {
-    en: { result: { W: "Win", D: "Draw", L: "Loss" }, vs: "against", start: "Start" },
-    pl: { result: { W: "Zwycięstwo", D: "Remis", L: "Porażka" }, vs: "z", start: "Start" },
+    result: { W: "Victoire", D: "Nul", L: "Défaite", X: "Partie quittée avant le match" } as Record<string, string>,
+    vs: "contre",
+    start: "Départ",
+  },
+  {
+    en: { result: { W: "Win", D: "Draw", L: "Loss", X: "Left before the match" }, vs: "against", start: "Start" },
+    pl: { result: { W: "Zwycięstwo", D: "Remis", L: "Porażka", X: "Wyjście przed meczem" }, vs: "z", start: "Start" },
   },
 );
-const RESULT_COLOR: Record<string, string> = { W: "var(--win)", D: "var(--draw)", L: "var(--loss)" };
+// X : salon classé quitté avant le match (dodge)
+const RESULT_COLOR: Record<string, string> = { W: "var(--win)", D: "var(--draw)", L: "var(--loss)", X: "var(--loss)" };
 
 function EloTooltip({ active, payload }: { active?: boolean; payload?: { payload: EloPoint }[] }) {
   const lang = useLang();

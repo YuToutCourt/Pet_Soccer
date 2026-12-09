@@ -99,6 +99,7 @@ public class MenuOnline extends SoccerUserInterface {
    }
 
    public void Show() {
+      ModLobby.m_cMenuModule = (SoccerMainMenuModule)this.GetModule();
       ModLobby.OnScreenShown();
       this.m_bBadCode = false;
       this.Refresh();
@@ -380,6 +381,8 @@ public class MenuOnline extends SoccerUserInterface {
       } else if (bWatch) {
          // « Match de yu contre bob : chargement » une fois le serveur d'accord
          sError = ModLobby.m_bWatching ? T("OnlineWatchMatch") + ModLobby.m_sWatchHost + T("OnlineWatchVs") + ModLobby.m_sWatchGuest + T("OnlineWatchLoading") : T("OnlineWatchJoining");
+      } else if (bQueue && System.currentTimeMillis() < ModLobby.m_lPeerDodgedUntil) {
+         sError = T("OnlinePeerDodged"); // l'adversaire a quitté le salon classé : on cherche de nouveau
       } else if (bQueue) {
          sError = T("OnlineSearching");
          // l'écart d'Elo accepté par le serveur grandit avec l'attente : « Adversaire cherché : Elo 900 à 1100 »
@@ -410,6 +413,9 @@ public class MenuOnline extends SoccerUserInterface {
                break;
             case ModLobby._OUT_WATCH_FULL:
                sError = T("OnlineWatchFull");
+               break;
+            case ModLobby._OUT_DODGED:
+               sError = ModLobby.DodgeText();
          }
       }
 
@@ -560,19 +566,24 @@ public class MenuOnline extends SoccerUserInterface {
 
       this.Set(this.m_cAction1, T("OnlineTeam"));
       this.Set(this.m_cAction2, T("OnlineTactics"));
-      // prêt = choix arrêtés : on repasse à « pas prêt » pour changer d'équipe ou de tactique
-      boolean bLocked = (!bHost || bRanked) && ModLobby.m_bReady;
+      // prêt = choix arrêtés : on repasse à « pas prêt » pour changer d'équipe ou de tactique. Compte à rebours de la
+      // partie classée fini : plus rien ne change, le match part.
+      boolean bTimeUp = bRanked && ModLobby.CountdownOver();
+      boolean bLocked = (!bHost || bRanked) && ModLobby.m_bReady || bTimeUp;
       this.SetDisabled(this.m_cAction1, bLocked);
       this.SetDisabled(this.m_cAction2, bLocked);
       this.Set(this.m_cBack, T("OnlineLeave"));
       // « Partie classée, 2 spectateurs » : l'hôte voit qui regarde (le serveur ne le dit qu'à lui)
       int nSpec = bHost ? ModLobby.m_nSpectators : 0;
       String sSpec = nSpec > 0 ? ", " + nSpec + ModLang.Plural(nSpec, "OnlineSpec") : "";
-      this.SetMsg(0, (bRanked ? T("OnlineRankedRoom") : T("OnlineRoomCode") + ModLobby.m_sRoom) + sSpec, 1.0F, 0.82F, 0.25F);
+      // « Partie classée - départ dans 42 s »
+      int nLeft = bRanked ? ModLobby.CountdownLeft() : -1;
+      String sLeft = nLeft >= 0 ? T("OnlineCountdown") + nLeft + " s" : "";
+      this.SetMsg(0, (bRanked ? T("OnlineRankedRoom") + sLeft : T("OnlineRoomCode") + ModLobby.m_sRoom) + sSpec, 1.0F, 0.82F, 0.25F);
       boolean bHostBusy = !bHost && bPeer && ModLobby.m_bPeerState && ModLobby.m_nPeerMatchId != 0;
       if (bRanked) {
          this.Set(this.m_cOk, T(ModLobby.m_bReady ? "OnlineNotReady" : "OnlineReady"));
-         this.SetDisabled(this.m_cOk, !bOnline || bHostBusy);
+         this.SetDisabled(this.m_cOk, !bOnline || bHostBusy || bTimeUp);
          if (bHostBusy) {
             this.SetMsg(1, T("OnlineHostBusy"), 0.85F, 0.85F, 0.85F);
          } else if (bHostReady && bGuestReady) {
@@ -604,7 +615,9 @@ public class MenuOnline extends SoccerUserInterface {
          }
       }
 
-      if (bOnline) {
+      if (bOnline && nLeft >= 0) {
+         this.SetMsg(2, T("OnlineDodgeWarn"), 1.0F, 0.45F, 0.45F); // avant le premier match, quitter coûte de l'Elo
+      } else if (bOnline) {
          this.SetResultMsg(); // l'issue du dernier match classé, s'il y en a un
       } else {
          this.SetMsg(2, this.NetText(), 1.0F, 0.45F, 0.45F);
@@ -630,6 +643,10 @@ public class MenuOnline extends SoccerUserInterface {
          this.Refresh();
       } else {
          // choix de l'équipe et de la tenue, avec les écrans du match simple ; retour ici par MenuChooseTeamColors.OnOK
+         if (ModLobby.m_bRanked && ModLobby.CountdownOver()) {
+            return; // le match part : plus de changement d'équipe
+         }
+
          ModLobby.SetReady(false);
          CoreLogic.m_nNextLevel = -1;
          MenuBackground.SetPlayerType(0);
@@ -641,7 +658,7 @@ public class MenuOnline extends SoccerUserInterface {
    void OnAction2() {
       if (!ModLobby.InRoom()) {
          this.OnJoin();
-      } else {
+      } else if (!ModLobby.m_bRanked || !ModLobby.CountdownOver()) {
          ModLobby.SetReady(false);
          ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_TACTICS);
       }
@@ -662,6 +679,8 @@ public class MenuOnline extends SoccerUserInterface {
          this.Refresh();
       } else if (ModLobby.IsHost() && !ModLobby.m_bRanked) {
          ModLobby.HostStart();
+      } else if (ModLobby.m_bRanked && ModLobby.CountdownOver()) {
+         this.Refresh(); // compte à rebours fini : prêt d'office, on ne revient plus en arrière
       } else {
          ModLobby.SetReady(!ModLobby.m_bReady);
          this.Refresh();

@@ -331,6 +331,80 @@ def play(host, guest, match_id):
     guest.recv(P.PKT_SNAP)
 
 
+def test_dodge(port):
+    """Serveur lancé avec --ranked-wait 3 --ranked-grace 1.5 : compte à rebours et dodges."""
+    def same_room(x, y):
+        x.ask(P.PKT_QUEUE)
+        info = y.ask(P.PKT_QUEUE)
+        return info["code"] != "" and x.ask(P.PKT_STATE, b"")["code"] == info["code"]
+
+    dodger, other, third = Game(port, 1201, "Dodo"), Game(port, 1202, "Eve"), Game(port, 1203, "Fred")
+    for g in (dodger, other, third):
+        g.hello()
+    check("hors salon : pas de compte à rebours", dodger.ask(P.PKT_STATE, b"")["countdown"] == P.NO_COUNTDOWN)
+    check("salon classé formé", same_room(dodger, other))
+    info = dodger.ask(P.PKT_STATE, b"")
+    check("compte à rebours de 3 s (--ranked-wait 3)", 1 <= info["countdown"] <= 3)
+    info = dodger.ask(P.PKT_LEAVE)
+    check("dodge : celui qui part perd 5 Elo", info["code"] == "" and info["elo"] == 395 and info["games"] == 0
+          and info["notice"][1:] == (P.NOTICE_DODGED, -5, 1))
+    first_notice = info["notice"][0]
+    info = other.ask(P.PKT_STATE, b"")
+    check("... l'autre ne perd rien, il est prévenu et le salon ferme",
+          info["code"] == "" and info["elo"] == 400 and info["notice"][1] == P.NOTICE_PEER_DODGED
+          and info["notice"][0] == first_notice)
+    time.sleep(0.5)
+    info = other.ask(P.PKT_QUEUE)
+    check("... et il garde son temps d'attente dans la file (écart accepté %d > 100)" % info["queue_range"],
+          info["queued"] and info["queue_range"] > 100)
+    other.ask(P.PKT_LEAVE)
+
+    check("ils se retrouvent", same_room(dodger, other))
+    info = dodger.ask(P.PKT_LEAVE)
+    check("deuxième dodge d'affilée : 10 Elo", info["elo"] == 385 and info["notice"][1:] == (P.NOTICE_DODGED, -10, 2)
+          and info["notice"][0] != first_notice)
+    check("... et un troisième : 15", same_room(dodger, other) and dodger.ask(P.PKT_LEAVE)["notice"][1:] == (P.NOTICE_DODGED, -15, 3))
+
+    check("salon classé pour un match", same_room(dodger, other))
+    host, guest = (dodger, other) if dodger.ask(P.PKT_STATE, b"")["role"] == P.ROLE_HOST else (other, dodger)
+    play(host, guest, 1301)
+    check("match lancé : plus de compte à rebours", host.ask(P.PKT_STATE, b"")["countdown"] == P.NO_COUNTDOWN)
+    host.report(1301, P.MATCH_FINISHED, 1, 1)
+    guest.report(1301, P.MATCH_FINISHED, 1, 1)
+    elo = dodger.ask(P.PKT_LEAVE)["elo"]
+    check("quitter après le match : pas un dodge", dodger.ask(P.PKT_STATE, b"")["elo"] == elo)
+    check("de nouveau ensemble", same_room(dodger, other))
+    info = dodger.ask(P.PKT_LEAVE)
+    check("un match classé joué remet la série à zéro : 5 Elo", info["notice"][1:] == (P.NOTICE_DODGED, -5, 1)
+          and info["elo"] == elo - 5)
+    check("dodges enregistrés dans la base (4)", db_one(
+        "SELECT count(*), sum(delta), max(streak) FROM dodges d JOIN players p ON p.id = d.player_id WHERE p.name = 'Dodo'")
+          == (4, -35, 3))
+
+    # Le compte à rebours passe : Eve est prête, Fred ne se met jamais prêt
+    eve = other.ask(P.PKT_STATE, b"")["elo"]
+    check("salon classé entre Eve et Fred", same_room(other, third))
+    other.ask(P.PKT_STATE, P.make_state(ready=True, animal=3))
+    third.ask(P.PKT_STATE, P.make_state(ready=False, animal=5))
+    time.sleep(3.2)
+    info = third.ask(P.PKT_STATE, b"")
+    check("compte à rebours fini : 0, le salon attend encore que l'hôte lance", info["countdown"] == 0 and info["code"] != "")
+    time.sleep(2.8)
+    info = third.ask(P.PKT_STATE, b"")
+    check("match toujours pas lancé après le délai de grâce : salon fermé, dodge de Fred qui n'était pas prêt",
+          info["code"] == "" and info["elo"] == 395 and info["notice"][1:] == (P.NOTICE_DODGED, -5, 1))
+    info = other.ask(P.PKT_STATE, b"")
+    check("... pas d'Eve, qui l'était", info["code"] == "" and info["elo"] == eve and info["notice"][1] == P.NOTICE_PEER_DODGED)
+
+    check("salon classé entre Eve et Fred, tous deux prêts", same_room(other, third))
+    for g in (other, third):
+        g.ask(P.PKT_STATE, P.make_state(ready=True, animal=3))
+    time.sleep(6.0)  # le serveur regarde les salons une fois par seconde : fermé entre 4,5 et 5,5 s
+    info = third.ask(P.PKT_STATE, b"")
+    check("deux joueurs prêts mais match pas lancé (souci technique) : salon fermé sans dodge",
+          info["code"] == "" and info["elo"] == 395 and other.ask(P.PKT_STATE, b"")["elo"] == eve)
+
+
 def test_ranked(port):
     a, b, c = Game(port, 41, "Alice"), Game(port, 42, "Bob"), Game(port, 43, "Chloé")
     info = a.hello()
@@ -351,21 +425,10 @@ def test_ranked(port):
     check("chacun voit le nom et l'Elo de l'autre", info_a["peer_name"] == b.shown and info_a["peer_elo"] == 400)
     check("on n'entre pas dans une partie classée avec son code",
           c.ask(P.PKT_JOIN, P.put_string(info_a["code"]))["join_error"] == P.JOIN_UNKNOWN)
+    check("compte à rebours de 90 s avant le départ forcé du match",
+          85 <= info_a["countdown"] <= 90 and 85 <= info_b["countdown"] <= 90)
     host, guest = (a, b) if info_a["role"] == P.ROLE_HOST else (b, a)
-
-    # L'un des deux ne se met jamais prêt : l'autre quitte le salon, puis les deux repassent par la file
-    guest.ask(P.PKT_LEAVE)
-    info = guest.hello()
-    check("quitter un salon classé avant le match : rien n'est compté pour celui qui part",
-          info["code"] == "" and info["elo"] == 400 and info["games"] == 0 and info["result"]["outcome"] == P.RESULT_NONE)
-    info = host.ask(P.PKT_STATE, b"")
-    check("... ni pour celui qui reste : le salon ferme, son Elo ne bouge pas",
-          info["code"] == "" and info["elo"] == 400 and info["games"] == 0 and info["result"]["outcome"] == P.RESULT_NONE)
-    a.ask(P.PKT_QUEUE)
-    info_b = b.ask(P.PKT_QUEUE)
-    info_a = a.ask(P.PKT_QUEUE)
-    check("ils se retrouvent par la file d'attente", info_a["code"] == info_b["code"] != "" and info_a["ranked"])
-    host, guest = (a, b) if info_a["role"] == P.ROLE_HOST else (b, a)
+    # (quitter le salon avant le match : test_dodge)
 
     play(host, guest, 501)
     info = host.report(501, P.MATCH_FINISHED, 2, 1)
@@ -1098,9 +1161,11 @@ def test_security(port):
     data = pirate.recv(P.PKT_INFO)
     check("le classement ne part qu'à l'adresse du jeu ; ailleurs, une réponse pas plus grosse que la demande",
           data is not None and len(data) <= P.LOBBY_MIN_SIZE and pirate.recv(P.PKT_RANKS) is None)
-    biggest = P.make_info(2 ** 31 - 1, P.STATUS_OK, "ABCD", P.ROLE_GUEST, 2, "N" * store.NAME_MAX, flags=7, elo=3000,
+    shown = "N" * store.NAME_MAX + "#" + "f" * (store.TAG_MIN + 2)  # pseudo#tag (tag allongé : pseudos en double)
+    biggest = P.make_info(2 ** 31 - 1, P.STATUS_OK, "ABCD", P.ROLE_GUEST, 2, shown, flags=7, elo=3000,
                           games=9999, peer_elo=3000, online=9999, key=1, peer_addr=("1.2.3.4", 5), peer_local=("1.2.3.4", 5),
-                          queue_range=9999, secret=2 ** 32 - 1, peer2_name="N" * store.NAME_MAX, rules_rev=0xFFFF)
+                          queue_range=9999, secret=2 ** 32 - 1, peer2_name=shown, rules_rev=0xFFFF, my_name=shown,
+                          countdown=90, notice=(2 ** 32 - 1, P.NOTICE_DODGED, -50, 10))
     check("la plus grosse réponse à un bonjour (%d octets) tient dans un bonjour complété" % len(biggest),
           len(biggest) <= P.LOBBY_MIN_SIZE)
 
@@ -1435,6 +1500,8 @@ for name, test, args in (("salons", test_rooms, []), ("silence", test_timeout, [
                          ("invité muet", test_stale, ["--stale", "1.5"]),
                          ("mauvaise connexion", test_lag, ["--lag", "150", "--loss", "50"]),
                          ("partie classée", test_ranked, []),
+                         ("partie classée : compte à rebours et dodges", test_dodge,
+                          ["--ranked-wait", "3", "--ranked-grace", "1.5"]),
                          ("classé : joueur disparu", test_ranked_lost, ["--lost", "1", "--claim", "2", "--timeout", "3"]),
                          ("classé : jeu relancé", test_takeover, ["--takeover", "1"]),
                          ("comptes gardés", test_persist, []),

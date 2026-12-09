@@ -124,7 +124,8 @@ class Server:
                    elo=player.elo if player else 0, games=player.games if player else 0,
                    online=len(self.lobby.sessions), result=session.result,
                    queue_range=self.lobby.accepted_gap(session, self.lobby.now) if queued else 0, secret=session.secret,
-                   my_name=player.display if player else "")
+                   my_name=player.display if player else "", notice=session.notice,
+                   countdown=self.lobby.countdown(room))
         watched = session.watching
         if watched is not None:
             host, guest = watched.host, watched.guest
@@ -218,7 +219,7 @@ class Server:
     def solo(self, data, addr, now):
         """PKT_SOLO : l'Elo contre l'IA d'un compte, pour le site. Sans session ni réponse ; une écriture dans la
         base, donc à petite dose par adresse IP, comme les bonjours."""
-        if len(data) < P.LOBBY_MIN_SIZE or self.lobby.store is None:
+        if len(data) < P.SOLO_MIN_SIZE or self.lobby.store is None:
             return
         if not self.packets.allow(addr[0], now) or not self.hellos.allow(addr[0], now):
             self.refused += 1
@@ -490,6 +491,8 @@ def main():
     ap.add_argument("--takeover", type=float, default=3, help="secondes de silence avant qu'un jeu relancé reprenne la place de l'ancien")
     ap.add_argument("--queue-range", type=float, default=100, help="partie rapide : écart d'Elo accepté en entrant dans la file d'attente")
     ap.add_argument("--queue-grow", type=float, default=10, help="partie rapide : points d'Elo ajoutés à cet écart par seconde d'attente")
+    ap.add_argument("--ranked-wait", type=float, default=90, help="partie rapide : secondes avant que le match du salon classé parte de lui-même")
+    ap.add_argument("--ranked-grace", type=float, default=30, help="... puis secondes avant que le serveur ferme le salon si le match n'est pas parti (dodge de qui n'était pas prêt)")
     ap.add_argument("--league-code", default=None, help="code imposé aux ligues créées (tests : une seule ligue)")
     ap.add_argument("--league-minute", type=float, default=60, help="secondes que dure une minute de délai d'une journée de ligue (tests)")
     ap.add_argument("--league-grace", type=float, default=20, help="minutes pendant lesquelles un match de ligue contre l'IA en cours échappe au délai")
@@ -521,7 +524,8 @@ def main():
                   queue_range=args.queue_range, queue_grow=args.queue_grow,
                   # un retard ou des pertes simulés ne touchent que les paquets relayés : pas de liaison directe alors
                   direct=not (args.no_direct or args.lag or args.jitter or args.loss),
-                  max_sessions=args.max_sessions, ip_sessions=args.ip_sessions, max_spectators=args.max_spectators)
+                  max_sessions=args.max_sessions, ip_sessions=args.ip_sessions, max_spectators=args.max_spectators,
+                  ranked_wait=args.ranked_wait, ranked_grace=args.ranked_grace)
     lobby.leagues = Leagues(store.db, fixed_code=args.league_code.strip().upper() if args.league_code else None,
                             delay_scale=args.league_minute, grace=args.league_grace * 60)
     files = None if args.no_file_check else game_files.Checker.load()

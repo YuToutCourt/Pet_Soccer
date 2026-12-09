@@ -17,14 +17,21 @@ ELO_START = 400  # depuis la v2 de l'échelle (voir migrate_elo_v2.sql)
 ELO_K = 32.0
 PLACEMENT_GAMES = 10  # premiers matchs : l'Elo bouge plus vite
 PLACEMENT_K = 48.0
+DODGE_STEP = 5  # Elo perdu en quittant un salon classé avant son match, fois le nombre de fois d'affilée
+DODGE_MAX = 50  # ... sans dépasser ceci
 NAME_MAX = 16
 SITUATIONS = ("play", "kickoff", "throw", "goalkick")  # ModTactics._SIT_*
 
 SCHEMA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schema.sql")
 DatabaseError = psycopg.Error
 
-_COLUMNS = "id, name, elo, games, wins, draws, losses, peak, tag"
+_COLUMNS = "id, name, elo, games, wins, draws, losses, peak, tag, dodge_streak"
 TAG_MIN = 4  # caractères de l'empreinte du jeton montrés après le pseudo (plus si un autre compte du même pseudo les a)
+
+
+def dodge_penalty(streak):
+    """Elo perdu au streak-ième dodge d'affilée (1 = le premier depuis le dernier match classé joué)."""
+    return min(DODGE_MAX, DODGE_STEP * max(1, streak))
 
 
 def elo_delta(elo, games, opponent_elo, goals_for, goals_against):
@@ -54,7 +61,8 @@ def tagged(name, tag):
 
 class Player:
     def __init__(self, row):
-        self.id, self.name, self.elo, self.games, self.wins, self.draws, self.losses, self.peak, self.tag = row
+        (self.id, self.name, self.elo, self.games, self.wins, self.draws, self.losses, self.peak, self.tag,
+         self.dodge_streak) = row
 
     @property
     def display(self):
@@ -241,7 +249,7 @@ class Store:
                     before = player.elo
                     after = player.elo + deltas[side]
                     c.execute("UPDATE players SET elo = %s, games = games + 1, wins = wins + %s, draws = draws + %s,"
-                              " losses = losses + %s, peak = GREATEST(peak, %s) WHERE id = %s",
+                              " losses = losses + %s, peak = GREATEST(peak, %s), dodge_streak = 0 WHERE id = %s",
                               (after, int(gf > ga), int(gf == ga), int(gf < ga), after, player.id))
                 tactic = parse_tactic(info.get("tactic"))
                 c.execute(
@@ -267,7 +275,26 @@ class Store:
                 player.draws += gf == ga
                 player.losses += gf < ga
                 player.peak = max(player.peak, player.elo)
+                player.dodge_streak = 0  # un match classé joué : les dodges ne sont plus « d'affilée »
         return match_id, deltas
+
+    def record_dodge(self, player, opponent, room_code=None):
+        """Le joueur a quitté un salon classé avant son premier match : il perd de l'Elo, d'autant plus qu'il le
+        fait souvent d'affilée (dodge_penalty). Renvoie (variation d'Elo, rang du dodge dans la série)."""
+        streak = player.dodge_streak + 1
+        delta = -min(player.elo, dodge_penalty(streak))  # l'Elo ne descend pas sous 0
+
+        def body(c):
+            c.execute("UPDATE players SET elo = elo + %s, dodge_streak = %s WHERE id = %s", (delta, streak, player.id))
+            c.execute("INSERT INTO dodges (player_id, opponent_id, room_code, streak, elo_before, elo_after, delta)"
+                      " VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                      (player.id, opponent.id if opponent is not None else None, room_code, streak, player.elo,
+                       player.elo + delta, delta))
+
+        self.db.transaction(body)
+        player.elo += delta
+        player.dodge_streak = streak
+        return delta, streak
 
     def record_possession(self, match_id, teams):
         """Temps de balle détaillé des matchs méta (teams[side] : clés de meta_run.DIAG_KEYS)."""

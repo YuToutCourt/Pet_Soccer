@@ -50,6 +50,23 @@ ALTER TABLE players ADD COLUMN IF NOT EXISTS solo_losses integer NOT NULL DEFAUL
 ALTER TABLE players ADD COLUMN IF NOT EXISTS solo_peak integer;
 ALTER TABLE players ADD COLUMN IF NOT EXISTS solo_updated timestamptz;
 
+-- Dodges : quitter un salon classé (partie rapide) avant son premier match coûte de l'Elo, de plus en plus quand le
+-- joueur recommence sans jouer de match classé entre deux (store.dodge_penalty). dodge_streak : dodges d'affilée,
+-- remis à 0 par un match classé joué.
+ALTER TABLE players ADD COLUMN IF NOT EXISTS dodge_streak integer NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS dodges (
+    id serial PRIMARY KEY,
+    at timestamptz NOT NULL DEFAULT now(),
+    player_id integer NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+    opponent_id integer REFERENCES players (id) ON DELETE SET NULL,
+    room_code text,
+    streak smallint NOT NULL,                      -- 1 : premier dodge depuis le dernier match classé joué
+    elo_before integer NOT NULL,
+    elo_after integer NOT NULL,
+    delta integer NOT NULL
+);
+CREATE INDEX IF NOT EXISTS dodges_player ON dodges (player_id, at DESC);
+
 -- Pseudos portés par chaque compte
 CREATE TABLE IF NOT EXISTS player_names (
     player_id integer NOT NULL REFERENCES players (id) ON DELETE CASCADE,

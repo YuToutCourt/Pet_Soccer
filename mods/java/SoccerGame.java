@@ -460,6 +460,16 @@ public class SoccerGame extends Game {
                ModLobby.m_nDebugQuit = key.GetIParam(0);
             }
 
+            // [mod] tests du compte à rebours de la partie rapide : pas prêt tout seul (!NetNoReady(i)), salon classé
+            // quitté avant le match au bout de n secondes (!NetDodge(i))
+            if (key.Equals("NetNoReady")) {
+               ModLobby.m_bAutoNoReady = key.GetIParam(0) != 0;
+            }
+
+            if (key.Equals("NetDodge")) {
+               ModLobby.m_nAutoDodge = key.GetIParam(0);
+            }
+
             // [mod] en ligne, tests : liaison directe permise ou non, à la place de online.scr (!NetDirect(i)) ;
             // les jeux automatiques ne cliquent pas « continuer » à la mi-temps (!NetNoSkip(i))
             if (key.Equals("NetDirect")) {

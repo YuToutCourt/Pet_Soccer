@@ -13,12 +13,16 @@ import socket
 import struct
 
 MAGIC = 0x50534E31  # "PSN1"
-LOBBY_PROTO = 8  # version du dialogue jeu <-> serveur (ModLobby._LOBBY_PROTO) ; 4 : ligue en ligne ; 5 : statistiques ;
+LOBBY_PROTO = 9  # version du dialogue jeu <-> serveur (ModLobby._LOBBY_PROTO) ; 4 : ligue en ligne ; 5 : statistiques ;
 #                   6 : secret de session, paquets complétés à LOBBY_MIN_SIZE ; 7 : spectateurs ;
 #                   8 : empreinte des fichiers de règles à la fin de PKT_HELLO (game_files.py), stats d'équipe
 #                       imposées par le serveur (team_rules.py : révision à la fin de PKT_INFO, PKT_RULES_ASK, PKT_RULES)
-LOBBY_PROTOS = (8,)  # versions acceptées : un jeu d'une autre version voit « pas la même version »
-LOBBY_MIN_SIZE = 96  # taille minimale d'un paquet jeu -> serveur (le jeu complète par des zéros) ; plus court : ignoré
+#                   9 : compte à rebours du salon classé et avis de dodge à la fin de PKT_INFO, paquets complétés
+#                       à 160 octets
+LOBBY_PROTOS = (9,)  # versions acceptées : un jeu d'une autre version voit « pas la même version »
+LOBBY_MIN_SIZE = 160  # taille minimale d'un paquet jeu -> serveur (le jeu complète par des zéros) ; plus court : ignoré.
+#                       96 jusqu'au dialogue 8 : PKT_INFO a grandi (pseudo#tag, compte à rebours, avis de dodge)
+SOLO_MIN_SIZE = 96  # PKT_SOLO (ModSoloRank) : sans réponse, il garde sa taille d'avant (jeux de toutes versions)
 
 # Paquets du match (ModNet) : le serveur les recopie tels quels vers l'autre joueur du salon
 PKT_INPUT = 1
@@ -154,6 +158,14 @@ RESULT_VOID = 2  # pas compté
 HOW_PLAYED = 1  # joué jusqu'au bout
 HOW_PEER_FORFEIT = 2  # forfait de l'autre joueur
 HOW_MY_FORFEIT = 3  # mon forfait
+
+# PKT_INFO (dialogue 9), à la fin : secondes avant le départ forcé du match du salon classé (short, -1 : pas de compte
+# à rebours), puis le dernier avis de dodge du joueur : numéro (int, change à chaque avis), sorte NOTICE_* (octet),
+# variation d'Elo (short), rang du dodge dans la série (octet)
+NO_COUNTDOWN = -1
+NOTICE_NONE = 0
+NOTICE_DODGED = 1  # j'ai quitté un salon classé avant le match : Elo perdu
+NOTICE_PEER_DODGED = 2  # l'autre l'a quitté : je repars en tête de la file d'attente
 
 TOP_ROWS = 8  # lignes de classement dans un PKT_RANKS (MenuOnline._TOP_ROWS)
 LIVE_ROWS = 8  # matchs dans un PKT_LIVE_LIST
@@ -446,21 +458,28 @@ def make_match_stats(match_id, teams, golden_goal=False, heat_size=(12, 8)):
 def make_info(seq, status, code="", role=ROLE_NONE, members=0, peer_name="", join_error=JOIN_OK, flags=0,
               elo=0, games=0, peer_elo=0, online=0, result=(0, RESULT_NONE, 0, 0),
               key=0, peer_addr=NO_ADDR, peer_local=NO_ADDR, queue_range=0, secret=0, spectators=0, spectator_joins=0,
-              peer2_name="", rules_rev=0, my_name=""):
+              peer2_name="", rules_rev=0, my_name="", countdown=NO_COUNTDOWN, notice=(0, NOTICE_NONE, 0, 0)):
     """result = (numéro du match, issue RESULT_*, façon HOW_*, variation d'Elo).
     key, peer_addr, peer_local : liaison directe (rooms.Lobby.link). queue_range : écart d'Elo accepté.
     secret : secret de session du jeu (0 dans un refus). spectators, spectator_joins : spectateurs du salon et
     compteur de leurs arrivées. peer2_name : pour un spectateur, le nom de l'invité (peer_name est celui de l'hôte).
     rules_rev : révision des stats d'équipe du serveur (team_rules.py), 0 s'il n'en impose pas.
     my_name : « pseudo#tag » du compte du jeu, tel que les autres le voient (ajouté à la fin : les jeux qui ne le
-    lisent pas l'ignorent, pas de nouvelle version du dialogue)."""
+    lisent pas l'ignorent, pas de nouvelle version du dialogue). countdown : secondes avant le départ forcé du match
+    du salon classé. notice = (numéro, NOTICE_*, variation d'Elo, rang du dodge dans la série).
+    Un refus (status différent de STATUS_OK) s'arrête à l'état : le jeu n'en lit pas plus, et la réponse reste plus
+    petite que la demande (server.reply)."""
+    if status != STATUS_OK:
+        return _HEAD.pack(MAGIC, PKT_INFO) + struct.pack(">iB", seq, status)
     return (_HEAD.pack(MAGIC, PKT_INFO) + struct.pack(">iB", seq, status) + put_string(code)
             + bytes([role, members]) + put_string(peer_name)
             + _INFO_TAIL.pack(join_error, flags, elo, games, peer_elo, online, result[0], result[1], result[2], result[3])
             + struct.pack(">i", key) + put_addr(peer_addr) + put_addr(peer_local)
             + struct.pack(">hI", max(0, min(32767, int(queue_range))), secret)
             + bytes([min(255, spectators), spectator_joins & 0xFF]) + put_string(peer2_name)
-            + struct.pack(">H", rules_rev) + put_string(my_name))
+            + struct.pack(">H", rules_rev) + put_string(my_name)
+            + struct.pack(">hIBhB", max(-1, min(32767, int(countdown))), notice[0] & 0xFFFFFFFF, notice[1],
+                          max(-32768, min(32767, notice[2])), min(255, notice[3])))
 
 
 def make_rules(rev, body):
@@ -602,8 +621,9 @@ def read_info(data):
     spectators, spectator_joins = data[off + 6], data[off + 7]
     peer2_name, off = get_string(data, off + 8)
     (rules_rev,) = struct.unpack_from(">H", data, off)
-    my_name = get_string(data, off + 2)[0] if off + 2 < len(data) else ""
-    return dict(my_name=my_name, rules_rev=rules_rev, spectators=spectators, spectator_joins=spectator_joins, peer2_name=peer2_name, secret=secret, key=key, peer_addr=peer_addr, peer_local=peer_local, queue_range=queue_range, seq=seq, status=status, code=code, role=role, members=members, peer_name=peer_name,
+    my_name, off = get_string(data, off + 2)
+    countdown, notice_id, notice_kind, notice_delta, notice_streak = struct.unpack_from(">hIBhB", data, off)
+    return dict(countdown=countdown, notice=(notice_id, notice_kind, notice_delta, notice_streak), my_name=my_name, rules_rev=rules_rev, spectators=spectators, spectator_joins=spectator_joins, peer2_name=peer2_name, secret=secret, key=key, peer_addr=peer_addr, peer_local=peer_local, queue_range=queue_range, seq=seq, status=status, code=code, role=role, members=members, peer_name=peer_name,
                 join_error=join_error, queued=bool(flags & INFO_QUEUED), ranked=bool(flags & INFO_RANKED),
                 league=bool(flags & INFO_LEAGUE),
                 elo=elo, games=games, peer_elo=peer_elo, online=online,

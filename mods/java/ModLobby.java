@@ -11,11 +11,12 @@ import java.nio.ByteBuffer;
 // redit tout ce que le joueur veut (« je crée un salon », « je suis dans ce salon avec cette équipe »), et le
 // serveur répond à chacun par l'état du salon. Une perte se rattrape donc au paquet suivant.
 class ModLobby {
-   static final int _LOBBY_PROTO = 8; // version du dialogue avec le serveur (server/protocol.py) ; 4 : ligue en ligne ; 5 : statistiques ;
+   static final int _LOBBY_PROTO = 9; // version du dialogue avec le serveur (server/protocol.py) ; 4 : ligue en ligne ; 5 : statistiques ;
    // 6 : secret de session (donné par PKT_INFO, redit dans chaque paquet), paquets complétés à _MIN_SIZE octets ;
    // 7 : spectateurs (PKT_LIVE, PKT_SPECTATE, fin de PKT_INFO) ; 8 : empreinte des fichiers de règles dans PKT_HELLO,
-   // stats d'équipe imposées par le serveur (révision à la fin de PKT_INFO, PKT_RULES_ASK, PKT_RULES)
-   static final int _MIN_SIZE = 96; // LOBBY_MIN_SIZE de protocol.py : le serveur ignore un paquet plus court
+   // stats d'équipe imposées par le serveur (révision à la fin de PKT_INFO, PKT_RULES_ASK, PKT_RULES) ; 9 : compte à
+   // rebours du salon classé et avis de dodge (fin de PKT_INFO), paquets complétés à 160 octets
+   static final int _MIN_SIZE = 160; // LOBBY_MIN_SIZE de protocol.py : le serveur ignore un paquet plus court
    static final int _HEAD_SIZE = 17; // magie, type, identifiant, numéro, secret (PKT_HELLO : 13, le secret vient après la version)
    static final int _STATUS_BUSY = 3; // trop de jeux connectés au serveur (ou depuis notre adresse IP) : on réessaie
    static final int _STATUS_MODIFIED = 4; // nos fichiers de règles ne sont pas ceux du mod (+ int : bit n = _RULE_FILES[n])
@@ -97,6 +98,10 @@ class ModLobby {
    static final int _OUT_NO_ROOM = 5; // le serveur ne peut plus créer de salon
    static final int _OUT_WATCH_GONE = 6; // spectateur : ce match n'est plus en cours
    static final int _OUT_WATCH_FULL = 7; // spectateur : plus de place pour regarder ce match
+   static final int _OUT_DODGED = 8; // j'ai quitté un salon classé avant le match : Elo perdu (m_nNoticeDelta)
+   // avis de dodge (fin de PKT_INFO, protocol.NOTICE_*)
+   static final int _NOTICE_DODGED = 1;
+   static final int _NOTICE_PEER_DODGED = 2;
    static final int _CODE_LENGTH = 4;
    static final int _LEVELS = 12; // stades proposés : ceux des 12 équipes d'origine
    static final long _SILENCE_MS = 6000L;
@@ -125,6 +130,9 @@ class ModLobby {
    static int m_nAutoMatches = 1; // NetMatches(n) : nombre de matchs lancés par NetAuto(1)
    static long m_lAutoQuit = 0L;
    static long m_lDebugQuit = 0L;
+   static boolean m_bAutoNoReady = false; // NetNoReady(1) : NetAuto(4) attend la fin du compte à rebours
+   static int m_nAutoDodge = 0; // NetDodge(n) : NetAuto(4) quitte le salon classé n secondes après y être entré
+   static long m_lAutoDodge = 0L;
 
    // --- compte (online.dat : une ligne « profil;jeton » par profil) ---
    static String m_sToken = "";
@@ -170,6 +178,17 @@ class ModLobby {
    static int m_nResLeft = 0; // score de ce match, pour l'affichage
    static int m_nResRight = 0;
    static boolean m_bResHost = false; // j'étais l'hôte (donc l'équipe de gauche du score)
+   // salon classé de la partie rapide : compte à rebours du serveur avant le départ forcé du match (-1 : aucun)
+   static int m_nCountdown = -1;
+   static long m_lCountdownAt = 0L; // heure de réception de m_nCountdown
+   // dernier avis de dodge du serveur
+   static int m_nNoticeSeen = 0;
+   static int m_nNoticeKind = 0;
+   static int m_nNoticeDelta = 0;
+   static int m_nNoticeStreak = 0;
+   static boolean m_bNoticeNew = false; // pas encore traité par NoticeFrame
+   static long m_lPeerDodgedUntil = 0L; // « Ton adversaire est parti » reste affiché jusque-là, pendant la recherche
+   static SoccerMainMenuModule m_cMenuModule = null; // MenuOnline.Show : pour revenir au salon depuis l'écran d'équipe
 
    // --- liaison ---
    static boolean m_bMenu = false; // le joueur est dans les écrans « en ligne »
@@ -611,6 +630,7 @@ class ModLobby {
       m_bRanked = false;
       m_bLeagueRoom = false;
       m_nMatchId = 0;
+      m_nCountdown = -1;
       ClearPeer();
    }
 
@@ -1349,11 +1369,75 @@ class ModLobby {
       return s.toString();
    }
 
+   // ------------------------------------------------------------------ compte à rebours et dodges
+
+   // Secondes avant le départ forcé du match du salon classé, -1 s'il n'y a pas de compte à rebours
+   static int CountdownLeft() {
+      if (m_nCountdown < 0 || m_sRoom == null) {
+         return -1;
+      }
+
+      long lLeft = m_nCountdown * 1000L - (System.currentTimeMillis() - m_lCountdownAt);
+      return lLeft <= 0L ? 0 : (int)((lLeft + 999L) / 1000L);
+   }
+
+   // Le compte à rebours est fini : le match part avec les choix du moment, on ne les change plus
+   static boolean CountdownOver() {
+      return CountdownLeft() == 0;
+   }
+
+   // Compte à rebours fini : je suis prêt d'office (l'hôte lance alors le match, MenuOnline.Tick). Le joueur qui
+   // choisissait son équipe ou sa tactique revient au salon, où le match se charge.
+   private static void CountdownFrame() {
+      if (!CountdownOver() || !m_bRanked || m_bLeagueRoom || ModNet.IsOnline() || m_nNet != _NET_ONLINE) {
+         return;
+      }
+
+      if (!m_bReady && IsValidTeam(m_nMyAnimal, m_nMyClothes)) {
+         Log("compte a rebours fini : pret d'office");
+         SetReady(true);
+      }
+
+      int nUI = SoccerMainMenuModule.m_nCurUI;
+      if (m_bMenu && m_cMenuModule != null && (nUI == 2 || nUI == 3 || nUI == SoccerMainMenuModule._UI_TACTICS)) {
+         Log("compte a rebours fini : retour au salon");
+         m_cMenuModule.ShowUI(SoccerMainMenuModule._UI_ONLINE);
+      }
+   }
+
+   // Avis de dodge du serveur : le mien s'affiche à la place du salon fermé ; si c'est l'autre, je repars dans la file
+   private static void NoticeFrame(long lNow) {
+      if (!m_bNoticeNew || m_sRoom != null || m_nWant != _WANT_NONE && m_nWant != _WANT_QUEUE) {
+         return; // le salon n'est pas encore fermé chez moi
+      }
+
+      m_bNoticeNew = false;
+      if (m_nNoticeKind == _NOTICE_DODGED) {
+         if (m_nWant == _WANT_NONE) {
+            m_nOut = _OUT_DODGED;
+         }
+      } else if (m_nNoticeKind == _NOTICE_PEER_DODGED && m_bMenu) {
+         m_lPeerDodgedUntil = lNow + 6000L;
+         if (m_nWant == _WANT_NONE) {
+            Queue();
+         }
+      }
+   }
+
+   // « Partie classée quittée : -10 Elo (2 fois de suite) »
+   static String DodgeText() {
+      String s = Text.Get("&OnlineDodged&") + FormatDelta(m_nNoticeDelta) + " Elo";
+      return m_nNoticeStreak >= 2 ? s + Text.Get("&OnlineDodgeStreak1&") + m_nNoticeStreak + Text.Get("&OnlineDodgeStreak2&") : s;
+   }
+
    // Appelé à chaque frame par ModNet.OnFrame tant que le canal vers le serveur est ouvert
    static void OnFrame(long lNow) throws java.io.IOException {
       if (ModNet.IsOnline() || ModOnlineLeague.m_bMatch) {
          AutoMatchFrame(lNow);
       }
+
+      NoticeFrame(lNow);
+      CountdownFrame();
 
       if (m_nNet == _NET_ONLINE && !m_bHelloNeeded) {
          // stats d'équipe du serveur : redemandées toutes les secondes tant qu'on n'a pas sa révision
@@ -1616,6 +1700,24 @@ class ModLobby {
       if (b.remaining() > 0 && b.remaining() > (b.get(b.position()) & 0xFF)) {
          m_sMyShownName = ModNet.GetString(b);
       }
+
+      // dialogue 9 : compte à rebours du salon classé, dernier avis de dodge
+      int nCountdown = -1;
+      if (b.remaining() >= 10) {
+         nCountdown = b.getShort();
+         int nNoticeId = b.getInt();
+         int nNoticeKind = b.get();
+         int nNoticeDelta = b.getShort();
+         int nNoticeStreak = b.get() & 0xFF;
+         if (nNoticeId != 0 && nNoticeId != m_nNoticeSeen && nNoticeKind != 0) {
+            m_nNoticeSeen = nNoticeId;
+            m_nNoticeKind = nNoticeKind;
+            m_nNoticeDelta = nNoticeDelta;
+            m_nNoticeStreak = nNoticeStreak;
+            m_bNoticeNew = true;
+            Log(nNoticeKind == _NOTICE_DODGED ? "partie classee quittee avant le match : Elo " + FormatDelta(nNoticeDelta) + " (" + nNoticeStreak + " d'affilee)" : "l'adversaire a quitte la partie classee");
+         }
+      }
       // Mon compte et l'issue de mon dernier match classé : vrais quelle que soit la demande en cours
       m_nMyElo = nElo;
       m_nMyGames = nGames;
@@ -1710,6 +1812,10 @@ class ModLobby {
       m_nRole = nRole;
       m_bRanked = (nFlags & 2) != 0;
       m_bLeagueRoom = (nFlags & 4) != 0; // INFO_LEAGUE
+      if (nCountdown != m_nCountdown || nCountdown < 0) {
+         m_nCountdown = nCountdown;
+         m_lCountdownAt = System.currentTimeMillis();
+      }
       m_nPeerElo = nPeerElo;
       boolean bHere = nMembers >= 2;
       if (bHere != m_bPeerHere) {
@@ -1841,7 +1947,16 @@ class ModLobby {
 
          if (m_sRoom == null && m_nWant == _WANT_NONE && m_nOut == _OUT_NONE) {
             Queue();
-         } else if (m_sRoom != null && m_bRanked && !m_bReady) {
+         } else if (m_sRoom != null && m_bRanked && m_nAutoDodge > 0 && m_nCountdown >= 0) {
+            long lNow = System.currentTimeMillis();
+            if (m_lAutoDodge == 0L) {
+               m_lAutoDodge = lNow + m_nAutoDodge * 1000L;
+            } else if (lNow >= m_lAutoDodge) {
+               m_nAutoDodge = 0; // une fois
+               Log("test : quitte le salon classe avant le match");
+               Leave();
+            }
+         } else if (m_sRoom != null && m_bRanked && !m_bReady && !m_bAutoNoReady) {
             SetReady(true);
          }
       } else if (m_nAuto == 1) {

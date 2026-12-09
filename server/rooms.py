@@ -4,6 +4,12 @@ Partie classée : la file d'attente met deux joueurs dans un salon « classé »
 annonce où il en est (PKT_MATCH). Le match compte quand les deux jeux annoncent la même fin avec le même
 score. Un joueur qui quitte, ferme son jeu ou perd sa connexion pendant le match est forfait.
 
+Salon classé de la partie rapide : le match part de lui-même au bout de ranked_wait secondes (le jeu de chacun se
+met « prêt » d'office, celui de l'hôte lance). Quitter le salon avant ce premier match (dodge) coûte de l'Elo, de
+plus en plus si le joueur recommence sans jouer de match classé entre deux (store.dodge_penalty) ; l'autre repart en
+tête de la file d'attente. Si le match n'est toujours pas lancé ranked_grace secondes plus tard, le serveur ferme le
+salon et compte un dodge à qui n'était pas prêt.
+
 File d'attente : deux joueurs sont réunis quand leur écart d'Elo tient dans l'écart accepté, qui grandit sans
 limite avec le temps d'attente (queue_range + queue_grow par seconde).
 
@@ -11,6 +17,7 @@ Liaison directe : le serveur donne à chaque joueur d'un salon l'adresse de l'au
 match aillent d'un jeu à l'autre sans passer par lui. Il reste le relais de secours.
 """
 import ipaddress
+import math
 import random
 import secrets
 import time
@@ -63,6 +70,9 @@ class Session:
         self.match_state = None  # dernier PKT_STATE qui portait un numéro de match
         self.watching = None  # salon dont ce jeu regarde le match (spectateur) ; il n'est alors dans aucun salon
         self.watch_ready = 0  # numéro du match dont le stade est chargé chez ce spectateur
+        self.notice = (0, P.NOTICE_NONE, 0, 0)  # dernier avis de dodge (protocol.make_info)
+        self.priority_since = 0.0  # l'autre a dodgé : en revenant dans la file, ce jeu reprend cette heure d'entrée...
+        self.priority_until = 0.0  # ... s'il revient avant celle-ci
 
     def __repr__(self):
         return "%s (%s:%d)" % (self.name, self.addr[0], self.addr[1])
@@ -93,6 +103,11 @@ class Room:
         self.spectators = []  # jeux qui regardent ce salon (partie classée ou ligue seulement)
         self.spectator_joins = 0  # arrivées de spectateurs : l'hôte voit ce compteur changer et les remet à niveau
         self.live_stats = None  # dernier PKT_MATCH_LIVE de l'hôte pour le match en cours (page « En direct » du site)
+        self.deadline = None  # partie rapide : heure du départ forcé du premier match (None : pas de compte à rebours)
+
+    def before_first_match(self):
+        """Salon classé de la partie rapide dont le premier match n'a pas commencé : le quitter est un dodge."""
+        return self.deadline is not None and not self.live and not self.decided and self.guest is not None
 
     def watchable(self):
         """On ne regarde que les parties classées et les matchs de ligue, pas les salons privés entre amis."""
@@ -108,7 +123,8 @@ class Room:
 class Lobby:
     def __init__(self, fixed_code=None, timeout=30.0, stale=10.0, max_rooms=500, rng=None, store=None,
                  lost_after=4.0, claim_wait=6.0, takeover_after=3.0, queue_stale=3.0,
-                 queue_range=100.0, queue_grow=10.0, direct=True, max_sessions=5000, ip_sessions=16, max_spectators=8):
+                 queue_range=100.0, queue_grow=10.0, direct=True, max_sessions=5000, ip_sessions=16, max_spectators=8,
+                 ranked_wait=90.0, ranked_grace=30.0, priority_keep=60.0):
         self.sessions = {}  # identifiant du jeu -> Session
         self.by_addr = {}  # adresse -> Session
         self.per_ip = {}  # adresse IP -> nombre de jeux connus venus d'elle
@@ -131,6 +147,10 @@ class Lobby:
         self.queue_grow = queue_grow  # points d'Elo ajoutés à cet écart par seconde d'attente, sans limite
         self.direct = direct  # donner aux joueurs d'un salon l'adresse de l'autre (liaison directe)
         self.max_spectators = max_spectators  # spectateurs par salon (chacun coûte au serveur ~16 Ko/s pendant le match)
+        self.ranked_wait = ranked_wait  # secondes avant le départ forcé du match d'un salon de partie rapide
+        self.ranked_grace = ranked_grace  # ... puis avant que le serveur ferme le salon si le match n'est pas parti
+        self.priority_keep = priority_keep  # temps laissé à qui a subi un dodge pour revenir en tête de la file
+        self.notices = 0  # numéro du dernier avis de dodge
         self.leagues = None  # leagues.Leagues : ligues en ligne
         self.clock = time.time  # heure réelle, pour la base
         self.pending_stats = {}  # (identifiant du jeu de l'hôte, n° du match) -> statistiques arrivées avant la fin
@@ -243,6 +263,8 @@ class Lobby:
         self.unwatch(old)
         new.result = old.result
         new.last_match = old.last_match
+        new.notice = old.notice
+        new.priority_since, new.priority_until = old.priority_since, old.priority_until
         self.forget(old)
 
     def expire(self, now):
@@ -250,6 +272,16 @@ class Lobby:
         for session in [s for s in self.sessions.values() if now - s.last_seen > self.timeout]:
             self.drop(session, "silence de %d s" % self.timeout, silent=True)
         self.queue = [s for s in self.queue if now - s.last_queue <= self.queue_stale]
+        for room in [r for r in self.rooms.values() if r.before_first_match() and now > r.deadline + self.ranked_grace]:
+            self.stalled(room)
+
+    def stalled(self, room):
+        """Le match du salon classé n'est pas parti malgré le compte à rebours : le serveur ferme le salon. Qui
+        n'était pas prêt a dodgé ; si les deux l'étaient, personne n'est puni (souci technique)."""
+        idle = [s for s in (room.host, room.guest) if not (s.state and s.state["ready"])]
+        for session in idle:
+            self.dodge(session, room, peer_notice=len(idle) == 1)
+        self.leave(room.host, "match pas lancé après le compte à rebours", dodge=False)
 
     # --- salons ---
 
@@ -325,9 +357,10 @@ class Lobby:
         self.log("salon %s : %r rejoint %r" % (code, session, room.host))
         return P.JOIN_OK
 
-    def leave(self, session, why="quitte", silent=False, keep_room=False):
+    def leave(self, session, why="quitte", silent=False, keep_room=False, dodge=True):
         """Sort le joueur de la file d'attente et de son salon. Le salon ferme : l'autre joueur en sort aussi.
-        keep_room : seulement l'invité sort, le salon reste à l'hôte (invité muet remplacé par un autre)."""
+        keep_room : seulement l'invité sort, le salon reste à l'hôte (invité muet remplacé par un autre).
+        dodge : quitter un salon de partie rapide avant son premier match coûte de l'Elo (Lobby.dodge)."""
         if session in self.queue:
             self.queue.remove(session)
             self.log("file d'attente : %r sort (%s)" % (session, why))
@@ -335,6 +368,8 @@ class Lobby:
         room = session.room
         if room is None:
             return
+        if dodge and room.before_first_match():
+            self.dodge(session, room)
         self.exit_live(session, why, silent)
         session.room = None
         if room.host is session or room.ranked or not keep_room:
@@ -349,6 +384,31 @@ class Lobby:
         else:
             room.guest = None
             self.log("salon %s : %r sort (%s)" % (room.code, session, why))
+
+    def dodge(self, session, room, peer_notice=True):
+        """Le joueur quitte un salon de partie rapide avant le premier match : il perd de l'Elo (store.record_dodge),
+        l'autre reçoit l'avis et repart en tête de la file d'attente (peer_notice)."""
+        other = room.peer(session)
+        delta, streak = 0, 0
+        if self.store is not None and session.player is not None:
+            try:
+                delta, streak = self.store.record_dodge(session.player, other.player if other else None, room.code)
+            except Exception as e:  # base injoignable : pas de pénalité, le salon ferme quand même
+                self.log("ERREUR enregistrement du dodge de %r : %s" % (session, e))
+        self.notices += 1
+        session.notice = (self.notices, P.NOTICE_DODGED, delta, streak)
+        if other is not None and peer_notice:
+            other.notice = (self.notices, P.NOTICE_PEER_DODGED, 0, 0)
+            other.priority_since = other.queue_since
+            other.priority_until = self.now + self.priority_keep
+        self.log("partie classée %s : dodge de %r (%de d'affilée), Elo %+d" % (room.code, session.player or session,
+                                                                         streak, delta))
+
+    def countdown(self, room):
+        """Secondes avant le départ forcé du match du salon (PKT_INFO), P.NO_COUNTDOWN sans compte à rebours."""
+        if room is None or not room.before_first_match():
+            return P.NO_COUNTDOWN
+        return max(0, int(math.ceil(room.deadline - self.now)))
 
     def peer(self, session):
         """L'autre joueur du salon, ou None."""
@@ -425,7 +485,9 @@ class Lobby:
             self.leave(session, "cherche une partie rapide")
         session.last_queue = now
         if session not in self.queue:
-            session.queue_since = now
+            # l'adversaire vient de dodger : le joueur garde son temps d'attente, il passe donc devant
+            session.queue_since = session.priority_since if now <= session.priority_until else now
+            session.priority_until = 0.0
             self.queue.append(session)
             self.log("file d'attente : %r entre (%d en attente)" % (session, len(self.queue)))
         self.pair(now)
@@ -465,6 +527,7 @@ class Lobby:
             host, guest = (first, best) if self.rng.random() < 0.5 else (best, first)
             room = Room(code, host, ranked=True, key=self.new_key())
             room.guest = guest
+            room.deadline = now + self.ranked_wait
             self.rooms[code] = room
             for s in (host, guest):
                 s.room = room
@@ -500,7 +563,7 @@ class Lobby:
         if code is None or len(self.rooms) >= self.max_rooms:
             return P.LGE_LIMIT
         for s in (host, guest):
-            self.leave(s, "match de ligue")
+            self.leave(s, "match de ligue", dodge=False)  # le serveur l'ouvre de lui-même : pas un dodge
         room = Room(code, host, ranked=True, key=self.new_key())
         room.guest = guest
         room.league = (lg.id, key)

@@ -10,7 +10,7 @@ import java.nio.ByteBuffer;
 class ModSoloRank {
    static final int _PKT_SOLO = 30;
    static final int _VERSION = 1; // SOLO_VERSION de protocol.py
-   static final int _MIN_SIZE = 96; // le serveur ignore les paquets plus courts (ModLobby._MIN_SIZE)
+   static final int _MIN_SIZE = 96; // le serveur ignore les paquets plus courts (protocol.SOLO_MIN_SIZE)
    private static final long[] _DELAYS = new long[]{0L, 2000L, 5000L}; // UDP : trois envois, au cas où un se perd
    private static String m_sLastSent = null; // dernier bilan envoyé (jeton + champs) : rien de neuf, rien à envoyer
 

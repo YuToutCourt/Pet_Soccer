@@ -1,21 +1,26 @@
 ## Pet Soccer Online
 
-### Corrigé dans la 2.4
+### Nouveau dans la 2.5 : partie rapide
 
-- **Les arrêts du gardien sont tous comptés.** Quand le gardien repoussait le ballon (parade), l'arrêt ne
-  comptait pas dans les stats de fin de match : seuls les ballons captés ou qui touchaient le gardien comptaient.
-  Ces ballons repoussés comptaient à la place comme « Ballons récupérés » pour son équipe.
+- **Le match part tout seul.** Quand la partie rapide te trouve un adversaire, le salon affiche un compte à rebours
+  de 90 s (« Partie classée - départ dans 42 s »). À zéro, le match commence avec l'équipe et la tactique choisies
+  à ce moment-là, même si quelqu'un n'a pas cliqué « prêt ». Personne ne peut plus faire attendre l'autre.
+- **Quitter le salon avant le match coûte de l'Elo.** 5 Elo la première fois, puis 10, 15, 20... si tu recommences
+  sans jouer de match classé entre deux (au plus 50). Jouer un match classé remet le compteur à zéro. Fermer le
+  jeu ou perdre sa connexion dans le salon compte pareil, sauf si tu reviens dans les 30 s.
+- **Si ton adversaire part**, tu ne perds rien : tu repars tout seul dans la file d'attente, devant les autres.
+- Sur le site, ces départs apparaissent dans la courbe d'Elo du profil.
 
-### Équilibrage
+### Corrigé
 
-- Comme tous les arrêts, une parade compte maintenant pour la jauge SUPER : une lettre pour l'équipe du gardien
-  tous les X arrêts, et un tir cadré pour le tireur. Les supers arrivent un peu plus vite dans les matchs
-  avec beaucoup de tirs.
+- **Carte des tirs complète.** Le site ne gardait que les 30 premiers tirs de chaque équipe : dans un match à
+  beaucoup de tirs, les derniers manquaient, buts compris. Tous les tirs sont maintenant envoyés.
 
 ### À savoir
 
-- La 2.4 joue en ligne avec la 2.3, la 2.2, la 2.1 et la 2.0. La mise à jour reste automatique au prochain
-  lancement par le raccourci « Pet Soccer (mod) ».
+- **Mise à jour obligatoire pour jouer en ligne** : la 2.5 ne joue pas avec les versions d'avant (le serveur
+  affiche « Le serveur n'a pas la même version »). La mise à jour reste automatique au prochain lancement par le
+  raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 

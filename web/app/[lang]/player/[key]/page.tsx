@@ -182,7 +182,7 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <section className="card p-5">
-          <SectionTitle sub={history.length > 1 ? t.lastRanked(history.length - 1) : undefined}>{t.elo}</SectionTitle>
+          <SectionTitle sub={history.length > 1 ? t.lastRanked(history.filter((h) => h.result && h.result !== "X").length) : undefined}>{t.elo}</SectionTitle>
           {history.length > 1 ? <EloChart data={history} /> : <Empty>{t.notEnough}</Empty>}
         </section>
         <section className="card p-5">
