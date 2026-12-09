@@ -150,6 +150,9 @@ export function rankName(r: Rank, lang: Lang): string {
 
 export const DIVISIONS = 3;
 
+/** Victoires d'affilée en classé à partir desquelles le joueur est « en feu » (classement, profil). */
+export const STREAK_MIN = 3;
+
 export function rankOf(elo: number): Rank {
   return RANKS.find((r) => elo >= r.min) ?? RANKS[RANKS.length - 1];
 }

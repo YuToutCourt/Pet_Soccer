@@ -11,7 +11,7 @@ import { GoalMap, ZoneTable } from "@/components/Pitch";
 import { footballerName, parseKind, pct, ROLES, SCHEMES, score, SUPERS, team } from "@/lib/game";
 import { count, dict, href, type PluralForms } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { getMeta, getShotMap, SHOT_D, SHOT_L } from "@/lib/queries";
+import { getMeta, getShotMap, SHOT_D, SHOT_L, SUPER_GOAL_S } from "@/lib/queries";
 
 const T = dict(
   {
@@ -25,7 +25,10 @@ const T = dict(
     pickTip: "Part des équipes choisies (nombre de matchs entre parenthèses)",
     scoreTip: "Victoire = 1, nul = ½",
     supersSub: "Score (victoire = 1, nul = ½) : résultat de l'équipe qui a lancé le super, un match comptant une fois par équipe même si elle le lance plusieurs fois.",
-    superCols: ["Super", "Utilisations", "Par match", "Matchs", "Score", "Nuls"],
+    superCols: ["Super", "Utilisations", "Par match", "Suivis d'un but", "Mène au but", "Matchs", "Score", "Nuls"],
+    goalTip: (s: number) => `Part des supers suivis d'un but de l'équipe dans les ${s} secondes`,
+    superGoal: (s: number, base: number | null) =>
+      `« Mène au but » : l'équipe marque dans les ${s} secondes après le super (le fil du match ne garde que la minute : c'est une approximation).${base == null ? "" : ` Sans super, une équipe marque dans ${base} % des moments de ${s} s.`}`,
     noSuper: "Aucun super lancé.",
     goalsSub: "Endroit d'où partent les tirs gagnants, toutes équipes confondues (l'équipe attaque vers la droite). Plus c'est rouge, plus il y a de buts ; survole une case pour le détail. « Devant la surface » : jusqu'à 30 % de la longueur du terrain ; « De loin » : au-delà. Les buts contre son camp n'ont pas de position.",
     goals: "Buts",
@@ -55,7 +58,10 @@ const T = dict(
       pickTip: "Share of picked teams (number of matches in brackets)",
       scoreTip: "Win = 1, draw = ½",
       supersSub: "Score (win = 1, draw = ½): result of the team that used the super, each match counting once per team even if it used it several times.",
-      superCols: ["Super", "Uses", "Per match", "Matches", "Score", "Draws"],
+      superCols: ["Super", "Uses", "Per match", "Followed by a goal", "Leads to a goal", "Matches", "Score", "Draws"],
+      goalTip: (s) => `Share of supers followed by a team goal within ${s} seconds`,
+      superGoal: (s, base) =>
+        `“Leads to a goal”: the team scores within ${s} seconds of the super (the match log only keeps the minute, so this is an approximation).${base == null ? "" : ` Without a super, a team scores in ${base} % of ${s}-second spells.`}`,
       noSuper: "No supers used.",
       goalsSub: "Where winning shots are taken from, all teams combined (the team attacks to the right). The redder, the more goals; hover a cell for details. “Edge of the box”: up to 30 % of the pitch length; “Long range”: beyond. Own goals have no position.",
       goals: "Goals",
@@ -83,7 +89,10 @@ const T = dict(
       pickTip: "Udział wybranych drużyn (liczba meczów w nawiasie)",
       scoreTip: "Zwycięstwo = 1, remis = ½",
       supersSub: "Wynik (zwycięstwo = 1, remis = ½) drużyny, która użyła supera; mecz liczy się raz na drużynę, nawet jeśli użyła go kilka razy.",
-      superCols: ["Super", "Użycia", "Na mecz", "Mecze", "Wynik", "Remisy"],
+      superCols: ["Super", "Użycia", "Na mecz", "Z golem po nim", "Prowadzi do gola", "Mecze", "Wynik", "Remisy"],
+      goalTip: (s) => `Odsetek superów, po których drużyna strzeliła gola w ciągu ${s} sekund`,
+      superGoal: (s, base) =>
+        `„Prowadzi do gola”: drużyna strzela w ciągu ${s} sekund po superze (zapis meczu zawiera tylko minutę, więc to przybliżenie).${base == null ? "" : ` Bez supera drużyna strzela w ${base} % odcinków ${s}-sekundowych.`}`,
       noSuper: "Nie użyto żadnego supera.",
       goalsSub: "Skąd padają zwycięskie strzały, wszystkie drużyny razem (drużyna atakuje w prawo). Im bardziej czerwono, tym więcej goli; najedź na pole, aby zobaczyć szczegóły. „Przed polem karnym”: do 30 % długości boiska; „Z daleka”: dalej. Gole samobójcze nie mają pozycji.",
       goals: "Gole",
@@ -135,7 +144,9 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/[lang]/meta">[
   const t = T[lang];
   const sp = await searchParams;
   const kind = parseKind(sp.kind);
-  const [{ total, teams, schemes, roles, matchups, scorers, supers }, goalMap] = await Promise.all([getMeta(kind), getShotMap(kind)]);
+  const [{ total, teams, schemes, roles, matchups, scorers, supers, superBase }, goalMap] = await Promise.all([getMeta(kind), getShotMap(kind)]);
+  // chance de marquer dans un moment de SUPER_GOAL_S secondes sans super, en % (point de comparaison)
+  const base = superBase == null ? null : Math.round(100 * superBase);
   const grid = new Map(matchups.map((r) => [`${r.a}-${r.b}`, r]));
   const animals = [...new Set(teams.map((t) => t.animal))].sort((a, b) => a - b);
 
@@ -192,35 +203,46 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/[lang]/meta">[
           <section className="card p-5">
             <SectionTitle sub={t.supersSub}>Supers</SectionTitle>
             {supers.length ? (
-              <div className="overflow-x-auto">
-                <SortTable
-                  initial={{ col: 1, desc: true }}
-                  cols={[
-                    { label: t.superCols[0] }, { label: t.superCols[1], num: true }, { label: t.superCols[2], num: true },
-                    { label: t.superCols[3], num: true }, { label: t.superCols[4], num: true, title: t.scoreTip }, { label: t.superCols[5], num: true },
-                  ]}
-                  rows={supers.map((s) => {
-                    const wr = score(s.w, s.d, s.n);
-                    const name = SUPERS[lang][s.super_type] ?? `Super ${s.super_type}`;
-                    return {
-                      key: s.super_type,
-                      values: [name, s.uses, s.uses, s.n, wr, s.d],
-                      classes: [undefined, undefined, undefined, undefined, `text-right font-extrabold tabular ${wr >= 55 ? "text-win" : wr < 45 ? "text-loss" : "text-draw"}`],
-                      cells: [
-                        <span key="s" className="flex items-center gap-2">
-                          <Image src={`/img/supers/super_${s.super_type}.png`} alt="" width={48} height={19} className="inline-block" unoptimized />
-                          <span className="font-bold">{name}</span>
-                        </span>,
-                        s.uses,
-                        (s.uses / total).toFixed(2),
-                        s.n,
-                        `${wr} %`,
-                        s.d,
-                      ],
-                    };
-                  })}
-                />
-              </div>
+              <>
+                <div className="overflow-x-auto">
+                  <SortTable
+                    initial={{ col: 4, desc: true }}
+                    cols={[
+                      { label: t.superCols[0] }, { label: t.superCols[1], num: true }, { label: t.superCols[2], num: true },
+                      { label: t.superCols[3], num: true }, { label: t.superCols[4], num: true, title: t.goalTip(SUPER_GOAL_S) },
+                      { label: t.superCols[5], num: true }, { label: t.superCols[6], num: true, title: t.scoreTip }, { label: t.superCols[7], num: true },
+                    ]}
+                    rows={supers.map((s) => {
+                      const wr = score(s.w, s.d, s.n);
+                      const rate = pct(s.goals, s.uses);
+                      const name = SUPERS[lang][s.super_type] ?? `Super ${s.super_type}`;
+                      const rateCls = base == null ? "" : rate >= base * 1.5 ? "text-win" : rate < base ? "text-loss" : "text-draw";
+                      return {
+                        key: s.super_type,
+                        values: [name, s.uses, s.uses, s.goals, rate, s.n, wr, s.d],
+                        classes: [
+                          undefined, undefined, undefined, undefined, `text-right font-extrabold tabular ${rateCls}`, undefined,
+                          `text-right font-extrabold tabular ${wr >= 55 ? "text-win" : wr < 45 ? "text-loss" : "text-draw"}`,
+                        ],
+                        cells: [
+                          <span key="s" className="flex items-center gap-2">
+                            <Image src={`/img/supers/super_${s.super_type}.png`} alt="" width={48} height={19} className="inline-block" unoptimized />
+                            <span className="font-bold">{name}</span>
+                          </span>,
+                          s.uses,
+                          (s.uses / total).toFixed(2),
+                          s.goals,
+                          `${rate} %`,
+                          s.n,
+                          `${wr} %`,
+                          s.d,
+                        ],
+                      };
+                    })}
+                  />
+                </div>
+                <p className="mt-3 text-xs text-ink-muted">{t.superGoal(SUPER_GOAL_S, base)}</p>
+              </>
             ) : (
               <Empty>{t.noSuper}</Empty>
             )}

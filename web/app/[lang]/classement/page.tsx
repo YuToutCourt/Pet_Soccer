@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { Crown } from "lucide-react";
 import { Empty, PageSkeleton, RankBadge, SoloRank, TeamLogo, TeamTag, WLBar } from "@/components/ui";
 import PlayerSearch from "@/components/PlayerSearch";
-import { fmtAgo, nowSec, pct, rankName, RANKS, tierOf, type Rank } from "@/lib/game";
+import { fmtAgo, nowSec, rankName, RANKS, score, STREAK_MIN, tierOf, type Rank } from "@/lib/game";
 import { count, dict, href as langHref, type Lang, type PluralForms } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { getLeaderboard, getRankCounts, type LeaderRow } from "@/lib/queries";
@@ -25,10 +25,12 @@ const T = dict(
     emptyRank: (r: string) => `Aucun joueur ${r} pour le moment.`,
     empty: "Aucun joueur classé pour le moment.",
     clear: (q: string) => `Effacer « ${q} »`,
-    head: ["Joueur", "Équipe favorite", "Elo", "V / N / D", "Victoires"],
+    head: ["Joueur", "Équipe favorite", "Elo", "V / N / D", "Score"],
+    scoreTip: "Une victoire compte 1, un nul ½",
     seen: "vu",
     peak: "pic",
     wdl: ["V", "N", "D"],
+    streak: (n: number) => `${n} victoires d'affilée en classé`,
   },
   {
     en: {
@@ -43,10 +45,12 @@ const T = dict(
       emptyRank: (r) => `No ${r} players yet.`,
       empty: "No ranked players yet.",
       clear: (q) => `Clear “${q}”`,
-      head: ["Player", "Favourite team", "Elo", "W / D / L", "Wins"],
+      head: ["Player", "Favourite team", "Elo", "W / D / L", "Score"],
+      scoreTip: "A win counts 1, a draw ½",
       seen: "seen",
       peak: "peak",
       wdl: ["W", "D", "L"],
+      streak: (n) => `${n} ranked wins in a row`,
     },
     pl: {
       title: "Ranking Elo",
@@ -60,10 +64,12 @@ const T = dict(
       emptyRank: (r) => `Na razie brak graczy z rangą ${r}.`,
       empty: "Nie ma jeszcze graczy w rankingu.",
       clear: (q) => `Wyczyść „${q}”`,
-      head: ["Gracz", "Ulubiona drużyna", "Elo", "Z / R / P", "Zwycięstwa"],
+      head: ["Gracz", "Ulubiona drużyna", "Elo", "Z / R / P", "Wynik"],
+      scoreTip: "Zwycięstwo liczy się jako 1, remis jako ½",
       seen: "widziany",
       peak: "szczyt",
       wdl: ["Z", "R", "P"],
+      streak: (n) => `${n} zwycięstw z rzędu w rankingu`,
     },
   },
 );
@@ -181,7 +187,7 @@ async function Leaderboard({ searchParams }: { searchParams: PageProps<"/[lang]/
                   <th className="hidden md:table-cell">{t.head[1]}</th>
                   <th>{t.head[2]}</th>
                   <th className="hidden sm:table-cell">{t.head[3]}</th>
-                  <th className="text-right">{t.head[4]}</th>
+                  <th className="text-right" title={t.scoreTip}>{t.head[4]}</th>
                 </tr>
               </thead>
               <tbody>
@@ -210,6 +216,11 @@ function Row({ p, pos, now, lang }: { p: LeaderRow; pos: number; now: number; la
           <RankBadge elo={p.elo} lang={lang} size={34} />
           <div className="min-w-0">
             <Link href={langHref(lang, `/player/${p.id}`)} className="font-bold text-ink hover:text-gold-300"><Tagged name={p.name} tag={p.tag} /></Link>
+            {p.streak >= STREAK_MIN && (
+              <span className="ml-2 whitespace-nowrap text-xs font-extrabold text-orange-300 tabular" title={tr.streak(p.streak)}>
+                🔥 {p.streak}
+              </span>
+            )}
             <div className="text-xs text-ink-muted">
               <span style={{ color: r.color }}>{t.label}</span> · {tr.seen} {fmtAgo(p.last_seen, now, lang)}
               {p.solo_elo != null && p.solo_games > 0 && <> · <SoloRank elo={p.solo_elo} games={p.solo_games} lang={lang} size={14} /></>}
@@ -224,7 +235,7 @@ function Row({ p, pos, now, lang }: { p: LeaderRow; pos: number; now: number; la
       </td>
       <td className="hidden sm:table-cell"><WLBar w={p.wins} d={p.draws} l={p.losses} /></td>
       <td className="text-right">
-        <span className="font-extrabold tabular text-ink">{pct(p.wins, p.games)} %</span>
+        <span className="font-extrabold tabular text-ink">{score(p.wins, p.draws, p.games)} %</span>
         <div className="text-xs text-ink-muted tabular">{count(lang, p.games, tr.matches)}</div>
       </td>
     </tr>
@@ -258,6 +269,9 @@ function Podium({ players, lang }: { players: LeaderRow[]; lang: Lang }) {
           <div className="mt-1 text-xs font-bold text-ink-muted tabular">
             {p.wins} {w} · {p.draws} {d} · {p.losses} {l}
           </div>
+          {p.streak >= STREAK_MIN && (
+            <div className="mt-1 text-xs font-extrabold text-orange-300 tabular" title={T[lang].streak(p.streak)}>🔥 {p.streak}</div>
+          )}
         </Link>
       ))}
     </div>

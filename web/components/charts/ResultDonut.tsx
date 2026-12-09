@@ -1,18 +1,19 @@
 "use client";
 
 import { Cell, Pie, PieChart, Tooltip } from "recharts";
+import { score } from "@/lib/game";
 import { dict } from "@/lib/i18n";
 import { useLang } from "@/lib/use-lang";
 
 const T = dict(
-  { wins: "Victoires", draws: "Nuls", losses: "Défaites", center: "victoires" },
+  { wins: "Victoires", draws: "Nuls", losses: "Défaites", center: "score", tip: "Une victoire compte 1, un nul ½" },
   {
-    en: { wins: "Wins", draws: "Draws", losses: "Losses", center: "wins" },
-    pl: { wins: "Zwycięstwa", draws: "Remisy", losses: "Porażki", center: "zwycięstw" },
+    en: { wins: "Wins", draws: "Draws", losses: "Losses", center: "score", tip: "A win counts 1, a draw ½" },
+    pl: { wins: "Zwycięstwa", draws: "Remisy", losses: "Porażki", center: "wynik", tip: "Zwycięstwo liczy się jako 1, remis jako ½" },
   },
 );
 
-/** Anneau victoires / nuls / défaites, taux de victoire au centre. */
+/** Anneau victoires / nuls / défaites, score au centre (nul = ½ victoire). */
 export default function ResultDonut({ w, d, l }: { w: number; d: number; l: number }) {
   const t = T[useLang()];
   const total = w + d + l;
@@ -23,7 +24,7 @@ export default function ResultDonut({ w, d, l }: { w: number; d: number; l: numb
   ].filter((x) => x.value > 0);
   return (
     <div className="flex items-center gap-5">
-      <div className="relative size-36 shrink-0">
+      <div className="relative size-36 shrink-0" title={t.tip}>
           <PieChart responsive style={{ width: "100%", height: "100%" }}>
             <Pie data={data} dataKey="value" innerRadius="70%" outerRadius="100%" paddingAngle={data.length > 1 ? 3 : 0} stroke="none" startAngle={90} endAngle={-270} cornerRadius={4}>
               {data.map((x) => (
@@ -38,7 +39,7 @@ export default function ResultDonut({ w, d, l }: { w: number; d: number; l: numb
           </PieChart>
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
           <div>
-            <div className="font-display text-3xl tabular">{total ? Math.round((w / total) * 100) : 0} %</div>
+            <div className="font-display text-3xl tabular">{score(w, d, total)} %</div>
             <div className="label">{t.center}</div>
           </div>
         </div>

@@ -1,7 +1,9 @@
 // Requêtes du site (portage de l'ancien web.py). Les agrégats sont castés en int/float8 : postgres.js renvoie
 // bigint et numeric sous forme de chaînes.
+import type { Fragment } from "postgres";
 import { db } from "./db";
 import { rankOf, RANKS } from "./game";
+import type { LeagueData } from "./league";
 
 // --- types ---
 
@@ -49,6 +51,7 @@ export interface LeaderRow {
   team: number | null;
   solo_elo: number | null; // Elo contre l'IA envoyé par le jeu (PKT_SOLO), null s'il ne l'a jamais envoyé
   solo_games: number;
+  streak: number; // victoires d'affilée en cours (matchs classés)
 }
 
 export interface ServerStatus {
@@ -115,20 +118,22 @@ export interface EventRow {
 
 // --- requêtes ---
 
-function matchSelect() {
-  return db()`
+/** extra : colonnes en plus (« , r.value »), lues dans from (« , LATERAL (...) r »). */
+function matchSelect(extra?: Fragment, from?: Fragment) {
+  const sql = db();
+  return sql`
     SELECT m.id, extract(epoch FROM m.played_at)::float8 AS played, m.kind, m.rated, m.outcome,
            m.outcome = 'forfeit' AS forfeit, m.forfeit_side, m.score_host, m.score_guest, m.has_stats,
            m.golden_goal, m.duration_s, m.stadium, m.room_code,
            h.player_id AS host_id, h.name AS host_name, hp.tag AS host_tag, h.animal AS team_host, h.delta AS delta_host,
            h.scheme AS scheme_host,
            gu.player_id AS guest_id, gu.name AS guest_name, gp.tag AS guest_tag, gu.animal AS team_guest, gu.delta AS delta_guest,
-           gu.scheme AS scheme_guest
+           gu.scheme AS scheme_guest ${extra ?? sql``}
     FROM matches m
     JOIN match_players h ON h.match_id = m.id AND h.side = 0
     JOIN match_players gu ON gu.match_id = m.id AND gu.side = 1
     LEFT JOIN players hp ON hp.id = h.player_id
-    LEFT JOIN players gp ON gp.id = gu.player_id
+    LEFT JOIN players gp ON gp.id = gu.player_id ${from ?? sql``}
   `;
 }
 
@@ -160,7 +165,8 @@ export async function getLeaderboard(query: string, elo: [number, number] | null
     SELECT p.id, p.pos, p.name, p.tag, p.elo, p.games, p.wins, p.draws, p.losses, p.peak, p.solo_elo, p.solo_games,
            extract(epoch FROM p.last_seen)::float8 AS last_seen,
            (SELECT mp.animal FROM match_players mp WHERE mp.player_id = p.id AND mp.animal IS NOT NULL
-            GROUP BY mp.animal ORDER BY count(*) DESC LIMIT 1) AS team
+            GROUP BY mp.animal ORDER BY count(*) DESC LIMIT 1) AS team,
+           ${currentStreak()} AS streak
     FROM (SELECT *, (row_number() OVER (ORDER BY elo DESC, games DESC, id))::int AS pos FROM players WHERE games > 0) p
     WHERE true ${filter} ${range}
     ORDER BY p.pos LIMIT ${limit}`;
@@ -275,16 +281,18 @@ export interface PlayerRow {
   last_seen: number;
   solo_elo: number | null;
   solo_games: number;
+  streak: number;
 }
 
 export async function getPlayer(id: number) {
   const sql = db();
   const [p] = await sql<PlayerRow[]>`
     SELECT id, name, tag, elo, games, wins, draws, losses, peak, solo_elo, solo_games,
-           extract(epoch FROM created)::float8 AS created, extract(epoch FROM last_seen)::float8 AS last_seen
-    FROM players WHERE id = ${id}`;
+           extract(epoch FROM created)::float8 AS created, extract(epoch FROM last_seen)::float8 AS last_seen,
+           ${currentStreak()} AS streak
+    FROM players p WHERE p.id = ${id}`;
   if (!p) return null;
-  const [matches, rankRow, rated, teams, schemes, averages, form, dodges] = await Promise.all([
+  const [matches, rankRow, rated, teams, schemes, averages, form, dodges, [best], [comebacks]] = await Promise.all([
     sql<MatchRow[]>`${matchSelect()} WHERE h.player_id = ${id} OR gu.player_id = ${id} ORDER BY m.played_at DESC LIMIT 20`,
     sql<{ pos: number; total: number }[]>`
       SELECT (1 + count(*) FILTER (WHERE elo > ${p.elo}))::int AS pos, count(*)::int AS total
@@ -296,11 +304,11 @@ export async function getPlayer(id: number) {
       FROM match_players mp JOIN matches m ON m.id = mp.match_id
       WHERE mp.player_id = ${id} AND m.rated AND mp.elo_before IS NOT NULL
       ORDER BY m.played_at DESC LIMIT 60`,
-    sql<{ animal: number; n: number; w: number }[]>`
-      SELECT animal, count(*)::int AS n, sum((result = 'W')::int)::int AS w FROM match_players
+    sql<{ animal: number; n: number; w: number; d: number }[]>`
+      SELECT animal, count(*)::int AS n, sum((result = 'W')::int)::int AS w, sum((result = 'D')::int)::int AS d FROM match_players
       WHERE player_id = ${id} AND animal IS NOT NULL GROUP BY animal ORDER BY n DESC LIMIT 6`,
-    sql<{ scheme: string; n: number; w: number }[]>`
-      SELECT scheme, count(*)::int AS n, sum((result = 'W')::int)::int AS w FROM match_players
+    sql<{ scheme: string; n: number; w: number; d: number }[]>`
+      SELECT scheme, count(*)::int AS n, sum((result = 'W')::int)::int AS w, sum((result = 'D')::int)::int AS d FROM match_players
       WHERE player_id = ${id} AND scheme IS NOT NULL GROUP BY scheme ORDER BY n DESC LIMIT 6`,
     sql<{
       n: number; shots: number | null; possession: number | null; passes_ok: number | null; passes: number | null;
@@ -318,6 +326,21 @@ export async function getPlayer(id: number) {
       SELECT extract(epoch FROM d.at)::float8 AS played, d.elo_before, d.elo_after,
              (SELECT o.name || '#' || o.tag FROM players o WHERE o.id = d.opponent_id) AS opp
       FROM dodges d WHERE d.player_id = ${id} ORDER BY d.at DESC LIMIT 60`,
+    // meilleure série de victoires en classé
+    sql<{ n: number }[]>`
+      SELECT coalesce(max(n), 0)::int AS n FROM (
+        SELECT count(*) AS n FROM (
+          SELECT mp.result, row_number() OVER (ORDER BY m.played_at, m.id)
+                 - row_number() OVER (PARTITION BY mp.result ORDER BY m.played_at, m.id) AS grp
+          FROM match_players mp JOIN matches m ON m.id = mp.match_id WHERE mp.player_id = ${id} AND m.rated
+        ) r WHERE r.result = 'W' GROUP BY r.grp
+      ) s`,
+    // remontées : victoires après avoir été mené d'au moins COMEBACK_MIN buts, et la plus grosse
+    sql<{ n: number; max: number | null; id: number | null }[]>`
+      SELECT count(*)::int AS n, max(mp.max_deficit)::int AS max,
+             (array_agg(m.id ORDER BY mp.max_deficit DESC, m.played_at DESC))[1] AS id
+      FROM match_players mp JOIN matches m ON m.id = mp.match_id
+      WHERE mp.player_id = ${id} AND mp.result = 'W' AND m.outcome = 'played' AND mp.max_deficit >= ${COMEBACK_MIN}`,
   ]);
   // matchs classés et dodges dans l'ordre du temps (« X » : dodge), les 60 derniers
   const steps = [
@@ -334,14 +357,14 @@ export async function getPlayer(id: number) {
     : [];
   return {
     p, matches, rankPos: rankRow[0].pos, totalPlayers: rankRow[0].total, history, teams, schemes,
-    averages: averages[0], form,
+    averages: averages[0], form, bestStreak: best.n, comebacks,
   };
 }
 
 export async function getMeta(kind: string | null) {
   const sql = db();
   const where = kind ? sql`WHERE m.kind = ${kind}` : sql`WHERE true`;
-  const [[{ n: total }], teams, schemes, roles, matchups, scorers, supers] = await Promise.all([
+  const [[{ n: total }], teams, schemes, roles, matchups, scorers, supers, superBase] = await Promise.all([
     sql<{ n: number }[]>`SELECT count(*)::int AS n FROM matches m ${where}`,
     sql<{ animal: number; n: number; w: number; d: number; goals: number | null; conceded: number | null; supers: number | null; possession: number | null }[]>`
       SELECT mp.animal, count(*)::int AS n, sum((mp.result = 'W')::int)::int AS w, sum((mp.result = 'D')::int)::int AS d,
@@ -369,19 +392,38 @@ export async function getMeta(kind: string | null) {
       FROM match_footballers f JOIN match_players mp ON mp.match_id = f.match_id AND mp.side = f.side
       JOIN matches m ON m.id = f.match_id ${where}
       GROUP BY mp.animal, f.number HAVING sum(f.goals) > 0 ORDER BY goals DESC LIMIT 10`,
-    // Supers : utilisations (fil du match) et résultat de l'équipe qui l'a lancé (un match compte une fois par équipe)
-    sql<{ super_type: number; uses: number; n: number; w: number; d: number }[]>`
+    // Supers : utilisations (fil du match), celles suivies d'un but de l'équipe, et résultat de l'équipe qui l'a
+    // lancé (un match compte une fois par équipe)
+    sql<{ super_type: number; uses: number; goals: number; n: number; w: number; d: number }[]>`
       WITH u AS (
-        SELECT e.match_id, e.side, e.super_type, count(*)::int AS uses
+        SELECT e.match_id, e.side, e.super_type, count(*)::int AS uses, sum(${superScored()}::int)::int AS goals
         FROM match_events e JOIN matches m ON m.id = e.match_id ${where} AND e.kind = 'super' AND e.super_type IS NOT NULL
         GROUP BY e.match_id, e.side, e.super_type
       )
-      SELECT u.super_type, sum(u.uses)::int AS uses, count(*)::int AS n,
+      SELECT u.super_type, sum(u.uses)::int AS uses, sum(u.goals)::int AS goals, count(*)::int AS n,
              sum((mp.result = 'W')::int)::int AS w, sum((mp.result = 'D')::int)::int AS d
       FROM u JOIN match_players mp ON mp.match_id = u.match_id AND mp.side = u.side
       GROUP BY u.super_type ORDER BY uses DESC`,
+    // point de comparaison : chance qu'une équipe marque dans un moment de SUPER_GOAL_S secondes pris au hasard
+    sql<{ base: number | null }[]>`
+      SELECT sum(m.score_host + m.score_guest)::float8 * ${SUPER_GOAL_S} / nullif(sum(4 * m.half_seconds), 0) AS base
+      FROM matches m ${where} AND m.outcome = 'played' AND m.has_stats AND m.half_seconds > 0 AND NOT coalesce(m.golden_goal, false)`,
   ]);
-  return { total, teams, schemes, roles, matchups, scorers, supers };
+  return { total, teams, schemes, roles, matchups, scorers, supers, superBase: superBase[0]?.base ?? null };
+}
+
+/** Un super « mène à un but » si son équipe marque dans les SUPER_GOAL_S secondes qui suivent. */
+export const SUPER_GOAL_S = 10;
+
+/**
+ * Le fil du match ne garde que la minute « football » (temps réel × 45 / durée d'une mi-temps, notes/stats.md) et
+ * pas l'ordre des événements : un but de la même minute que le super compte, même s'il est arrivé juste avant.
+ * e : l'événement super, m : son match.
+ */
+function superScored() {
+  return db()`EXISTS (
+    SELECT 1 FROM match_events g WHERE g.match_id = e.match_id AND g.side = e.side AND g.kind IN ('goal', 'own_goal')
+      AND g.minute >= e.minute AND (g.minute - e.minute) * coalesce(m.half_seconds, 180) <= ${SUPER_GOAL_S * 45})`;
 }
 
 // --- Cartes des tirs (méta) ---
@@ -406,6 +448,12 @@ export async function getShotMap(kind: string | null, animal: number | null = nu
       : against
         ? sql`AND EXISTS (SELECT 1 FROM match_players o WHERE o.match_id = e.match_id AND o.side <> e.side AND o.animal = ${animal})`
         : sql`AND EXISTS (SELECT 1 FROM match_players o WHERE o.match_id = e.match_id AND o.side = e.side AND o.animal = ${animal})`;
+  return shotMap(sql`${kindF} ${teamF}`);
+}
+
+/** filter : conditions en plus sur le tir e et son match m (« AND ... »). */
+async function shotMap(filter: Fragment): Promise<ShotMap> {
+  const sql = db();
   // surface de réparation du jeu (mini-carte du HUD, Data/Menu/P_Menu.png) : 16 % de la longueur, moitié de la largeur.
   // Pas de petite surface. « Devant la surface » : jusqu'à 30 % de la longueur depuis le but.
   const rows = await sql<{ d: number; l: number; zone: ShotZone["zone"]; shots: number; goals: number }[]>`
@@ -416,7 +464,7 @@ export async function getShotMap(kind: string | null, animal: number | null = nu
                 ELSE 'far' END AS zone,
            count(*)::int AS shots, sum((e.result = 'goal')::int)::int AS goals
     FROM match_events e JOIN matches m ON m.id = e.match_id
-    WHERE e.kind = 'shot' AND e.pos_depth IS NOT NULL AND e.pos_lateral IS NOT NULL ${kindF} ${teamF}
+    WHERE e.kind = 'shot' AND e.pos_depth IS NOT NULL AND e.pos_lateral IS NOT NULL ${filter}
     GROUP BY 1, 2, 3`;
   const cells = new Map<string, ShotCell>();
   const zones = new Map<string, ShotZone>((["box", "front", "far"] as const).map((z) => [z, { zone: z, shots: 0, goals: 0 }]));
@@ -431,6 +479,141 @@ export async function getShotMap(kind: string | null, animal: number | null = nu
     z.goals += r.goals;
   }
   return { cells: [...cells.values()], zones: [...zones.values()] };
+}
+
+// --- Tirs d'un joueur (profil) ---
+
+/** Tous les tirs du joueur, par case de la moitié offensive et par zone (heatmaps du profil). */
+export async function getPlayerShots(id: number) {
+  const sql = db();
+  return shotMap(sql`AND EXISTS (SELECT 1 FROM match_players o WHERE o.match_id = e.match_id AND o.side = e.side AND o.player_id = ${id})`);
+}
+
+// --- Séries de victoires et remontées ---
+
+/** Une remontée : match gagné après avoir été mené d'au moins COMEBACK_MIN buts. */
+export const COMEBACK_MIN = 2;
+
+/** Victoires d'affilée en cours dans les matchs classés du joueur p (fragment pour un SELECT sur players p). */
+function currentStreak() {
+  return db()`(
+    SELECT count(*)::int FROM match_players s JOIN matches sm ON sm.id = s.match_id
+    WHERE s.player_id = p.id AND sm.rated AND sm.played_at > coalesce((
+      SELECT max(lm.played_at) FROM match_players l JOIN matches lm ON lm.id = l.match_id
+      WHERE l.player_id = p.id AND lm.rated AND l.result <> 'W'), '-infinity'))`;
+}
+
+// --- Records ---
+
+export interface RecordMatch extends MatchRow {
+  value: number;
+  side: number | null; // côté concerné (vainqueur, joueur du record), null pour le match entier
+}
+
+export interface RecordPlayer {
+  player_id: number | null;
+  name: string;
+  tag: string | null;
+  animal: number | null;
+  value: number;
+  match_id: number | null;
+  played: number | null;
+  number?: number | null; // footballeur
+}
+
+export async function getRecords(kind: string | null) {
+  const sql = db();
+  const kindF = kind ? sql`AND m.kind = ${kind}` : sql``;
+  const played = sql`m.outcome = 'played' ${kindF}`;
+  const one = async <T>(q: Promise<T[]>) => (await q)[0] ?? null;
+  const rec = sql`, r.value, r.side`;
+  const [biggestWin, mostGoals, fastestGolden, comebacks, streak, peak, delta, supers, distance, footballerGoals] = await Promise.all([
+    one(sql<RecordMatch[]>`
+      ${matchSelect(rec, sql`, LATERAL (SELECT abs(m.score_host - m.score_guest)::int AS value,
+                                               CASE WHEN m.score_host > m.score_guest THEN 0 ELSE 1 END AS side) r`)}
+      WHERE ${played} ORDER BY r.value DESC, m.score_host + m.score_guest DESC, m.played_at LIMIT 1`),
+    one(sql<RecordMatch[]>`
+      ${matchSelect(rec, sql`, LATERAL (SELECT (m.score_host + m.score_guest)::int AS value, NULL::int AS side) r`)}
+      WHERE ${played} ORDER BY r.value DESC, m.played_at LIMIT 1`),
+    // but en or : la minute du dernier but d'un match allé en prolongation (minute > 90)
+    one(sql<RecordMatch[]>`
+      ${matchSelect(rec, sql`, LATERAL (SELECT max(g.minute)::int - 90 AS value, (array_agg(g.side ORDER BY g.minute DESC))[1]::int AS side
+                                        FROM match_events g WHERE g.match_id = m.id AND g.kind IN ('goal', 'own_goal')) r`)}
+      WHERE ${played} AND m.golden_goal AND r.value > 0 ORDER BY r.value, m.played_at LIMIT 1`),
+    sql<RecordMatch[]>`
+      ${matchSelect(rec, sql`, LATERAL (SELECT w.max_deficit::int AS value, w.side::int AS side FROM match_players w
+                                        WHERE w.match_id = m.id AND w.result = 'W' AND w.max_deficit >= ${COMEBACK_MIN}) r`)}
+      WHERE ${played} ORDER BY r.value DESC, m.played_at DESC LIMIT 10`,
+    // plus longue série de victoires en classé : îlots de résultats identiques consécutifs
+    one(sql<RecordPlayer[]>`
+      WITH r AS (
+        SELECT mp.player_id, mp.result, m.id, m.played_at,
+               row_number() OVER (PARTITION BY mp.player_id ORDER BY m.played_at, m.id)
+               - row_number() OVER (PARTITION BY mp.player_id, mp.result ORDER BY m.played_at, m.id) AS grp
+        FROM match_players mp JOIN matches m ON m.id = mp.match_id
+        WHERE m.rated AND mp.player_id IS NOT NULL
+      ), s AS (
+        SELECT player_id, count(*)::int AS value, max(played_at) AS last, (array_agg(id ORDER BY played_at DESC))[1] AS match_id
+        FROM r WHERE result = 'W' GROUP BY player_id, grp
+      )
+      SELECT s.player_id, p.name, p.tag, NULL::smallint AS animal, s.value, s.match_id, extract(epoch FROM s.last)::float8 AS played
+      FROM s JOIN players p ON p.id = s.player_id ORDER BY s.value DESC, s.last LIMIT 1`),
+    one(sql<RecordPlayer[]>`
+      SELECT p.id AS player_id, p.name, p.tag, NULL::smallint AS animal, p.peak AS value, NULL::int AS match_id, NULL::float8 AS played
+      FROM players p WHERE p.games > 0 ORDER BY p.peak DESC, p.id LIMIT 1`),
+    one(sql<RecordPlayer[]>`
+      SELECT mp.player_id, mp.name, p.tag, mp.animal, mp.delta AS value, m.id AS match_id, extract(epoch FROM m.played_at)::float8 AS played
+      FROM match_players mp JOIN matches m ON m.id = mp.match_id LEFT JOIN players p ON p.id = mp.player_id
+      WHERE m.rated AND ${played} ORDER BY mp.delta DESC, m.played_at LIMIT 1`),
+    one(sql<RecordPlayer[]>`
+      SELECT mp.player_id, mp.name, p.tag, mp.animal, mp.supers::int AS value, m.id AS match_id, extract(epoch FROM m.played_at)::float8 AS played
+      FROM match_players mp JOIN matches m ON m.id = mp.match_id LEFT JOIN players p ON p.id = mp.player_id
+      WHERE mp.supers IS NOT NULL AND ${played} ORDER BY mp.supers DESC, m.played_at LIMIT 1`),
+    one(sql<RecordPlayer[]>`
+      SELECT mp.player_id, mp.name, p.tag, mp.animal, f.distance AS value, m.id AS match_id,
+             extract(epoch FROM m.played_at)::float8 AS played, f.number
+      FROM match_footballers f JOIN matches m ON m.id = f.match_id
+      JOIN match_players mp ON mp.match_id = f.match_id AND mp.side = f.side LEFT JOIN players p ON p.id = mp.player_id
+      WHERE ${played} ORDER BY f.distance DESC, m.played_at LIMIT 1`),
+    one(sql<RecordPlayer[]>`
+      SELECT mp.player_id, mp.name, p.tag, mp.animal, f.goals::int AS value, m.id AS match_id,
+             extract(epoch FROM m.played_at)::float8 AS played, f.number
+      FROM match_footballers f JOIN matches m ON m.id = f.match_id
+      JOIN match_players mp ON mp.match_id = f.match_id AND mp.side = f.side LEFT JOIN players p ON p.id = mp.player_id
+      WHERE ${played} AND f.goals > 0 ORDER BY f.goals DESC, m.played_at LIMIT 1`),
+  ]);
+  return { biggestWin, mostGoals, fastestGolden, comebacks, streak, peak, delta, supers, distance, footballerGoals };
+}
+
+// --- Ligues en ligne ---
+
+export interface LeagueRow {
+  id: number;
+  closed: boolean;
+  updated: number;
+  data: LeagueData;
+}
+
+/** Ligues lancées (celles encore en inscription n'ont ni calendrier ni classement), les plus récentes d'abord. */
+export async function getLeagues(limit = 60): Promise<LeagueRow[]> {
+  try {
+    return await db()<LeagueRow[]>`
+      SELECT id, closed, updated, data FROM leagues
+      WHERE jsonb_typeof(data->'league') = 'object' ORDER BY updated DESC LIMIT ${limit}`;
+  } catch {
+    return []; // base d'avant les ligues en ligne
+  }
+}
+
+export async function getLeague(id: number) {
+  const sql = db();
+  const [row] = await sql<LeagueRow[]>`
+    SELECT id, closed, updated, data FROM leagues WHERE id = ${id} AND jsonb_typeof(data->'league') = 'object'`;
+  if (!row) return null;
+  // matchs joués en ligne entre deux joueurs (les matchs contre l'IA se jouent en solo et ne sont pas enregistrés)
+  const matches = await sql<{ id: number; key: number }[]>`
+    SELECT id, league_key AS key FROM matches WHERE league_id = ${id} AND league_key IS NOT NULL ORDER BY played_at`;
+  return { ...row, matchByKey: new Map(matches.map((m) => [m.key, m.id])) };
 }
 
 // --- Fiche d'une équipe (méta) ---

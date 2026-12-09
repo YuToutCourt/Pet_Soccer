@@ -8,10 +8,11 @@ import BarList from "@/components/BarList";
 import EloChart from "@/components/charts/EloChart";
 import ResultDonut from "@/components/charts/ResultDonut";
 import { Delta, Empty, PageSkeleton, RankBadge, ResultTag, SectionTitle, SoloRank, StatTile, TeamLogo } from "@/components/ui";
-import { fmtAgo, fmtDate, KINDS, nextTier, nowSec, pct, SCHEMES, team, tierOf } from "@/lib/game";
+import { GoalMap, ZoneTable } from "@/components/Pitch";
+import { fmtAgo, fmtDate, KINDS, nextTier, nowSec, pct, SCHEMES, STREAK_MIN, team, tierOf } from "@/lib/game";
 import { dict, href } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { findPlayerByName, getPlayer } from "@/lib/queries";
+import { COMEBACK_MIN, findPlayerByName, getPlayer, getPlayerShots, SHOT_D, SHOT_L } from "@/lib/queries";
 
 const T = dict(
   {
@@ -36,6 +37,18 @@ const T = dict(
     noMatch: "Aucun match.",
     vs: "contre",
     forfeit: "forfait",
+    streak: (n: number) => `${n} victoires d'affilée`,
+    streakTip: "Victoires d'affilée en cours, en partie classée",
+    more: ["Meilleure série", "Remontées"],
+    bestHint: "victoires d'affilée en classé",
+    comebackHint: (n: number) => `victoires après avoir été mené de ${n} buts ou plus`,
+    comeback: (n: number) => (n > 1 ? `Remontada ×${n}` : "Remontada"),
+    comebackTip: (n: number, max: number) =>
+      `${n} victoire${n > 1 ? "s" : ""} après avoir été mené de 2 buts ou plus ; la plus belle : mené de ${max} buts`,
+    shots: "Carte des tirs",
+    shotsSub: (total: number) => `${total} tirs, tous matchs en ligne confondus (il attaque vers la droite). Plus la zone est vive, plus il y tire ou y marque.`,
+    heat: ["D'où il tire", "D'où il marque"],
+    noShot: "Aucun tir enregistré.",
   },
   {
     en: {
@@ -60,6 +73,17 @@ const T = dict(
       noMatch: "No matches.",
       vs: "vs",
       forfeit: "forfeit",
+      streak: (n) => `${n} wins in a row`,
+      streakTip: "Current winning streak in ranked matches",
+      more: ["Best streak", "Comebacks"],
+      bestHint: "ranked wins in a row",
+      comebackHint: (n) => `wins after trailing by ${n} goals or more`,
+      comeback: (n) => (n > 1 ? `Comeback king ×${n}` : "Comeback king"),
+      comebackTip: (n, max) => `${n} win${n === 1 ? "" : "s"} after trailing by 2 goals or more; the best one: ${max} goals down`,
+      shots: "Shot map",
+      shotsSub: (total) => `${total} shots across all online matches (attacking to the right). The brighter the area, the more shots or goals from there.`,
+      heat: ["Where they shoot from", "Where they score from"],
+      noShot: "No shots recorded.",
     },
     pl: {
       meta: "Profil",
@@ -83,6 +107,17 @@ const T = dict(
       noMatch: "Brak meczów.",
       vs: "z",
       forfeit: "walkower",
+      streak: (n) => `${n} zwycięstw z rzędu`,
+      streakTip: "Obecna seria zwycięstw w meczach rankingowych",
+      more: ["Najlepsza seria", "Powroty"],
+      bestHint: "zwycięstwa z rzędu w rankingu",
+      comebackHint: (n) => `zwycięstwa po przegrywaniu ${n} golami lub więcej`,
+      comeback: (n) => (n > 1 ? `Król powrotów ×${n}` : "Król powrotów"),
+      comebackTip: (n, max) => `Zwycięstwa po przegrywaniu 2 golami lub więcej: ${n}; najlepszy powrót: z ${max} goli straty`,
+      shots: "Mapa strzałów",
+      shotsSub: (total) => `Strzały: ${total}, ze wszystkich meczów online (atak w prawo). Im jaśniejsza strefa, tym więcej strzałów lub goli z niej.`,
+      heat: ["Skąd strzela", "Skąd strzela gole"],
+      noShot: "Brak zapisanych strzałów.",
     },
   },
 );
@@ -113,7 +148,9 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
   }
   const data = await getPlayer(Number(raw));
   if (!data) notFound();
-  const { p, matches, rankPos, totalPlayers, history, teams, schemes, averages, form } = data;
+  const { p, matches, rankPos, totalPlayers, history, teams, schemes, averages, form, bestStreak, comebacks } = data;
+  const shotMap = await getPlayerShots(p.id);
+  const shotTotal = shotMap.zones.reduce((a, z) => a + z.shots, 0);
   const tier = tierOf(p.elo, lang);
   const r = tier.rank;
   const next = nextTier(p.elo, lang);
@@ -142,6 +179,24 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
               <span className="text-sm text-ink-dim">{t.of(rankPos, totalPlayers)}</span>
               <span className="text-sm"><SoloRank elo={p.solo_elo} games={p.solo_games} lang={lang} size={22} withElo /></span>
             </div>
+            {(p.streak >= STREAK_MIN || comebacks.n > 0) && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {p.streak >= STREAK_MIN && (
+                  <span className="chip border border-orange-400/50 bg-orange-500/15 text-orange-300" title={t.streakTip}>
+                    🔥 {t.streak(p.streak)}
+                  </span>
+                )}
+                {comebacks.n > 0 && comebacks.id != null && (
+                  <Link
+                    href={href(lang, `/match/${comebacks.id}`)}
+                    className="chip border border-sky-400/50 bg-sky-500/15 text-sky-300 hover:border-sky-300"
+                    title={t.comebackTip(comebacks.n, comebacks.max ?? COMEBACK_MIN)}
+                  >
+                    🔄 {t.comeback(comebacks.n)}
+                  </Link>
+                )}
+              </div>
+            )}
             <p className="mt-2 text-sm text-ink-muted">
               {t.joined(fmtDate(p.created, lang), fmtAgo(p.last_seen, now, lang))}
               {p.peak > p.elo && <> · {t.peak} <b className="text-gold-300">{p.peak}</b></>}
@@ -173,11 +228,13 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <StatTile label={t.tiles[0]} value={p.games} />
         <StatTile label={t.tiles[1]} value={p.wins} tone="win" hint={`${pct(p.wins, p.games)} %`} />
         <StatTile label={t.tiles[2]} value={p.draws} tone="draw" />
         <StatTile label={t.tiles[3]} value={p.losses} tone="loss" />
+        <StatTile label={t.more[0]} value={bestStreak} tone="gold" hint={t.bestHint} />
+        <StatTile label={t.more[1]} value={comebacks.n} hint={t.comebackHint(COMEBACK_MIN)} />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
@@ -201,11 +258,28 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
         </section>
       </div>
 
+      <section className="card p-5">
+        <SectionTitle sub={shotTotal > 0 ? t.shotsSub(shotTotal) : undefined}>{t.shots}</SectionTitle>
+        {shotTotal > 0 ? (
+          <div className="grid items-start gap-6 lg:grid-cols-[1fr_1fr_auto]">
+            {(["shots", "goals"] as const).map((m, i) => (
+              <figure key={m}>
+                <figcaption className="mb-2 font-display text-[1.02rem] tracking-wide text-ink">{t.heat[i]}</figcaption>
+                <GoalMap map={shotMap} d={SHOT_D} l={SHOT_L} id={`player-${m}`} metric={m} color={m === "shots" ? "#ffc23d" : "#ff5a64"} label={t.heat[i]} />
+              </figure>
+            ))}
+            <div className="overflow-x-auto"><ZoneTable map={shotMap} /></div>
+          </div>
+        ) : (
+          <Empty>{t.noShot}</Empty>
+        )}
+      </section>
+
       <div className="grid gap-6 md:grid-cols-2">
         <section className="card p-5">
           <SectionTitle>{t.teams}</SectionTitle>
           {teams.length ? (
-            <BarList items={teams.map((t) => ({ key: String(t.animal), n: t.n, w: t.w, label: <span className="inline-flex items-center gap-2"><TeamLogo animal={t.animal} size={22} />{team(t.animal).name}</span> }))} />
+            <BarList items={teams.map((t) => ({ key: String(t.animal), n: t.n, w: t.w, d: t.d, label: <span className="inline-flex items-center gap-2"><TeamLogo animal={t.animal} size={22} />{team(t.animal).name}</span> }))} />
           ) : (
             <Empty>{t.noTeam}</Empty>
           )}
@@ -213,7 +287,7 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
         <section className="card p-5">
           <SectionTitle>{t.schemes}</SectionTitle>
           {schemes.length ? (
-            <BarList items={schemes.map((s) => ({ key: s.scheme, n: s.n, w: s.w, label: SCHEMES[lang][s.scheme] ?? s.scheme }))} />
+            <BarList items={schemes.map((s) => ({ key: s.scheme, n: s.n, w: s.w, d: s.d, label: SCHEMES[lang][s.scheme] ?? s.scheme }))} />
           ) : (
             <Empty>{t.noScheme}</Empty>
           )}

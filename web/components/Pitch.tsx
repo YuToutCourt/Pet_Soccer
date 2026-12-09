@@ -17,6 +17,7 @@ const T = dict(
     concede: "Où l'équipe encaisse",
     scored: "Où les buts sont marqués",
     goals: (n: number) => `${n} buts`,
+    shots: (n: number) => `${n} tirs`,
     cell: (g: number, s: number, rate: number, share: number) =>
       `${g} but${g > 1 ? "s" : ""} sur ${s} tir${s > 1 ? "s" : ""} (${rate} % de réussite, ${share} % des buts)`,
     zones: { box: "Surface de réparation", front: "Devant la surface", far: "De loin" } as Record<string, string>,
@@ -30,6 +31,7 @@ const T = dict(
       concede: "Where the team concedes",
       scored: "Where goals are scored",
       goals: (n) => `${n} goals`,
+      shots: (n) => `${n} shots`,
       cell: (g, s, rate, share) => `${g} goal${g === 1 ? "" : "s"} from ${s} shot${s === 1 ? "" : "s"} (${rate} % conversion, ${share} % of goals)`,
       zones: { box: "Penalty area", front: "Edge of the box", far: "Long range" },
       head: ["Shot zone", "Goals", "Share", "Shots", "Conversion"],
@@ -41,6 +43,7 @@ const T = dict(
       concede: "Gdzie drużyna traci gole",
       scored: "Skąd padają gole",
       goals: (n) => `goli: ${n}`,
+      shots: (n) => `strzałów: ${n}`,
       cell: (g, s, rate, share) => `goli: ${g}, strzałów: ${s} (skuteczność ${rate} %, ${share} % wszystkich goli)`,
       zones: { box: "Pole karne", front: "Przed polem karnym", far: "Z daleka" },
       head: ["Strefa strzału", "Gole", "Udział", "Strzały", "Skuteczność"],
@@ -133,22 +136,23 @@ export async function TacticPitch({ players, color, id }: { players: TacticPlaye
  * Où les buts sont marqués : tirs gagnants dans le repère du tireur (il attaque vers la droite), sur sa moitié
  * offensive. against : vu par l'équipe qui encaisse, son but à gauche. La case la plus prolifique est entourée.
  */
-export async function GoalMap({ map, d: nd, l: nl, id, against = false, color = "#ff5a64" }: { map: ShotMap; d: number; l: number; id: string; against?: boolean; color?: string }) {
+export async function GoalMap({ map, d: nd, l: nl, id, against = false, color = "#ff5a64", metric = "goals", label }: { map: ShotMap; d: number; l: number; id: string; against?: boolean; color?: string; metric?: "goals" | "shots"; label?: string }) {
   const t = T[await getLang()];
-  const max = Math.max(1, ...map.cells.map((c) => c.goals));
+  const v = (c: ShotMap["cells"][number]) => c[metric];
+  const max = Math.max(1, ...map.cells.map(v));
   const total = map.cells.reduce((a, c) => a + c.goals, 0);
-  const best = map.cells.reduce<ShotMap["cells"][number] | null>((a, c) => (c.goals > (a?.goals ?? 0) ? c : a), null);
+  const best = map.cells.reduce<ShotMap["cells"][number] | null>((a, c) => (v(c) > (a ? v(a) : 0) ? c : a), null);
   const cw = W / 2 / nd;
   const ch = H / nl;
   // x de la case dans le repère du tireur, retourné si on regarde depuis l'équipe qui encaisse
   const cx = (d: number) => (against ? W / 2 - (d + 1) * cw : W / 2 + d * cw);
   return (
-    <PitchFrame label={against ? t.concede : t.scored} id={id} half={against ? "left" : "right"}>
+    <PitchFrame label={label ?? (against ? t.concede : t.scored)} id={id} half={against ? "left" : "right"}>
       <rect width={W} height={H} fill="rgba(0,0,0,0.4)" />
       <g filter={`url(#${id}-blur)`}>
         {map.cells.map((c) =>
-          c.goals > 0 ? (
-            <rect key={`${c.d}-${c.l}`} x={cx(c.d)} y={c.l * ch} width={cw + 0.3} height={ch + 0.3} fill={color} fillOpacity={Math.min(0.95, 0.15 + (c.goals / max) * 0.8)} />
+          v(c) > 0 ? (
+            <rect key={`${c.d}-${c.l}`} x={cx(c.d)} y={c.l * ch} width={cw + 0.3} height={ch + 0.3} fill={color} fillOpacity={Math.min(0.95, 0.15 + (v(c) / max) * 0.8)} />
           ) : null,
         )}
       </g>
@@ -156,7 +160,7 @@ export async function GoalMap({ map, d: nd, l: nl, id, against = false, color = 
         <g>
           <rect x={cx(best.d)} y={best.l * ch} width={cw} height={ch} fill="none" stroke="#fff" strokeWidth="0.5" strokeDasharray="1 0.7" />
           <text x={cx(best.d) + cw / 2} y={best.l === 0 ? ch + 3 : best.l * ch - 1} fontSize="2.6" textAnchor="middle" fill="#fff" fontWeight="800" stroke="rgba(0,0,0,.7)" strokeWidth="0.5" paintOrder="stroke">
-            {t.goals(best.goals)}
+            {metric === "shots" ? t.shots(best.shots) : t.goals(best.goals)}
           </text>
         </g>
       )}
