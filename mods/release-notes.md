@@ -1,17 +1,17 @@
 ## Pet Soccer Online
 
-### Nouveau dans la 2.2
+### Nouveau dans la 2.3
 
-- **Cartes NVIDIA : la fenêtre moderne revient.** Elle faisait geler puis planter le jeu sur les cartes NVIDIA,
-  et la 2.1 la coupait sur ces PC. Le plantage est corrigé : les joueurs NVIDIA retrouvent la fenêtre
-  redimensionnable, le plein écran sans bord (F11) et l'image en haute définition, comme les autres.
+- **Ton rang solo sur le site.** Ton rang contre l'IA s'affiche maintenant en petit à côté de ton rang en ligne,
+  sur ton profil et dans le classement. Le jeu l'envoie au serveur au menu principal et après chaque match
+  classé contre l'IA.
+- Il faut être allé au moins une fois sur l'écran « en ligne » avec ce profil. Sans Internet, rien ne change :
+  ton rang sera envoyé la prochaine fois.
 
 ### À savoir
 
-- La 2.2 joue en ligne avec la 2.1 et la 2.0. La mise à jour reste automatique au prochain lancement par le
-  raccourci « Pet Soccer (mod) ».
-- Si le jeu plante encore sur ta carte NVIDIA, mets `enabled=0` dans `winfix.ini` (dossier du jeu) et
-  préviens-nous.
+- La 2.3 joue en ligne avec la 2.2, la 2.1 et la 2.0. La mise à jour reste automatique au prochain lancement
+  par le raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 
