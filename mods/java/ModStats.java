@@ -194,6 +194,10 @@ class ModStats {
    static void OnShot(AIFootBaller cFB) {
       m_cShotTeam = cFB.m_cTeam;
       m_cPasser = null;
+      // [mod] un nouveau tir après un arrêt : l'arrêt tient. Avant, un but sur la reprise dans les 2 s annulait
+      // l'arrêt et comptait les deux tirs comme buts (match 36 : 2-0 mais 3 buts sur la carte des tirs)
+      m_cLastSave = null;
+      m_cSavedShot = null;
       if (IsPlaying()) {
          // [mod] en ligne : tireur et position ; l'issue (but, arrêt, contré) vient ensuite, sinon le tir est à côté
          GetPlayer(cFB).m_nShots++;

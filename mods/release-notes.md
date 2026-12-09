@@ -1,20 +1,17 @@
 ## Pet Soccer Online
 
-### Nouveau dans la 2.6 : Pet Soccer sur ton profil Discord
+### Corrigé dans la 2.7
 
-- **Tes amis voient à quoi tu joues.** Si Discord est ouvert sur ton PC, ton profil affiche « Joue à Pet Soccer
-  Online » avec ce que tu fais : dans les menus avec ton rang et son badge (« Rang : Diamant 3 »), ou en match avec
-  le mode (contre l'IA, Survie, Ligue, Championnat, en ligne, classé contre tel joueur), le score, les logos des deux
-  équipes et le temps de jeu.
-- Un bouton « Télécharger le jeu » sur ton profil mène au site.
-- Le texte suit la langue du jeu (français, anglais ou polonais).
+- **Plus de buts en trop sur la carte des tirs.** Quand le gardien arrêtait un tir et qu'un attaquant marquait
+  sur la reprise dans les 2 secondes, le tir arrêté comptait lui aussi comme un but : la carte des tirs du site
+  montrait un but de plus que le score (par exemple 3 buts pour un 2-0).
+- Dans ce cas, l'arrêt du gardien était aussi retiré de ses stats. Il compte maintenant.
 
 ### À savoir
 
-- Rien à régler dans le jeu. Côté Discord, il faut que « Partager mon activité » soit activé
-  (Paramètres > Confidentialité de l'activité). Sans Discord ouvert, le jeu ne fait rien de spécial.
-- La 2.6 joue en ligne avec la 2.5 : la mise à jour n'est pas obligatoire pour jouer en ligne, mais elle reste
-  automatique au prochain lancement par le raccourci « Pet Soccer (mod) ».
+- La 2.7 joue en ligne avec la 2.6 et la 2.5 : la mise à jour n'est pas obligatoire pour jouer en ligne, mais
+  elle reste automatique au prochain lancement par le raccourci « Pet Soccer (mod) ». Les stats d'un match en
+  ligne viennent du jeu de l'hôte : la correction s'applique quand l'hôte a la 2.7.
 
 ### Nouveau joueur : installer
 
