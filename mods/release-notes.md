@@ -1,26 +1,20 @@
 ## Pet Soccer Online
 
-### Nouveau dans la 2.5 : partie rapide
+### Nouveau dans la 2.6 : Pet Soccer sur ton profil Discord
 
-- **Le match part tout seul.** Quand la partie rapide te trouve un adversaire, le salon affiche un compte à rebours
-  de 90 s (« Partie classée - départ dans 42 s »). À zéro, le match commence avec l'équipe et la tactique choisies
-  à ce moment-là, même si quelqu'un n'a pas cliqué « prêt ». Personne ne peut plus faire attendre l'autre.
-- **Quitter le salon avant le match coûte de l'Elo.** 5 Elo la première fois, puis 10, 15, 20... si tu recommences
-  sans jouer de match classé entre deux (au plus 50). Jouer un match classé remet le compteur à zéro. Fermer le
-  jeu ou perdre sa connexion dans le salon compte pareil, sauf si tu reviens dans les 30 s.
-- **Si ton adversaire part**, tu ne perds rien : tu repars tout seul dans la file d'attente, devant les autres.
-- Sur le site, ces départs apparaissent dans la courbe d'Elo du profil.
-
-### Corrigé
-
-- **Carte des tirs complète.** Le site ne gardait que les 30 premiers tirs de chaque équipe : dans un match à
-  beaucoup de tirs, les derniers manquaient, buts compris. Tous les tirs sont maintenant envoyés.
+- **Tes amis voient à quoi tu joues.** Si Discord est ouvert sur ton PC, ton profil affiche « Joue à Pet Soccer
+  Online » avec ce que tu fais : dans les menus avec ton rang et son badge (« Rang : Diamant 3 »), ou en match avec
+  le mode (contre l'IA, Survie, Ligue, Championnat, en ligne, classé contre tel joueur), le score, les logos des deux
+  équipes et le temps de jeu.
+- Un bouton « Télécharger le jeu » sur ton profil mène au site.
+- Le texte suit la langue du jeu (français, anglais ou polonais).
 
 ### À savoir
 
-- **Mise à jour obligatoire pour jouer en ligne** : la 2.5 ne joue pas avec les versions d'avant (le serveur
-  affiche « Le serveur n'a pas la même version »). La mise à jour reste automatique au prochain lancement par le
-  raccourci « Pet Soccer (mod) ».
+- Rien à régler dans le jeu. Côté Discord, il faut que « Partager mon activité » soit activé
+  (Paramètres > Confidentialité de l'activité). Sans Discord ouvert, le jeu ne fait rien de spécial.
+- La 2.6 joue en ligne avec la 2.5 : la mise à jour n'est pas obligatoire pour jouer en ligne, mais elle reste
+  automatique au prochain lancement par le raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 

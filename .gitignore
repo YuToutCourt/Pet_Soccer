@@ -27,3 +27,6 @@ mods/art/tda/test_bighead.py
 mods/art/tda/view_new.py
 mods/art/tda/montage.py
 mods/art/tda/selftest.py
+
+# images Discord en 1024 (refaites par mods/art/make_discord_*.py)
+mods/art/discord/

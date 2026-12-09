@@ -900,6 +900,12 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID res) {
     if (real) o_DirectInputCreateA = (void *)GetProcAddress(real, "DirectInputCreateA");
     L("winfix 1 : dinput systeme %s", o_DirectInputCreateA ? "charge" : "INTROUVABLE");
 
+    // Numero du processus pour le Rich Presence Discord (ModDiscord.java) : le Java 1.4 ne sait pas le lire.
+    GetModuleFileNameA(inst, path, MAX_PATH);
+    strcpy(strrchr(path, '\\') + 1, "winfix.pid");
+    FILE *fp = fopen(path, "w");
+    if (fp) { fprintf(fp, "%lu", GetCurrentProcessId()); fclose(fp); }
+
     GetModuleFileNameA(inst, g_video, MAX_PATH);
     strcpy(strrchr(g_video, '\\') + 1, "Data\\VideoSettings.scr");
     // Le crash NVIDIA (pbuffer du moteur, notes/nvidia.md) est corrige : la carte n'est plus que notee au journal.

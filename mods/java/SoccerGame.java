@@ -510,6 +510,7 @@ public class SoccerGame extends Game {
    public void OnFrame() {
       super.OnFrame();
       ModNet.OnFrame();
+      ModDiscord.OnFrame(); // [mod] Rich Presence (une fois par seconde, le reste dans son propre fil)
    }
 
    void ShowCt() {
