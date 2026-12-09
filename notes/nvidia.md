@@ -1,6 +1,7 @@
 # Crash sur cartes NVIDIA avec la fenêtre moderne (winfix)
 
-Analyse du 2026-12-06, à partir des rapports de diagnostic d'un joueur. Rien n'est encore corrigé.
+Analyse du 2026-12-06, à partir des rapports de diagnostic d'un joueur. **Corrigé le 2026-12-09** (voir
+« Correctif » en bas) ; le reste de la note est l'analyse d'origine.
 
 ## Ce qu'on sait
 
@@ -123,7 +124,34 @@ l'hypothèse 1 avec le journal du joueur, sans carte NVIDIA chez nous.
 
 En attendant : `enabled=0` dans `winfix.ini` évite le crash, au prix de la fenêtre d'origine.
 
-## Correctif provisoire (2026-12-06)
+## Correctif (2026-12-09)
+
+Reproduit sur un PC avec **RTX 2060, pilote 32.0.16.1088** (le même que le joueur), `nvidia=1 debug=1` :
+
+- le moteur crée deux pbuffers 1024×1024 (`wglCreatePbufferARB`) et passe à chaque image du contexte de la fenêtre
+  à celui du pbuffer (`glViewport 1,1 1022x1022`) ;
+- `winfix.log` : « framebuffer de rendu 1440x1080 » deux fois par image, **3557 fois en 40 s** ; mémoire du
+  processus de 117 à 1601 Mo en 40 s, puis gel et crash du pilote. **Hypothèse 1 confirmée.**
+- `wglCreateBufferRegionARB` & co sont demandés au pilote mais jamais appelés (menus) : l'hypothèse 2 n'y est pour
+  rien.
+
+Correction faite : la **B** (A aurait retiré au moteur un effet qui passe par le pbuffer).
+
+- `h_wglMakeCurrent` : le contexte est celui de la fenêtre si `WindowFromDC(dc) == g_hwnd` (ou la classe
+  `techland_game_class`, quand le contexte est rendu courant pendant `CreateWindowExA`). `g_ctx` = ce contexte,
+  `g_win_cur` = on y dessine. Pour un pbuffer : rien (pas de FBO créé ni lié). Contexte de la fenêtre posé sur un
+  autre DC : FBO délié.
+- `ensure_fbo`, `present`, `after_swap`, `map_buffer`, le suivi des viewports dans `h_glViewport` : seulement
+  quand `on_window()` (contexte courant = `g_ctx` et `g_win_cur`). Le FBO n'est plus oublié au changement de
+  contexte : il n'est recréé que si la fenêtre change de contexte (recréation par le moteur) ou de taille de rendu.
+- La désactivation sur NVIDIA est retirée (la carte est seulement notée au journal). `nvidia=1` ne sert plus.
+- `debug=1` note maintenant chaque `wglMakeCurrent` (40 premiers), les fonctions `wgl*` demandées par le moteur,
+  les créations de pbuffer et les appels `buffer_region` (10 premiers).
+
+Après correctif, même machine : 4 créations de FBO au lancement, puis plus aucune ; mémoire stable (≈ 97 Mo) ;
+menus affichés normalement en fenêtre et en plein écran sans bord.
+
+## Correctif provisoire (2026-12-06, retiré le 2026-12-09)
 
 En attendant le vrai correctif, `winfix.c` se désactive tout seul quand un adaptateur d'affichage NVIDIA est présent
 (`EnumDisplayDevicesA`, `VEN_10DE` ou « NVIDIA » dans le nom ; une carte NVIDIA à côté d'un Radeon intégré compte

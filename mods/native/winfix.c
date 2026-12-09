@@ -411,7 +411,11 @@ static struct {
     PDEL DeleteFramebuffers, DeleteRenderbuffers;
 } X;
 
-static HGLRC g_ctx;                 // contexte pour lequel le FBO existe
+// Le FBO n'existe que pour le contexte de la fenetre du jeu. Sur NVIDIA, le moteur dessine aussi dans un pbuffer
+// (WGL_ARB_pbuffer, 1024x1024) avec un autre contexte, a chaque image : celui-la ne doit pas etre touche (voir
+// notes/nvidia.md). Avant, chaque passage d'un contexte a l'autre recreait un FBO 1440x1080 sans liberer l'ancien.
+static HGLRC g_ctx;                 // contexte de la fenetre, pour lequel le FBO existe
+static int g_win_cur;               // le contexte courant dessine dans la fenetre (pas dans un pbuffer)
 static GLuint g_fbo, g_rb_color, g_rb_depth;
 static int g_fbo_w, g_fbo_h;
 static int g_fbo_failed;
@@ -468,11 +472,11 @@ static void destroy_fbo(void) {
     g_fbo_w = g_fbo_h = 0;
 }
 
-// Cree (ou recree a la bonne taille) le FBO du contexte courant et l'attache.
+static int on_window(void) { return g_win_cur && g_ctx && wglGetCurrentContext() == g_ctx; }
+
+// Cree (ou recree a la bonne taille) le FBO du contexte de la fenetre et l'attache. Rien pour un autre contexte.
 static void ensure_fbo(void) {
-    HGLRC ctx = wglGetCurrentContext();
-    if (!ctx || g_fbo_failed || !load_fbo_ext()) return;
-    if (ctx != g_ctx) { g_ctx = ctx; g_fbo = g_rb_color = g_rb_depth = 0; g_fbo_w = g_fbo_h = 0; }
+    if (!on_window() || g_fbo_failed || !load_fbo_ext()) return;
     if (g_fbo && g_fbo_w == g_w && g_fbo_h == g_h) return;
     destroy_fbo();
     X.GenFramebuffers(1, &g_fbo);
@@ -503,7 +507,7 @@ static void ensure_fbo(void) {
 
 // Copie l'image du FBO dans la fenetre, a l'echelle, avant l'echange des tampons.
 static void present(void) {
-    if (!g_fbo || wglGetCurrentContext() != g_ctx || !g_hwnd) return;
+    if (!g_fbo || !on_window() || !g_hwnd) return;
     RECT c; GetClientRect(g_hwnd, &c);
     if (c.right <= 0 || c.bottom <= 0) return;   // reduite
     RECT ir; image_rect(&ir);
@@ -527,7 +531,8 @@ static void present(void) {
 }
 
 static void after_swap(void) {
-    if (!g_fbo || wglGetCurrentContext() != g_ctx) { ensure_fbo(); return; }
+    if (!on_window()) return;
+    if (!g_fbo) { ensure_fbo(); return; }
     if (g_frame_vw && (g_frame_vw < g_w || g_frame_vh < g_h)) {
         if (++g_small_frames >= 3) { g_w = g_frame_vw; g_h = g_frame_vh; g_small_frames = 0; g_resync = 1; }
     } else {
@@ -562,21 +567,41 @@ static BOOL WINAPI h_wglSwapBuffers(HDC dc) {
 }
 static BOOL WINAPI h_wglMakeCurrent(HDC dc, HGLRC rc) {
     BOOL r = o_wglMakeCurrent(dc, rc);
-    if (r && rc) {
+    if (!r) return r;
+    // Le contexte peut etre rendu courant pendant CreateWindowExA (WM_CREATE), avant que g_hwnd soit connu.
+    HWND w = rc && dc ? WindowFromDC(dc) : NULL;
+    char cls[32] = "";
+    if (w && !g_hwnd) GetClassNameA(w, cls, sizeof cls);
+    int win = w && (w == g_hwnd || !strcmp(cls, "techland_game_class"));
+    if (g_debug) {
+        static int c;
+        if (c < 40) { c++; L("wglMakeCurrent dc %p contexte %p : %s", dc, rc, win ? "fenetre" : rc ? "autre (pbuffer)" : "aucun"); }
+    }
+    if (win && rc != g_ctx) {
+        // Nouveau contexte pour la fenetre (le moteur la recree en changeant de resolution). Les objets de l'ancien
+        // contexte partent avec lui (h_wglDeleteContext).
+        g_ctx = rc; g_fbo = g_rb_color = g_rb_depth = 0; g_fbo_w = g_fbo_h = 0;
+    }
+    g_win_cur = win;
+    if (win) {
         ensure_fbo();
         if (g_fbo) X.BindFramebuffer(GL_FRAMEBUFFER_X, g_fbo);
+    } else if (rc && rc == g_ctx && g_fbo) {
+        // Contexte de la fenetre sur un autre DC (pbuffer) : le moteur doit y dessiner, pas dans notre FBO.
+        X.BindFramebuffer(GL_FRAMEBUFFER_X, 0);
     }
     return r;
 }
 static BOOL WINAPI h_wglDeleteContext(HGLRC rc) {
     if (rc == g_ctx) {
         if (wglGetCurrentContext() == rc) destroy_fbo();
-        g_ctx = NULL; g_fbo = g_rb_color = g_rb_depth = 0; g_fbo_w = g_fbo_h = 0;
+        g_ctx = NULL; g_win_cur = 0; g_fbo = g_rb_color = g_rb_depth = 0; g_fbo_w = g_fbo_h = 0;
     }
     return o_wglDeleteContext(rc);
 }
 static GLenum map_buffer(GLenum m) {
-    if (g_fbo && (m == GL_BACK || m == GL_FRONT || m == GL_BACK_LEFT || m == GL_FRONT_LEFT || m == GL_FRONT_AND_BACK))
+    if (g_fbo && on_window() &&
+        (m == GL_BACK || m == GL_FRONT || m == GL_BACK_LEFT || m == GL_FRONT_LEFT || m == GL_FRONT_AND_BACK))
         return GL_COLOR_ATTACHMENT0_X;
     return m;
 }
@@ -590,7 +615,7 @@ static void (APIENTRY *o_glViewport)(GLint, GLint, GLsizei, GLsizei);
 static void APIENTRY h_glViewport(GLint x, GLint y, GLsizei w, GLsizei h) {
     static int c;
     if (g_debug && c < 40) { c++; L("glViewport %d,%d %dx%d (fbo %dx%d)", x, y, w, h, g_fbo_w, g_fbo_h); }
-    if (x == 0 && y == 0 && w >= 320 && h >= 240 && w <= 8192 && h <= 8192) {
+    if (x == 0 && y == 0 && w >= 320 && h >= 240 && w <= 8192 && h <= 8192 && on_window()) {
         if (w > g_frame_vw) g_frame_vw = w;
         if (h > g_frame_vh) g_frame_vh = h;
         if (g_fbo && (w > g_w || h > g_h)) {
@@ -610,12 +635,51 @@ static BOOL WINAPI h_GetClientRect(HWND w, LPRECT r) {
     return ok;
 }
 
+// Journal (debug=1) des extensions WGL que le moteur demande et de leurs appels : pbuffer, buffer_region (voir
+// notes/nvidia.md). Les appels sont passes tels quels.
+static HANDLE (WINAPI *o_wglCreatePbufferARB)(HDC, int, int, int, const int *);
+static HANDLE WINAPI h_wglCreatePbufferARB(HDC dc, int fmt, int w, int h, const int *a) {
+    HANDLE r = o_wglCreatePbufferARB(dc, fmt, w, h, a);
+    L("moteur wglCreatePbufferARB %dx%d = %p", w, h, r);
+    return r;
+}
+static HANDLE (WINAPI *o_wglCreateBufferRegionARB)(HDC, int, UINT);
+static HANDLE WINAPI h_wglCreateBufferRegionARB(HDC dc, int layer, UINT type) {
+    HANDLE r = o_wglCreateBufferRegionARB(dc, layer, type);
+    L("moteur wglCreateBufferRegionARB type %x = %p", type, r);
+    return r;
+}
+static BOOL (WINAPI *o_wglSaveBufferRegionARB)(HANDLE, int, int, int, int);
+static BOOL WINAPI h_wglSaveBufferRegionARB(HANDLE g, int x, int y, int w, int h) {
+    static int c;
+    if (c < 10) { c++; L("moteur wglSaveBufferRegionARB %d,%d %dx%d", x, y, w, h); }
+    return o_wglSaveBufferRegionARB(g, x, y, w, h);
+}
+static BOOL (WINAPI *o_wglRestoreBufferRegionARB)(HANDLE, int, int, int, int, int, int);
+static BOOL WINAPI h_wglRestoreBufferRegionARB(HANDLE g, int x, int y, int w, int h, int sx, int sy) {
+    static int c;
+    if (c < 10) { c++; L("moteur wglRestoreBufferRegionARB %d,%d %dx%d", x, y, w, h); }
+    return o_wglRestoreBufferRegionARB(g, x, y, w, h, sx, sy);
+}
+static PROC WINAPI h_wglGetProcAddress(LPCSTR n) {
+    PROC r = o_wglGetProcAddress(n);
+    if (!n || !r || strncmp(n, "wgl", 3)) return r;
+    L("moteur wglGetProcAddress(%s) = %p", n, r);
+#define WRAP(name) if (!strcmp(n, #name)) { *(PROC *)&o_##name = r; return (PROC)h_##name; }
+    WRAP(wglCreatePbufferARB) WRAP(wglCreateBufferRegionARB) WRAP(wglSaveBufferRegionARB) WRAP(wglRestoreBufferRegionARB)
+#undef WRAP
+    return r;
+}
+
 static FARPROC (WINAPI *o_GetProcAddress)(HMODULE, LPCSTR);
 #define HOOK(name) if (!strcmp(n, #name)) { *(FARPROC *)&o_##name = r; return (FARPROC)h_##name; }
 static FARPROC WINAPI h_GetProcAddress(HMODULE m, LPCSTR n) {
     FARPROC r = o_GetProcAddress(m, n);
     if (r && HIWORD(n)) {
-        if (!strcmp(n, "wglGetProcAddress")) { *(FARPROC *)&o_wglGetProcAddress = r; return r; }
+        if (!strcmp(n, "wglGetProcAddress")) {
+            *(FARPROC *)&o_wglGetProcAddress = r;
+            return g_debug ? (FARPROC)h_wglGetProcAddress : r;
+        }
         HOOK(wglMakeCurrent) HOOK(wglDeleteContext) HOOK(wglSwapBuffers) HOOK(glDrawBuffer) HOOK(glReadBuffer)
         HOOK(glViewport)
     }
@@ -838,11 +902,10 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD why, LPVOID res) {
 
     GetModuleFileNameA(inst, g_video, MAX_PATH);
     strcpy(strrchr(g_video, '\\') + 1, "Data\\VideoSettings.scr");
-    // Correctif provisoire : le pilote OpenGL NVIDIA plante avec winfix (notes/nvidia.md). Sur une machine qui a une
-    // carte NVIDIA, on se desactive, sauf si nvidia=1 dans winfix.ini (pour tester un vrai correctif).
+    // Le crash NVIDIA (pbuffer du moteur, notes/nvidia.md) est corrige : la carte n'est plus que notee au journal.
+    has_nvidia();
     int off = !ini_get("enabled", 1);
     if (off) L("desactive dans winfix.ini");
-    else if (has_nvidia() && !ini_get("nvidia", 0)) { L("carte NVIDIA : desactive (nvidia=1 pour forcer)"); off = 1; }
     if (off) {
         if (ini_get("pending", 0)) {   // un lancement precedent avec winfix a laisse Fullscreen() dans le fichier
             write_video(ini_get("orig_fullscreen", 0), ini_get("orig_w", 0), ini_get("orig_h", 0));

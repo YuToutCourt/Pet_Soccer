@@ -1,24 +1,17 @@
 ## Pet Soccer Online
 
-### Nouveau dans la 2.1
+### Nouveau dans la 2.2
 
-- **Boutons retour en rouge** : dans tous les menus, les boutons « Retour », « Annuler », « Non » et « Quitter »
-  sont rouges, pour ne plus les confondre avec ceux qui valident.
-- **Mi-temps en ligne plus longue** : la pause dure maintenant 60 secondes (au lieu de 30) pour revoir sa
-  tactique. Le temps restant s'affiche aussi sur l'écran Tactique.
-
-### Corrections
-
-- **Cartes NVIDIA** : la fenêtre moderne faisait planter le jeu chez certains joueurs NVIDIA. En attendant un
-  vrai correctif, elle se désactive toute seule sur les PC qui ont une carte NVIDIA : le jeu s'y lance comme le
-  jeu d'origine, avec une souris normale.
-- **En ligne, ballon chez l'invité** : le ballon tourne maintenant sur lui-même quand il roule, comme chez l'hôte.
-- **Match entre amis** : quand l'invité quitte le salon, le salon se ferme aussi pour l'hôte.
+- **Cartes NVIDIA : la fenêtre moderne revient.** Elle faisait geler puis planter le jeu sur les cartes NVIDIA,
+  et la 2.1 la coupait sur ces PC. Le plantage est corrigé : les joueurs NVIDIA retrouvent la fenêtre
+  redimensionnable, le plein écran sans bord (F11) et l'image en haute définition, comme les autres.
 
 ### À savoir
 
-- La 2.1 joue en ligne avec la 2.0. La mise à jour reste automatique au prochain lancement par le raccourci
-  « Pet Soccer (mod) ».
+- La 2.2 joue en ligne avec la 2.1 et la 2.0. La mise à jour reste automatique au prochain lancement par le
+  raccourci « Pet Soccer (mod) ».
+- Si le jeu plante encore sur ta carte NVIDIA, mets `enabled=0` dans `winfix.ini` (dossier du jeu) et
+  préviens-nous.
 
 ### Nouveau joueur : installer
 
