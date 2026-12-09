@@ -8,7 +8,7 @@ import { dict, href, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import type { MatchRow } from "@/lib/queries";
 
-export { RankBadge, TeamLogo } from "@/components/Badges";
+export { RankBadge, SoloRank, TeamLogo } from "@/components/Badges";
 
 const T = dict(
   {

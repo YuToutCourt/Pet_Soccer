@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Crown } from "lucide-react";
-import { Empty, PageSkeleton, RankBadge, TeamLogo, TeamTag, WLBar } from "@/components/ui";
+import { Empty, PageSkeleton, RankBadge, SoloRank, TeamLogo, TeamTag, WLBar } from "@/components/ui";
 import PlayerSearch from "@/components/PlayerSearch";
 import { fmtAgo, nowSec, pct, rankName, RANKS, tierOf, type Rank } from "@/lib/game";
 import { count, dict, href as langHref, type Lang, type PluralForms } from "@/lib/i18n";
@@ -212,6 +212,7 @@ function Row({ p, pos, now, lang }: { p: LeaderRow; pos: number; now: number; la
             <Link href={langHref(lang, `/player/${p.id}`)} className="font-bold text-ink hover:text-gold-300"><Tagged name={p.name} tag={p.tag} /></Link>
             <div className="text-xs text-ink-muted">
               <span style={{ color: r.color }}>{t.label}</span> · {tr.seen} {fmtAgo(p.last_seen, now, lang)}
+              {p.solo_elo != null && p.solo_games > 0 && <> · <SoloRank elo={p.solo_elo} games={p.solo_games} lang={lang} size={14} /></>}
             </div>
           </div>
         </div>

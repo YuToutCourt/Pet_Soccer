@@ -248,6 +248,14 @@ class ModElo {
       return tRecord;
    }
 
+   // copie du bilan du profil courant (champs _ELO.._PEAK), pour ModSoloRank
+   static int[] GetSoloRecord() {
+      int[] tRecord = GetRecord();
+      int[] tCopy = new int[_FIELDS];
+      System.arraycopy(tRecord, 0, tCopy, 0, _FIELDS);
+      return tCopy;
+   }
+
    // seuls les matchs d'un humain contre l'IA comptent
    private static boolean IsHumanVsAI() {
       return !CoreLogic.m_bDemo && !CoreLogic.m_bMultiplayer && SoccerModule.m_cMatch != null;
@@ -316,6 +324,7 @@ class ModElo {
       SaveRecords();
       GameObject.CrashLog("[mod] Elo " + GetPlayerName() + " : " + sWhat + " contre IA niveau " + nLevel + " (" + nAIElo + ") -> "
          + tRecord[_ELO] + " (" + FormatDelta(nDelta) + ")\n");
+      ModSoloRank.Sync(); // [mod] pour le site
    }
 
    // réglage Classé : niveau dont l'Elo est le plus proche de celui du profil (+ RankedOffset)

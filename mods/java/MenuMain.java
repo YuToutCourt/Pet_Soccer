@@ -312,6 +312,7 @@ public class MenuMain extends SoccerUserInterface {
          this.m_cElo.SetText(ModElo.GetSummary());
          ModElo.SetRankColor(this.m_cElo);
          ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, ModElo.GetStep(ModElo.GetElo()));
+         ModSoloRank.Sync(); // lancement, retour au menu, changement de profil : Elo solo pour le site
       } else {
          ModElo.SetBadge(this.m_cEloBadge, this.m_tEloBadges, -1);
       }

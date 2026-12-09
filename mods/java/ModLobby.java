@@ -368,25 +368,7 @@ class ModLobby {
       }
 
       m_sTokenOwner = sProfile;
-      m_sToken = "";
-      java.io.File cFile = new java.io.File(_ACCOUNT_FILE);
-
-      try {
-         if (cFile.exists()) {
-            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(cFile));
-
-            for (String sLine = in.readLine(); sLine != null; sLine = in.readLine()) {
-               int nSep = sLine.lastIndexOf(';');
-               if (nSep > 0 && sLine.substring(0, nSep).equals(sProfile)) {
-                  m_sToken = sLine.substring(nSep + 1).trim();
-               }
-            }
-
-            in.close();
-         }
-      } catch (Exception e) {
-         Log("ERREUR lecture de " + _ACCOUNT_FILE + " : " + e);
-      }
+      m_sToken = ReadToken(sProfile);
 
       if (m_sToken.length() >= 16) {
          return;
@@ -402,6 +384,31 @@ class ModLobby {
       } catch (Exception e) {
          Log("ERREUR ecriture de " + _ACCOUNT_FILE + " : " + e + " (le compte sera perdu a la fermeture du jeu)");
       }
+   }
+
+   // Jeton du profil lu dans online.dat, "" s'il n'en a pas (rien n'est créé). sProfile : nom sans ';'.
+   static String ReadToken(String sProfile) {
+      String sToken = "";
+      java.io.File cFile = new java.io.File(_ACCOUNT_FILE);
+
+      try {
+         if (cFile.exists()) {
+            java.io.BufferedReader in = new java.io.BufferedReader(new java.io.FileReader(cFile));
+
+            for (String sLine = in.readLine(); sLine != null; sLine = in.readLine()) {
+               int nSep = sLine.lastIndexOf(';');
+               if (nSep > 0 && sLine.substring(0, nSep).equals(sProfile)) {
+                  sToken = sLine.substring(nSep + 1).trim();
+               }
+            }
+
+            in.close();
+         }
+      } catch (Exception e) {
+         Log("ERREUR lecture de " + _ACCOUNT_FILE + " : " + e);
+      }
+
+      return sToken;
    }
 
    // 32 chiffres hexadécimaux tirés au hasard. Le JRE 1.4 du jeu met plusieurs secondes à préparer SecureRandom :

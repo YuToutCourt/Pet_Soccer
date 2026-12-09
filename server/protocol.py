@@ -60,6 +60,11 @@ PKT_MATCH_LIVE = 28  # mod v13, le jeu de l'hôte pendant un match en ligne, tou
 
 # Serveur -> jeu
 PKT_RULES_ASK = 29  # le jeu n'a pas les stats d'équipe de la révision annoncée par PKT_INFO : réponse PKT_RULES
+PKT_SOLO = 30  # Elo contre l'IA du profil, pour le site (ModSoloRank), envoyé hors de tout salon : en-tête de PKT_HELLO
+#                (identifiant et numéro à 0, pas de secret), version du paquet (short), jeton du compte (chaîne), puis
+#                Elo, matchs, victoires, nuls, défaites, record (int). Ne met à jour qu'un compte qui existe déjà.
+#                Pas de réponse. Le jeu calcule cet Elo seul : le serveur le croit (pas d'anti-triche voulu).
+SOLO_VERSION = 1
 PKT_INFO = 32  # réponse à chaque paquet ci-dessus
 PKT_PEER = 33  # le contenu du dernier PKT_STATE de l'autre joueur
 PKT_RANKS = 34  # le classement, en réponse à PKT_TOP
@@ -242,6 +247,21 @@ def read_hello(data):
         raise ValueError("empreintes tronquées")
     crcs = list(struct.unpack_from(">%dI" % count, data, off + 1))
     return proto, secret, mod_version, name, token, local, crcs
+
+
+def read_solo(data):
+    """PKT_SOLO : renvoie (version, jeton, (elo, matchs, victoires, nuls, défaites, record)). ValueError si tronqué."""
+    (version,) = struct.unpack_from(">h", data, HELLO_HEAD_SIZE)
+    token, off = get_string(data, HELLO_HEAD_SIZE + 2)
+    if off + 24 > len(data):
+        raise ValueError("Elo solo tronqué")
+    return version, token, struct.unpack_from(">6i", data, off)
+
+
+def make_solo(token, record, version=SOLO_VERSION):
+    """PKT_SOLO tel que l'envoie ModSoloRank (record : elo, matchs, victoires, nuls, défaites, record)."""
+    return pad(_HELLO_HEAD.pack(MAGIC, PKT_SOLO, 0, 0) + struct.pack(">h", version) + put_string(token)
+               + struct.pack(">6i", *record))
 
 
 def make_modified(seq, mask):

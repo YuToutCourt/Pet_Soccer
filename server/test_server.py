@@ -514,6 +514,36 @@ def test_persist(port):
     check("le classement aussi", a.top()["total"] >= 2)
 
 
+def test_solo(port):
+    a = Game(port, 81, "Solo", token="jeton%027d" % 81)
+    a.hello()  # le compte existe
+
+    def send(token, record, version=P.SOLO_VERSION):
+        a.sock.sendto(P.make_solo(token, record, version), a.server)
+        time.sleep(0.3)
+
+    def solo():
+        return db_one("SELECT solo_elo, solo_games, solo_wins, solo_draws, solo_losses, solo_peak FROM players"
+                      " WHERE token = %s", (hashlib.sha256(a.token.encode("ascii")).hexdigest(),))
+
+    check("compte neuf : pas d'Elo solo", solo() == (None, 0, 0, 0, 0, None))
+    send(a.token, (1032, 25, 14, 3, 8, 1100))
+    check("Elo solo enregistré", solo() == (1032, 25, 14, 3, 8, 1100))
+    send(a.token, (1050, 26, 15, 3, 8, 1000))
+    check("mis à jour, record jamais sous l'Elo", solo() == (1050, 26, 15, 3, 8, 1050))
+    send(a.token, (5, 2, 3, 0, 0, 5))
+    check("bilan incohérent ignoré", solo()[0] == 1050)
+    send(a.token, (900, 30, 15, 3, 8, 1100), version=99)
+    check("autre version du paquet ignorée", solo()[0] == 1050)
+    before = db_one("SELECT count(*) FROM players")[0]
+    send("jeton%027d" % 82, (700, 3, 1, 1, 1, 700))
+    check("jeton inconnu : pas de compte créé", db_one("SELECT count(*) FROM players")[0] == before)
+    a.sock.sendto(P.make_solo(a.token, (1, 1, 1, 0, 0, 1))[:40], a.server)
+    time.sleep(0.3)
+    check("paquet trop court ignoré", solo()[0] == 1050)
+    check("le serveur répond toujours", a.hello() is not None)
+
+
 def same_prefix_tokens(count):
     """count jetons dont les empreintes commencent par les mêmes store.TAG_MIN caractères."""
     seen = {}
@@ -1409,6 +1439,7 @@ for name, test, args in (("salons", test_rooms, []), ("silence", test_timeout, [
                          ("classé : jeu relancé", test_takeover, ["--takeover", "1"]),
                          ("comptes gardés", test_persist, []),
                          ("pseudo#tag unique", test_tags, []),
+                         ("Elo solo pour le site", test_solo, []),
                          ("salon privé enregistré", test_private, []),
                          ("spectateurs", test_spectators, ["--max-spectators", "2"]),
                          ("ligue en ligne", test_league, LEAGUE_ARGS),

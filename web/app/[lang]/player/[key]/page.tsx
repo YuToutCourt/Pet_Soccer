@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import BarList from "@/components/BarList";
 import EloChart from "@/components/charts/EloChart";
 import ResultDonut from "@/components/charts/ResultDonut";
-import { Delta, Empty, PageSkeleton, RankBadge, ResultTag, SectionTitle, StatTile, TeamLogo } from "@/components/ui";
+import { Delta, Empty, PageSkeleton, RankBadge, ResultTag, SectionTitle, SoloRank, StatTile, TeamLogo } from "@/components/ui";
 import { fmtAgo, fmtDate, KINDS, nextTier, nowSec, pct, SCHEMES, team, tierOf } from "@/lib/game";
 import { dict, href } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
@@ -140,6 +140,7 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
               <span className="chip" style={{ color: r.color, background: `${r.color}1f`, border: `1px solid ${r.color}55` }}>{tier.label}</span>
               <span className="font-display text-2xl tabular">{p.elo} <span className="text-base text-ink-dim">Elo</span></span>
               <span className="text-sm text-ink-dim">{t.of(rankPos, totalPlayers)}</span>
+              <span className="text-sm"><SoloRank elo={p.solo_elo} games={p.solo_games} lang={lang} size={22} withElo /></span>
             </div>
             <p className="mt-2 text-sm text-ink-muted">
               {t.joined(fmtDate(p.created, lang), fmtAgo(p.last_seen, now, lang))}

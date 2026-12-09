@@ -47,6 +47,8 @@ export interface LeaderRow {
   peak: number;
   last_seen: number;
   team: number | null;
+  solo_elo: number | null; // Elo contre l'IA envoyé par le jeu (PKT_SOLO), null s'il ne l'a jamais envoyé
+  solo_games: number;
 }
 
 export interface ServerStatus {
@@ -155,7 +157,7 @@ export async function getLeaderboard(query: string, elo: [number, number] | null
   const filter = query ? nameFilter(query) : sql``;
   const range = elo ? sql`AND p.elo >= ${elo[0]} AND p.elo < ${elo[1]}` : sql``;
   return sql<LeaderRow[]>`
-    SELECT p.id, p.pos, p.name, p.tag, p.elo, p.games, p.wins, p.draws, p.losses, p.peak,
+    SELECT p.id, p.pos, p.name, p.tag, p.elo, p.games, p.wins, p.draws, p.losses, p.peak, p.solo_elo, p.solo_games,
            extract(epoch FROM p.last_seen)::float8 AS last_seen,
            (SELECT mp.animal FROM match_players mp WHERE mp.player_id = p.id AND mp.animal IS NOT NULL
             GROUP BY mp.animal ORDER BY count(*) DESC LIMIT 1) AS team
@@ -271,12 +273,14 @@ export interface PlayerRow {
   peak: number;
   created: number;
   last_seen: number;
+  solo_elo: number | null;
+  solo_games: number;
 }
 
 export async function getPlayer(id: number) {
   const sql = db();
   const [p] = await sql<PlayerRow[]>`
-    SELECT id, name, tag, elo, games, wins, draws, losses, peak,
+    SELECT id, name, tag, elo, games, wins, draws, losses, peak, solo_elo, solo_games,
            extract(epoch FROM created)::float8 AS created, extract(epoch FROM last_seen)::float8 AS last_seen
     FROM players WHERE id = ${id}`;
   if (!p) return null;

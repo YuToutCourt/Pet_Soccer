@@ -215,12 +215,44 @@ class Server:
         session = lobby.hello(client_id, addr, name, mod_version, now, player, token, local_addr)
         self.send(self.info(session, seq), addr)
 
+    def solo(self, data, addr, now):
+        """PKT_SOLO : l'Elo contre l'IA d'un compte, pour le site. Sans session ni réponse ; une écriture dans la
+        base, donc à petite dose par adresse IP, comme les bonjours."""
+        if len(data) < P.LOBBY_MIN_SIZE or self.lobby.store is None:
+            return
+        if not self.packets.allow(addr[0], now) or not self.hellos.allow(addr[0], now):
+            self.refused += 1
+            return
+        try:
+            version, token, record = P.read_solo(data)
+        except (ValueError, struct.error):
+            return
+        if version != P.SOLO_VERSION:
+            return
+        elo, games, wins, draws, losses, peak = record
+        if not (0 <= elo <= 100000 and 0 <= wins and 0 <= draws and 0 <= losses and wins + draws + losses <= games
+                <= 1000000):
+            return
+        record = (elo, games, wins, draws, losses, max(peak, elo))
+        try:
+            known = self.lobby.store.set_solo(token, record)
+        except DatabaseError as e:
+            self.log("base : Elo solo non écrit : %s" % e)
+            return
+        if self.verbose:
+            self.log("Elo solo %d (%d matchs) depuis %s:%d%s" % (elo, games, addr[0], addr[1], "" if known else
+                                                                 ", compte inconnu"))
+
     def handle(self, data, addr, now):
         ptype = P.read_head(data)
         if ptype is None:
             return
         self.stats["recv"] += 1
         lobby = self.lobby
+
+        if ptype == P.PKT_SOLO:
+            self.solo(data, addr, now)
+            return
 
         if ptype in (P.PKT_INPUT, P.PKT_SNAP, P.PKT_BYE, P.PKT_PING, P.PKT_PONG):
             # Paquet de match : recopié tel quel à l'autre joueur du salon. En liaison directe les deux jeux se

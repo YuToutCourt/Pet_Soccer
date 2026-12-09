@@ -97,6 +97,7 @@ par l'état du salon : une perte se rattrape au paquet suivant.
 | 23 `TOP` | jeu → serveur | demande le classement (toutes les 5 s devant l'écran « en ligne », hors salon) |
 | 32 `INFO` | serveur → jeu | réponse à chacun : code du salon, rôle, nombre de joueurs, nom de l'autre, refus d'entrée ; puis file d'attente, salon classé, Elo du joueur et de l'autre, joueurs connectés, issue du dernier match classé ; clé du salon et adresses de l'autre joueur (liaison directe) ; écart d'Elo accepté dans la file ; secret de session |
 | 33 `PEER` | serveur → jeu | le `STATE` de l'autre joueur, recopié tel quel |
+| 30 `SOLO` | jeu → serveur | hors salon : jeton du compte et Elo contre l'IA du profil, pour le site (`ModSoloRank`, `notes/elo.md`). Pas de réponse. |
 | 34 `RANKS` | serveur → jeu | les 8 premiers du classement (nom, Elo, victoires, nuls, défaites), le rang du joueur, le nombre de classés |
 | 1, 2, 3 | les deux sens | paquets du match (`ModNet`), recopiés tels quels |
 | 4 `PUNCH` | jeu → jeu | sonde de la liaison directe. Ne passe jamais par le serveur. |

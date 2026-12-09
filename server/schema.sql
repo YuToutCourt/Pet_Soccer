@@ -40,6 +40,16 @@ BEGIN
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS players_name_tag ON players (lower(name), tag);
 
+-- Elo contre l'IA (solo) du profil lié à ce compte, tel que le jeu le calcule (elo.dat, PKT_SOLO) : affiché en petit
+-- à côté du rang en ligne sur le site. Rien n'est vérifié. solo_elo NULL : le jeu ne l'a jamais envoyé.
+ALTER TABLE players ADD COLUMN IF NOT EXISTS solo_elo integer;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS solo_games integer NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS solo_wins integer NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS solo_draws integer NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS solo_losses integer NOT NULL DEFAULT 0;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS solo_peak integer;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS solo_updated timestamptz;
+
 -- Pseudos portés par chaque compte
 CREATE TABLE IF NOT EXISTS player_names (
     player_id integer NOT NULL REFERENCES players (id) ON DELETE CASCADE,

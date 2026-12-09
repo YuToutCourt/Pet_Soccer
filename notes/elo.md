@@ -86,5 +86,15 @@ correspondance par morceaux 600→0, 750→200 … 1800→1600, 2000→1800 (−
     `ModElo.SetBadge` change la texture ; pour masquer, alpha de texture à 0 (`SetVisible(false)` serait annulé par le `Show()` du menu).
 - Log : `[mod] Elo <profil> : match 3-2 contre IA niveau 10 (1800) -> 446 (+46)`.
 
+## Rang solo sur le site (`ModSoloRank`)
+- Le site montre en petit, à côté du rang en ligne, le rang solo (cet Elo contre l'IA) : en-tête du profil et ligne du
+  classement (`SoloRank` dans `web/components/Badges.tsx`, colonnes `players.solo_*`).
+- Le jeu l'envoie au serveur (paquet `PKT_SOLO` = 30, sans salon ni réponse, trois envois UDP dans un fil à part) au
+  menu principal (lancement, retour, changement de profil) et après chaque match classé, seulement s'il a changé
+  depuis le dernier envoi et seulement si le profil a déjà un compte en ligne (`online.dat`, rien n'est créé).
+- Choix de l'utilisateur (2026-12-09) : pas d'anti-triche pour le solo. Le serveur croit le jeu (`elo.dat` modifié,
+  code `LN`…) ; il vérifie seulement que le bilan se tient (victoires + nuls + défaites ≤ matchs).
+- Pas de nouvelle version du dialogue ni du mod : un ancien serveur ignore le paquet 30, un ancien jeu ne l'envoie pas.
+
 ## Plus tard
 - Elo entre humains (multi local / en ligne).

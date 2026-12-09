@@ -355,6 +355,19 @@ class Store:
                           [r["key"]] + [values[k] for k in self._LIVE_COLUMNS])
         self.db.transaction(body)
 
+    # --- Elo solo (contre l'IA), envoyé par le jeu pour le site ---
+
+    def set_solo(self, token, record):
+        """Elo solo du compte de ce jeton (record : elo, matchs, victoires, nuls, défaites, record). Le jeu le
+        calcule seul et on le croit. Ne crée pas de compte. Vrai si le compte existe."""
+        if not valid_token(token):
+            return False
+        digest = hashlib.sha256(token.encode("ascii")).hexdigest()
+        row = self.db.one(
+            "UPDATE players SET solo_elo = %s, solo_games = %s, solo_wins = %s, solo_draws = %s, solo_losses = %s,"
+            " solo_peak = %s, solo_updated = now() WHERE token = %s RETURNING id", tuple(record) + (digest,))
+        return row is not None
+
     # --- classement : les joueurs qui ont au moins un match classé ---
 
     def top(self, count):
