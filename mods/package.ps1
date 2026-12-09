@@ -47,12 +47,26 @@ if ($Server -and $Server -notmatch '^[A-Za-z0-9.\-]+$') { throw "« $Server » n
 if ($Vps -and -not $Setup) { throw '-Vps envoie l''installeur : il faut aussi -Setup.' }
 if ($Setup -and -not $Server) { throw '-Setup demande -Server : l''installeur en un seul fichier ne demande pas l''adresse au joueur.' }
 
+# Garde-fou : le paquet est compilé depuis le disque, pas depuis git. Le code des vidéos (branche videos :
+# ModRace, ModShots, RaceMode...) ne doit jamais partir dans une version publiée.
+$branch = (& git -C $Root rev-parse --abbrev-ref HEAD).Trim()
+if ($branch -ne 'master') { throw "Branche « $branch » : le paquet se fait depuis master (git checkout master)." }
+$dirty = @(& git -C $Root status --porcelain --untracked-files=all -- mods/java)
+if ($dirty.Count -gt 0) {
+    throw "mods\java a des fichiers modifiés ou non commités : commite-les sur master ou range-les (branche videos).`n$($dirty -join "`n")"
+}
+
 if (-not $NoBuild) {
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Le build a échoué (jeu ouvert ?) : lance mods\build.ps1 pour voir pourquoi.' }
 }
 $classFiles = @(Get-ChildItem $Classes -Filter *.class -File -ErrorAction SilentlyContinue)
 if ($classFiles.Count -eq 0) { throw 'build\classes est vide : lance d''abord mods\build.ps1.' }
+# Avec -NoBuild, build\classes peut venir d'un build fait sur la branche videos : une classe Mod* sans source
+# dans mods\java (ModRace, ModShots...) le trahit.
+$orphans = @($classFiles | ForEach-Object { ($_.BaseName -split '\$')[0] } | Sort-Object -Unique |
+    Where-Object { $_ -like 'Mod*' -and -not (Test-Path (Join-Path $PSScriptRoot "java\$_.java")) })
+if ($orphans.Count -gt 0) { throw "build\classes contient $($orphans -join ', ') sans source sur master : relance sans -NoBuild." }
 
 if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $Out 'classes'), (Join-Path $Out 'data') | Out-Null
