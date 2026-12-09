@@ -193,8 +193,8 @@ séparés. Un salon privé à code ne compte jamais pour l'Elo.
 
 ### Elo
 
-Formule de `ModElo` (contre l'IA), recopiée dans `store.elo_delta` : 400 au départ (jamais sous 0), K = 48 pendant les 10 premiers
-matchs puis 32, écart de buts x1 / x1,5 / (11 + écart) / 8. Chacun gagne ou perd selon l'Elo de l'autre.
+Formule de `ModElo` (contre l'IA), recopiée dans `store.elo_delta` : 400 au départ (jamais sous 0), K = 32, ou 48 pendant les 10
+premiers matchs quand le joueur gagne des points (les pertes restent à 32, en multi seulement : pas en solo), écart de buts x1 / x1,5 / (11 + écart) / 8. Chacun gagne ou perd selon l'Elo de l'autre.
 Seuls les joueurs avec au moins un match classé sont dans le classement.
 
 Échelle v2 (mod 1.7) : avant, le départ était à 1000. `server/migrate_elo_v2.sql` retire 600 à tous les Elo de la base

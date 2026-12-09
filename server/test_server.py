@@ -434,12 +434,12 @@ def test_ranked(port):
     info = host.report(501, P.MATCH_FINISHED, 2, 1)
     check("un seul jeu annonce la fin : rien n'est compté", info["result"]["outcome"] == P.RESULT_NONE and info["elo"] == 400)
     info = guest.report(501, P.MATCH_FINISHED, 2, 1)
-    check("les deux jeux annoncent 2-1 : le perdant passe à 376",
-          info["result"] == dict(match=501, outcome=P.RESULT_RATED, how=P.HOW_PLAYED, delta=-24) and info["elo"] == 376)
+    check("les deux jeux annoncent 2-1 : le perdant passe à 384 (pas de bonus de placement sur une perte)",
+          info["result"] == dict(match=501, outcome=P.RESULT_RATED, how=P.HOW_PLAYED, delta=-16) and info["elo"] == 384)
     info = host.report(501, P.MATCH_FINISHED, 2, 1)
     check("le vainqueur passe à 424", info["result"]["delta"] == 24 and info["elo"] == 424 and info["games"] == 1)
     info = guest.report(501, P.MATCH_FINISHED, 2, 1)
-    check("le même match annoncé de nouveau n'est pas recompté", info["elo"] == 376 and info["games"] == 1)
+    check("le même match annoncé de nouveau n'est pas recompté", info["elo"] == 384 and info["games"] == 1)
 
     ranks = c.top()
     check("classement : le vainqueur devant, 2 joueurs classés", ranks["total"] == 2 and len(ranks["rows"]) == 2

@@ -41,7 +41,8 @@ def elo_delta(elo, games, opponent_elo, goals_for, goals_against):
     # écart de buts : x1 jusqu'à 1 but, x1,5 à 2 buts, puis (11 + écart) / 8
     margin = abs(goals_for - goals_against)
     margin_mul = 1.0 if margin <= 1 else (1.5 if margin == 2 else (11.0 + margin) / 8.0)
-    k = PLACEMENT_K if games < PLACEMENT_GAMES else ELO_K
+    # placement : le K plus grand ne joue que sur les gains, les pertes restent au K normal
+    k = PLACEMENT_K if games < PLACEMENT_GAMES and score > expected else ELO_K
     return int(math.floor(k * margin_mul * (score - expected) + 0.5))
 
 
