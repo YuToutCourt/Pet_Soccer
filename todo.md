@@ -1,6 +1,5 @@
 ## BUG
  
-bug sur nvidia (tmp fix)
 
 ## MODIFICATION
 
