@@ -1,17 +1,21 @@
 ## Pet Soccer Online
 
-### Nouveau dans la 2.3
+### Corrigé dans la 2.4
 
-- **Ton rang solo sur le site.** Ton rang contre l'IA s'affiche maintenant en petit à côté de ton rang en ligne,
-  sur ton profil et dans le classement. Le jeu l'envoie au serveur au menu principal et après chaque match
-  classé contre l'IA.
-- Il faut être allé au moins une fois sur l'écran « en ligne » avec ce profil. Sans Internet, rien ne change :
-  ton rang sera envoyé la prochaine fois.
+- **Les arrêts du gardien sont tous comptés.** Quand le gardien repoussait le ballon (parade), l'arrêt ne
+  comptait pas dans les stats de fin de match : seuls les ballons captés ou qui touchaient le gardien comptaient.
+  Ces ballons repoussés comptaient à la place comme « Ballons récupérés » pour son équipe.
+
+### Équilibrage
+
+- Comme tous les arrêts, une parade compte maintenant pour la jauge SUPER : une lettre pour l'équipe du gardien
+  tous les X arrêts, et un tir cadré pour le tireur. Les supers arrivent un peu plus vite dans les matchs
+  avec beaucoup de tirs.
 
 ### À savoir
 
-- La 2.3 joue en ligne avec la 2.2, la 2.1 et la 2.0. La mise à jour reste automatique au prochain lancement
-  par le raccourci « Pet Soccer (mod) ».
+- La 2.4 joue en ligne avec la 2.3, la 2.2, la 2.1 et la 2.0. La mise à jour reste automatique au prochain
+  lancement par le raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 

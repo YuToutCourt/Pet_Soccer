@@ -252,6 +252,14 @@ class ModStats {
       }
    }
 
+   // [mod] AIFootBaller.BumpDefenceBall : parade du gardien. Le jeu renvoie le ballon par code (ni collision ni
+   // ChangePossesor), donc ni OnTouch ni OnPossession ne voyaient ces arrêts
+   static void OnKeeperBump(AIFootBaller cGK) {
+      if (m_cShotTeam != null && cGK.m_cTeam != m_cShotTeam && IsPlaying()) {
+         AddSave(cGK.m_cTeam);
+      }
+   }
+
    // AIMatch.ChangePossesor : un joueur prend le ballon
    static void OnPossession(AIFootBaller cFB) {
       Team cTeam = cFB.m_cTeam;

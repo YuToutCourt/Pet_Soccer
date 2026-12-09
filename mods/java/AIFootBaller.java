@@ -1021,6 +1021,7 @@ public class AIFootBaller extends FootBaller {
 
    void BumpDefenceBall() {
       if (this.m_cDefence != null) {
+         ModStats.OnKeeperBump(this); // [mod] parade : le ballon est renvoyé sans contact ni prise de balle
          GameField.m_cBall.m_cCurOwner = this;
          Vector vForward;
          if (super.m_nTeam == 0) {
