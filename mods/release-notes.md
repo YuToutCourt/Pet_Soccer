@@ -1,17 +1,18 @@
 ## Pet Soccer Online
 
-### Corrigé dans la 2.7
+### Corrigé dans la 2.8
 
-- **Plus de buts en trop sur la carte des tirs.** Quand le gardien arrêtait un tir et qu'un attaquant marquait
-  sur la reprise dans les 2 secondes, le tir arrêté comptait lui aussi comme un but : la carte des tirs du site
-  montrait un but de plus que le score (par exemple 3 buts pour un 2-0).
-- Dans ce cas, l'arrêt du gardien était aussi retiré de ses stats. Il compte maintenant.
+- **Chaque but est sur la carte des tirs.** Un but marqué d'une frappe que le jeu ne compte pas comme un tir
+  (ballon poussé dans le but après un arrêt du gardien, par exemple) n'avait pas de point sur la carte des tirs
+  du site. Il a maintenant son point « but », à l'endroit de la frappe.
+- Rappel de la 2.7 : un tir arrêté suivi d'un but sur la reprise ne compte plus deux fois comme un but, et l'arrêt
+  du gardien reste dans ses stats.
 
 ### À savoir
 
-- La 2.7 joue en ligne avec la 2.6 et la 2.5 : la mise à jour n'est pas obligatoire pour jouer en ligne, mais
-  elle reste automatique au prochain lancement par le raccourci « Pet Soccer (mod) ». Les stats d'un match en
-  ligne viennent du jeu de l'hôte : la correction s'applique quand l'hôte a la 2.7.
+- La 2.8 joue en ligne avec la 2.7, la 2.6 et la 2.5 : la mise à jour n'est pas obligatoire pour jouer en ligne,
+  mais elle reste automatique au prochain lancement par le raccourci « Pet Soccer (mod) ». Les stats d'un match en
+  ligne viennent du jeu de l'hôte : la correction s'applique quand l'hôte a la 2.8.
 
 ### Nouveau joueur : installer
 

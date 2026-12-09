@@ -131,6 +131,8 @@ class ModStats {
    private static Hashtable m_tPlayerStats = new Hashtable(); // AIFootBaller -> PlayerStats
    private static Shot m_cOpenShot = null; // dernier tir, issue pas encore connue
    private static Shot m_cSavedShot = null; // tir du dernier arrêt : redevient un but si l'arrêt est annulé
+   private static float m_fKickDepth = 0.0F; // position de m_cLastKicker quand il a frappé (but sans tir compté)
+   private static float m_fKickLateral = 0.5F;
    private static float m_fLastSample = -1.0F;
    private static boolean m_bSampleGap = true; // jeu arrêté depuis le dernier relevé : la distance repart de là
 
@@ -222,6 +224,9 @@ class ModStats {
    static void OnKick(AIFootBaller cFB) {
       if (cFB != null && !GameField.m_cBall.IsReplaying()) {
          m_cLastKicker = cFB;
+         Vector v = cFB.GetPosition();
+         m_fKickDepth = ModTactics.Clamp(ModTactics.Depth(cFB.m_nTeam, v), 0.0F, 1.0F);
+         m_fKickLateral = ModTactics.LateralOf(v);
       }
    }
 
@@ -308,15 +313,18 @@ class ModStats {
    static void OnGoal(AIMatch cMatch, int nTeam) {
       Team cScoring = cMatch.GetTeam(nTeam);
       float fTime = GetTime();
+      boolean bOnMap = false; // un tir de la carte devient ce but
       if (m_cLastSave != null && m_cLastSave != Get(cScoring) && fTime - m_fLastSaveTime < _SAVE_CANCEL_TIME) {
          m_cLastSave.m_nSaves--;
          if (m_cSavedShot != null && m_cSavedShot.m_cTeam == cScoring) {
             m_cSavedShot.m_nResult = _SHOT_GOAL; // ballon repoussé dans le but : l'arrêt ne compte pas
+            bOnMap = true;
          }
       }
 
       if (m_cOpenShot != null && m_cOpenShot.m_cTeam == cScoring) {
          m_cOpenShot.m_nResult = _SHOT_GOAL;
+         bOnMap = true;
          // [mod] tir cadré (but) ; un tir arrêté puis repoussé dans le but a déjà compté à l'arrêt (m_cOpenShot à null)
          OnShotOnTarget(m_cOpenShot);
       }
@@ -337,6 +345,23 @@ class ModStats {
       }
 
       Get(cScoring).m_vGoals.addElement(g);
+      if (!bOnMap && m_cLastKicker != null && !g.m_bOwnGoal) {
+         // [mod] but sur une frappe que le jeu ne compte pas comme un tir (ballon poussé dans le but après un arrêt,
+         // reprise) : un point « but » à l'endroit de la frappe, pour que la carte des tirs ait autant de buts que
+         // le score (match 22 : but de la 22e absent). Ni le nombre de tirs ni la jauge SUPER ne changent.
+         Shot s = new Shot();
+         s.m_cTeam = cScoring;
+         s.m_nMinute = g.m_nMinute;
+         s.m_nNumber = g.m_nNumber;
+         s.m_fDepth = m_fKickDepth;
+         s.m_fLateral = m_fKickLateral;
+         s.m_nResult = _SHOT_GOAL;
+         TeamStats t = Get(cScoring);
+         if (t.m_vShots.size() < _MAX_SHOTS) {
+            t.m_vShots.addElement(s);
+         }
+      }
+
       TeamStats o = Get(cMatch.GetTeam(1 - nTeam));
       o.m_nMaxDeficit = Math.max(o.m_nMaxDeficit, Get(cScoring).m_vGoals.size() - o.m_vGoals.size());
       GameObject.CrashLog("[mod] stats : but de " + cScoring.m_sName + " (" + GetPlayerName(g.m_nAnimal, g.m_nNumber)
