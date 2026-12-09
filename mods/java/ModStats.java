@@ -57,7 +57,8 @@ class ModStats {
    static final float _SAMPLE_STEP = 0.25F; // secondes de match entre deux relevés des positions
    static final float _MAX_STEP = 0.06F; // déplacement entre deux relevés au-delà duquel c'est un replacement (pas compté)
    static final int _MAX_GOALS = 30;
-   static final int _MAX_SHOTS = 30; // par équipe, dans le paquet
+   static final int _MAX_SHOTS = 255; // par équipe, en mémoire (n tient sur un octet) ; le paquet en garde ce qui tient
+   static final int _MAX_BYTES = 1380; // corps de PKT_MATCH_STATS : avec l'en-tête, sous 1 400 octets (pas de fragmentation)
    static final int _MAX_SUPERS = 20;
    static final int _SHOT_MISSED = 0; // issues d'un tir (protocol.SHOT_*)
    static final int _SHOT_GOAL = 1;
@@ -441,6 +442,24 @@ class ModStats {
       b.put((byte)_HEAT_D);
       b.put((byte)_HEAT_L);
       float fLength = GameField.fLineEnd > 0.0F ? GameField.fLineEnd : 1.0F;
+      // tirs envoyés : tous s'ils tiennent dans le paquet (avant, les 30 premiers seulement : le 3e but d'un 3-0 à
+      // 38 tirs manquait sur la carte des tirs) ; sinon la place libre partagée entre les deux équipes
+      Team cHostTeam = cMatch.GetTeam(nHost);
+      Team cGuestTeam = cMatch.GetTeam(1 - nHost);
+      int nFree = Math.max(0, (_MAX_BYTES - 7 - TeamBytes(cHostTeam) - TeamBytes(cGuestTeam)) / 5);
+      int nHostShots = Get(cHostTeam).m_vShots.size();
+      int nGuestShots = Get(cGuestTeam).m_vShots.size();
+      if (nHostShots + nGuestShots > nFree) {
+         int nHalf = nFree / 2;
+         if (nHostShots <= nHalf) {
+            nGuestShots = nFree - nHostShots;
+         } else if (nGuestShots <= nFree - nHalf) {
+            nHostShots = nFree - nGuestShots;
+         } else {
+            nHostShots = nHalf;
+            nGuestShots = nFree - nHalf;
+         }
+      }
 
       for (int k = 0; k < 2; k++) {
          int nIndex = k == 0 ? nHost : 1 - nHost;
@@ -474,11 +493,12 @@ class ModStats {
             b.put((byte)Clip(s[1], 255));
          }
 
-         n = t.m_vShots.size();
+         java.util.Vector vShots = PickShots(t.m_vShots, k == 0 ? nHostShots : nGuestShots);
+         n = vShots.size();
          b.put((byte)n);
 
          for (int i = 0; i < n; i++) {
-            Shot s = (Shot)t.m_vShots.elementAt(i);
+            Shot s = (Shot)vShots.elementAt(i);
             b.put((byte)Clip(s.m_nMinute, 255));
             b.put((byte)Math.max(-1, Math.min(127, s.m_nNumber)));
             b.put((byte)Clip(Math.round(s.m_fDepth * 255.0F), 255));
@@ -486,15 +506,7 @@ class ModStats {
             b.put((byte)s.m_nResult);
          }
 
-         java.util.Vector vPlayers = new java.util.Vector();
-
-         for (int i = 0; i < cTeam.m_vFootBallers.size(); i++) {
-            AIFootBaller cFB = (AIFootBaller)cTeam.m_vFootBallers.elementAt(i);
-            if (!cFB.IsReferee() && GetListIndex(cFB) >= 0) {
-               vPlayers.addElement(cFB);
-            }
-         }
-
+         java.util.Vector vPlayers = StatsPlayers(cTeam);
          b.put((byte)vPlayers.size());
 
          for (int i = 0; i < vPlayers.size(); i++) {
@@ -520,6 +532,62 @@ class ModStats {
    }
 
    // heatmap ramenée à 0..255 : la case la plus fréquentée vaut 255
+   // joueurs d'une équipe dans PKT_MATCH_STATS
+   private static java.util.Vector StatsPlayers(Team cTeam) {
+      java.util.Vector vPlayers = new java.util.Vector();
+
+      for (int i = 0; i < cTeam.m_vFootBallers.size(); i++) {
+         AIFootBaller cFB = (AIFootBaller)cTeam.m_vFootBallers.elementAt(i);
+         if (!cFB.IsReferee() && GetListIndex(cFB) >= 0) {
+            vPlayers.addElement(cFB);
+         }
+      }
+
+      return vPlayers;
+   }
+
+   // taille d'une équipe dans PKT_MATCH_STATS, sans les tirs (5 octets chacun) : voir PutMatchStats
+   private static int TeamBytes(Team cTeam) {
+      TeamStats t = Get(cTeam);
+      return 18 + 1 + 3 * Math.min(t.m_vGoals.size(), _MAX_GOALS) + 1 + 2 * t.m_vSupers.size() + 1
+         + 1 + 11 * StatsPlayers(cTeam).size() + 2 * _HEAT_D * _HEAT_L;
+   }
+
+   // au plus n tirs, dans l'ordre du match : les buts d'abord, puis les autres tirs du début du match
+   static java.util.Vector PickShots(java.util.Vector vShots, int n) {
+      n = Math.min(n, 255);
+      if (vShots.size() <= n) {
+         return vShots;
+      }
+
+      boolean[] tKeep = new boolean[vShots.size()];
+      int nKept = 0;
+
+      for (int i = 0; i < vShots.size() && nKept < n; i++) {
+         if (((Shot)vShots.elementAt(i)).m_nResult == _SHOT_GOAL) {
+            tKeep[i] = true;
+            nKept++;
+         }
+      }
+
+      for (int i = 0; i < vShots.size() && nKept < n; i++) {
+         if (!tKeep[i]) {
+            tKeep[i] = true;
+            nKept++;
+         }
+      }
+
+      java.util.Vector vOut = new java.util.Vector();
+
+      for (int i = 0; i < vShots.size(); i++) {
+         if (tKeep[i]) {
+            vOut.addElement(vShots.elementAt(i));
+         }
+      }
+
+      return vOut;
+   }
+
    private static void PutHeat(java.nio.ByteBuffer b, int[] tHeat) {
       int nMax = 0;
 
