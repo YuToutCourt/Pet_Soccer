@@ -21,13 +21,21 @@ const SOLO_TITLE: Record<Lang, (rank: string, elo: number, games: number) => str
   pl: (r, e, g) => `Ranga solo, przeciwko SI: ${r} (${e} Elo, ${g} meczów)`,
 };
 
-/** Rang solo (Elo contre l'IA, envoyé par le jeu) en petit, à côté du rang en ligne. Rien s'il n'a pas de match solo. */
-export function SoloRank({ elo, games, lang, size = 16, withElo = false }: { elo: number | null; games: number; lang: Lang; size?: number; withElo?: boolean }) {
+const ONLINE_TITLE: Record<Lang, (rank: string, elo: number, games: number) => string> = {
+  fr: (r, e, g) => `Rang en ligne, en classé : ${r} (${e} Elo, ${g} matchs)`,
+  en: (r, e, g) => `Online rank, in ranked: ${r} (${e} Elo, ${g} matches)`,
+  pl: (r, e, g) => `Ranga online, w rankingu: ${r} (${e} Elo, ${g} meczów)`,
+};
+const ONLINE_LABEL: Record<Lang, string> = { fr: "Classé", en: "Ranked", pl: "Ranking" };
+
+/** Rang solo (Elo contre l'IA, envoyé par le jeu) en petit, à côté du rang en ligne. Rien s'il n'a pas de match solo.
+ *  online : l'inverse, le rang en ligne en petit dans le classement solo. */
+export function SoloRank({ elo, games, lang, size = 16, withElo = false, online = false }: { elo: number | null; games: number; lang: Lang; size?: number; withElo?: boolean; online?: boolean }) {
   if (elo == null || games <= 0) return null;
   const t = tierOf(elo, lang);
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap align-middle" title={SOLO_TITLE[lang](t.label, elo, games)}>
-      <span className="text-[0.65rem] font-bold uppercase tracking-wide text-ink-muted">Solo</span>
+    <span className="inline-flex items-center gap-1 whitespace-nowrap align-middle" title={(online ? ONLINE_TITLE : SOLO_TITLE)[lang](t.label, elo, games)}>
+      <span className="text-[0.65rem] font-bold uppercase tracking-wide text-ink-muted">{online ? ONLINE_LABEL[lang] : "Solo"}</span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`/img/ranks/${t.badge}`} alt="" width={size} height={size} className="rounded-full" style={{ width: size, height: size }} />
       <span style={{ color: t.rank.color }}>{t.label}</span>

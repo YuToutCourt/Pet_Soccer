@@ -49,9 +49,11 @@ export interface LeaderRow {
   peak: number;
   last_seen: number;
   team: number | null;
-  solo_elo: number | null; // Elo contre l'IA envoyé par le jeu (PKT_SOLO), null s'il ne l'a jamais envoyé
-  solo_games: number;
-  streak: number; // victoires d'affilée en cours (matchs classés)
+  // l'autre classement, montré en petit : Elo solo (contre l'IA, envoyé par le jeu, PKT_SOLO) dans le classement
+  // en ligne, Elo en ligne dans le classement solo ; null s'il n'y en a pas
+  alt_elo: number | null;
+  alt_games: number;
+  streak: number; // victoires d'affilée en cours (matchs classés), 0 dans le classement solo
 }
 
 export interface ServerStatus {
@@ -156,25 +158,42 @@ export async function getTotals() {
   return row;
 }
 
-/** elo : [min, max[ d'un rang, null = tous. */
-export async function getLeaderboard(query: string, elo: [number, number] | null = null, limit = 200): Promise<LeaderRow[]> {
+/** elo : [min, max[ d'un rang, null = tous. solo : classement par Elo solo (contre l'IA) des joueurs qui ont au moins un match solo. */
+export async function getLeaderboard(query: string, elo: [number, number] | null = null, limit = 200, solo = false): Promise<LeaderRow[]> {
   const sql = db();
   const filter = query ? nameFilter(query) : sql``;
+  const team = sql`(SELECT mp.animal FROM match_players mp WHERE mp.player_id = p.id AND mp.animal IS NOT NULL
+            GROUP BY mp.animal ORDER BY count(*) DESC LIMIT 1) AS team`;
+  if (solo) {
+    const range = elo ? sql`AND p.solo_elo >= ${elo[0]} AND p.solo_elo < ${elo[1]}` : sql``;
+    return sql<LeaderRow[]>`
+      SELECT p.id, p.pos, p.name, p.tag, p.solo_elo AS elo, p.solo_games AS games, p.solo_wins AS wins, p.solo_draws AS draws,
+             p.solo_losses AS losses, greatest(p.solo_peak, p.solo_elo) AS peak,
+             CASE WHEN p.games > 0 THEN p.elo END AS alt_elo, p.games AS alt_games,
+             extract(epoch FROM p.last_seen)::float8 AS last_seen, ${team}, 0 AS streak
+      FROM (SELECT *, (row_number() OVER (ORDER BY solo_elo DESC, solo_games DESC, id))::int AS pos
+            FROM players WHERE solo_games > 0 AND solo_elo IS NOT NULL) p
+      WHERE true ${filter} ${range}
+      ORDER BY p.pos LIMIT ${limit}`;
+  }
   const range = elo ? sql`AND p.elo >= ${elo[0]} AND p.elo < ${elo[1]}` : sql``;
   return sql<LeaderRow[]>`
-    SELECT p.id, p.pos, p.name, p.tag, p.elo, p.games, p.wins, p.draws, p.losses, p.peak, p.solo_elo, p.solo_games,
-           extract(epoch FROM p.last_seen)::float8 AS last_seen,
-           (SELECT mp.animal FROM match_players mp WHERE mp.player_id = p.id AND mp.animal IS NOT NULL
-            GROUP BY mp.animal ORDER BY count(*) DESC LIMIT 1) AS team,
+    SELECT p.id, p.pos, p.name, p.tag, p.elo, p.games, p.wins, p.draws, p.losses, p.peak,
+           CASE WHEN p.solo_games > 0 THEN p.solo_elo END AS alt_elo, p.solo_games AS alt_games,
+           extract(epoch FROM p.last_seen)::float8 AS last_seen, ${team},
            ${currentStreak()} AS streak
     FROM (SELECT *, (row_number() OVER (ORDER BY elo DESC, games DESC, id))::int AS pos FROM players WHERE games > 0) p
     WHERE true ${filter} ${range}
     ORDER BY p.pos LIMIT ${limit}`;
 }
 
-/** Nombre de joueurs classés dans chaque rang (clé : nom du rang). */
-export async function getRankCounts(): Promise<Record<string, number>> {
-  const rows = await db()<{ elo: number; n: number }[]>`SELECT elo, count(*)::int AS n FROM players WHERE games > 0 GROUP BY elo`;
+/** Nombre de joueurs classés dans chaque rang (clé : nom du rang), en ligne ou en solo. */
+export async function getRankCounts(solo = false): Promise<Record<string, number>> {
+  const sql = db();
+  const rows = solo
+    ? await sql<{ elo: number; n: number }[]>`
+        SELECT solo_elo AS elo, count(*)::int AS n FROM players WHERE solo_games > 0 AND solo_elo IS NOT NULL GROUP BY solo_elo`
+    : await sql<{ elo: number; n: number }[]>`SELECT elo, count(*)::int AS n FROM players WHERE games > 0 GROUP BY elo`;
   const out: Record<string, number> = Object.fromEntries(RANKS.map((r) => [r.name, 0]));
   for (const r of rows) out[rankOf(r.elo).name] += r.n;
   return out;

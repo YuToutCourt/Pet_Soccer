@@ -16,6 +16,11 @@ const T = dict(
   {
     title: "Classement Elo",
     sub: "Les matchs classés en partie rapide font monter ou descendre ton Elo.",
+    soloTitle: "Classement solo",
+    soloSub: "L'Elo contre l'IA, gagné dans le jeu hors ligne. Tous les joueurs qui ont joué au moins un match solo.",
+    modes: { ranked: "Classé", solo: "Solo" },
+    modeNav: "Type de classement",
+    emptySolo: "Aucun joueur avec un rang solo pour le moment.",
     filter: "Filtrer par rang",
     all: "Tous",
     players: { one: "joueur", other: "joueurs" } as PluralForms,
@@ -36,6 +41,11 @@ const T = dict(
     en: {
       title: "Elo ladder",
       sub: "Ranked quick matches make your Elo go up or down.",
+      soloTitle: "Solo ladder",
+      soloSub: "Elo against the AI, earned in the offline game. Every player with at least one solo match.",
+      modes: { ranked: "Ranked", solo: "Solo" },
+      modeNav: "Ladder type",
+      emptySolo: "No players with a solo rank yet.",
       filter: "Filter by rank",
       all: "All",
       players: { one: "player", other: "players" } as PluralForms,
@@ -55,6 +65,11 @@ const T = dict(
     pl: {
       title: "Ranking Elo",
       sub: "Mecze rankingowe w szybkiej grze podnoszą albo obniżają twoje Elo.",
+      soloTitle: "Ranking solo",
+      soloSub: "Elo przeciwko SI, zdobywane w grze offline. Wszyscy gracze, którzy rozegrali choć jeden mecz solo.",
+      modes: { ranked: "Ranking", solo: "Solo" },
+      modeNav: "Rodzaj rankingu",
+      emptySolo: "Na razie brak graczy z rangą solo.",
       filter: "Filtruj według rangi",
       all: "Wszyscy",
       players: { one: "gracz", few: "graczy", many: "graczy", other: "gracza" },
@@ -74,24 +89,53 @@ const T = dict(
   },
 );
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: T[await getLang()].title };
+function isSolo(sp: Record<string, string | string[] | undefined>) {
+  return sp.mode === "solo";
+}
+
+export async function generateMetadata({ searchParams }: PageProps<"/[lang]/classement">): Promise<Metadata> {
+  const t = T[await getLang()];
+  return { title: isSolo(await searchParams) ? t.soloTitle : t.title };
 }
 
 export default async function Page({ searchParams }: PageProps<"/[lang]/classement">) {
-  const t = T[await getLang()];
+  const lang = await getLang();
+  const t = T[lang];
+  const sp = await searchParams;
+  const solo = isSolo(sp);
+  const query = (typeof sp.q === "string" ? sp.q : "").trim();
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="title-game text-4xl">{t.title}</h1>
-          <p className="mt-1 text-ink-dim">{t.sub}</p>
+          <h1 className="title-game text-4xl">{solo ? t.soloTitle : t.title}</h1>
+          <p className="mt-1 text-ink-dim">{solo ? t.soloSub : t.sub}</p>
         </div>
+        <ModeTabs lang={lang} query={query} solo={solo} />
       </div>
-      <Suspense fallback={<PageSkeleton />}>
+      <Suspense key={solo ? "solo" : "ranked"} fallback={<PageSkeleton />}>
         <Leaderboard searchParams={searchParams} />
       </Suspense>
     </div>
+  );
+}
+
+/** Onglets Classé / Solo. Le filtre de rang est oublié en changeant : les rangs n'ont pas les mêmes joueurs. */
+function ModeTabs({ lang, query, solo }: { lang: Lang; query: string; solo: boolean }) {
+  const t = T[lang];
+  return (
+    <nav aria-label={t.modeNav} className="flex rounded-full border border-line bg-black/30 p-1">
+      {([false, true] as const).map((s) => (
+        <Link
+          key={String(s)}
+          href={href(lang, query, null, s)}
+          aria-current={s === solo ? "page" : undefined}
+          className={`rounded-full px-4 py-1.5 text-sm font-extrabold transition ${s === solo ? "bg-gold-300 text-black" : "text-ink-dim hover:text-ink"}`}
+        >
+          {s ? t.modes.solo : t.modes.ranked}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -101,8 +145,9 @@ function rankRange(r: Rank): [number, number] {
   return [r.min, i > 0 ? RANKS[i - 1].min : 2147483647];
 }
 
-function href(lang: Lang, query: string, rank: string | null) {
+function href(lang: Lang, query: string, rank: string | null, solo: boolean) {
   const p = new URLSearchParams();
+  if (solo) p.set("mode", "solo");
   if (query) p.set("q", query);
   if (rank) p.set("rang", rank);
   const s = p.toString();
@@ -111,12 +156,12 @@ function href(lang: Lang, query: string, rank: string | null) {
 }
 
 /** Filtre par rang : une pastille par rang, du plus bas au plus haut, avec son nombre de joueurs. */
-function RankFilter({ lang, query, current, counts }: { lang: Lang; query: string; current: Rank | null; counts: Record<string, number> }) {
+function RankFilter({ lang, query, current, counts, solo }: { lang: Lang; query: string; current: Rank | null; counts: Record<string, number>; solo: boolean }) {
   const t = T[lang];
   return (
     <nav aria-label={t.filter} className="flex flex-wrap gap-1.5">
       <Link
-        href={href(lang, query, null)}
+        href={href(lang, query, null, solo)}
         aria-current={current == null ? "true" : undefined}
         className={`flex h-[30px] items-center rounded-full border px-3 text-xs font-bold transition ${current == null ? "border-gold-300 bg-gold-300/15 text-gold-100" : "border-line bg-black/20 text-ink-dim hover:border-line-strong hover:text-ink"}`}
       >
@@ -128,7 +173,7 @@ function RankFilter({ lang, query, current, counts }: { lang: Lang; query: strin
         return (
           <Link
             key={r.name}
-            href={href(lang, query, on ? null : r.name)}
+            href={href(lang, query, on ? null : r.name, solo)}
             aria-current={on ? "true" : undefined}
             title={`${rankName(r, lang)} : ${r.min}+ Elo, ${count(lang, n, t.players)}`}
             className={`flex items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs font-bold transition ${on ? "bg-black/40 text-ink" : "border-line bg-black/20 text-ink-dim hover:border-line-strong hover:text-ink"} ${n === 0 && !on ? "opacity-50" : ""}`}
@@ -152,12 +197,13 @@ async function Leaderboard({ searchParams }: { searchParams: PageProps<"/[lang]/
   const sp = await searchParams;
   const query = (typeof sp.q === "string" ? sp.q : "").trim();
   const rank = RANKS.find((r) => r.name === sp.rang) ?? null;
-  const [players, counts] = await Promise.all([getLeaderboard(query, rank ? rankRange(rank) : null), getRankCounts()]);
+  const solo = isSolo(sp);
+  const [players, counts] = await Promise.all([getLeaderboard(query, rank ? rankRange(rank) : null, 200, solo), getRankCounts(solo)]);
   if (query && !rank && players.length === 1) redirect(langHref(lang, `/player/${players[0].id}`));
   const now = nowSec();
   const podium = !query && !rank && players.length >= 3 ? players.slice(0, 3) : [];
   const rn = rank ? rankName(rank, lang) : "";
-  const empty = query && rank ? t.emptyBoth(rn, query) : query ? t.emptyQuery(query) : rank ? t.emptyRank(rn) : t.empty;
+  const empty = query && rank ? t.emptyBoth(rn, query) : query ? t.emptyQuery(query) : rank ? t.emptyRank(rn) : solo ? t.emptySolo : t.empty;
 
   return (
     <>
@@ -165,15 +211,15 @@ async function Leaderboard({ searchParams }: { searchParams: PageProps<"/[lang]/
 
       <div className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <PlayerSearch key={query} variant="filter" defaultValue={query} rank={rank?.name ?? null} />
+          <PlayerSearch key={query} variant="filter" defaultValue={query} rank={rank?.name ?? null} solo={solo} />
           {query && (
-            <Link href={href(lang, "", rank?.name ?? null)} className="text-sm font-bold text-ink-dim hover:text-gold-300">
+            <Link href={href(lang, "", rank?.name ?? null, solo)} className="text-sm font-bold text-ink-dim hover:text-gold-300">
               {t.clear(query)}
             </Link>
           )}
         </div>
         <div className="border-b border-line px-5 py-3">
-          <RankFilter lang={lang} query={query} current={rank} counts={counts} />
+          <RankFilter lang={lang} query={query} current={rank} counts={counts} solo={solo} />
         </div>
         {players.length === 0 ? (
           <Empty>{empty}</Empty>
@@ -192,7 +238,7 @@ async function Leaderboard({ searchParams }: { searchParams: PageProps<"/[lang]/
               </thead>
               <tbody>
                 {players.map((p) => (
-                  <Row key={p.id} p={p} pos={p.pos} now={now} lang={lang} />
+                  <Row key={p.id} p={p} pos={p.pos} now={now} lang={lang} solo={solo} />
                 ))}
               </tbody>
             </table>
@@ -203,7 +249,7 @@ async function Leaderboard({ searchParams }: { searchParams: PageProps<"/[lang]/
   );
 }
 
-function Row({ p, pos, now, lang }: { p: LeaderRow; pos: number; now: number; lang: Lang }) {
+function Row({ p, pos, now, lang, solo }: { p: LeaderRow; pos: number; now: number; lang: Lang; solo: boolean }) {
   const tr = T[lang];
   const t = tierOf(p.elo, lang);
   const r = t.rank;
@@ -223,12 +269,12 @@ function Row({ p, pos, now, lang }: { p: LeaderRow; pos: number; now: number; la
             )}
             <div className="text-xs text-ink-muted">
               <span style={{ color: r.color }}>{t.label}</span> · {tr.seen} {fmtAgo(p.last_seen, now, lang)}
-              {p.solo_elo != null && p.solo_games > 0 && (
-                // sur téléphone, le rang solo passe sur sa propre ligne au lieu de couper la ligne au hasard
+              {p.alt_elo != null && p.alt_games > 0 && (
+                // sur téléphone, l'autre rang passe sur sa propre ligne au lieu de couper la ligne au hasard
                 <>
                   <span className="hidden sm:inline"> · </span>
                   <span className="mt-0.5 block sm:mt-0 sm:inline">
-                    <SoloRank elo={p.solo_elo} games={p.solo_games} lang={lang} size={14} />
+                    <SoloRank elo={p.alt_elo} games={p.alt_games} lang={lang} size={14} online={solo} />
                   </span>
                 </>
               )}

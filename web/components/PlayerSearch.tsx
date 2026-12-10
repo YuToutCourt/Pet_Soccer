@@ -47,7 +47,7 @@ const T = dict(
   },
 );
 
-export default function PlayerSearch({ variant = "header", defaultValue = "", rank = null }: { variant?: "header" | "filter"; defaultValue?: string; rank?: string | null }) {
+export default function PlayerSearch({ variant = "header", defaultValue = "", rank = null, solo = false }: { variant?: "header" | "filter"; defaultValue?: string; rank?: string | null; solo?: boolean }) {
   const router = useRouter();
   const lang = useLang();
   const t = T[lang];
@@ -120,6 +120,7 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
     <form ref={box} action={href(lang, "/classement")} method="get" role="search" className={header ? "relative" : "relative flex flex-1 gap-2 sm:max-w-md"}>
       {header && <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />}
       {rank && <input type="hidden" name="rang" value={rank} />}
+      {solo && <input type="hidden" name="mode" value="solo" />}
       <input
         type="search"
         name="q"
