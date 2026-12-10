@@ -93,29 +93,40 @@ function isSolo(sp: Record<string, string | string[] | undefined>) {
   return sp.mode === "solo";
 }
 
-export async function generateMetadata({ searchParams }: PageProps<"/[lang]/classement">): Promise<Metadata> {
-  const t = T[await getLang()];
-  return { title: isSolo(await searchParams) ? t.soloTitle : t.title };
+// titre fixe : lire searchParams ici empêcherait le prérendu de la page (Cache Components)
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: T[await getLang()].title };
 }
 
 export default async function Page({ searchParams }: PageProps<"/[lang]/classement">) {
   const lang = await getLang();
-  const t = T[lang];
-  const sp = await searchParams;
-  const solo = isSolo(sp);
-  const query = (typeof sp.q === "string" ? sp.q : "").trim();
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="title-game text-4xl">{solo ? t.soloTitle : t.title}</h1>
-          <p className="mt-1 text-ink-dim">{solo ? t.soloSub : t.sub}</p>
-        </div>
-        <ModeTabs lang={lang} query={query} solo={solo} />
-      </div>
-      <Suspense key={solo ? "solo" : "ranked"} fallback={<PageSkeleton />}>
+      {/* searchParams ne se lit que sous un <Suspense> ; en attendant, l'en-tête du classement en ligne */}
+      <Suspense fallback={<Header lang={lang} query="" solo={false} />}>
+        <ModeHeader searchParams={searchParams} lang={lang} />
+      </Suspense>
+      <Suspense fallback={<PageSkeleton />}>
         <Leaderboard searchParams={searchParams} />
       </Suspense>
+    </div>
+  );
+}
+
+async function ModeHeader({ searchParams, lang }: { searchParams: PageProps<"/[lang]/classement">["searchParams"]; lang: Lang }) {
+  const sp = await searchParams;
+  return <Header lang={lang} query={(typeof sp.q === "string" ? sp.q : "").trim()} solo={isSolo(sp)} />;
+}
+
+function Header({ lang, query, solo }: { lang: Lang; query: string; solo: boolean }) {
+  const t = T[lang];
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 className="title-game text-4xl">{solo ? t.soloTitle : t.title}</h1>
+        <p className="mt-1 text-ink-dim">{solo ? t.soloSub : t.sub}</p>
+      </div>
+      <ModeTabs lang={lang} query={query} solo={solo} />
     </div>
   );
 }
