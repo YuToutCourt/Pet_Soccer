@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
   output: "standalone",
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Sans limite, Next lance un worker par cœur (20 sur le VPS) pour générer les 58 pages : la RAM sature,
+    // des pages dépassent 60 s et le build prend plus de 7 min. 2 workers suffisent (6 s en local).
+    cpus: Number(process.env.NEXT_BUILD_CPUS) || 2,
+  },
   turbopack: {
     rules: {
       "*.css": {
