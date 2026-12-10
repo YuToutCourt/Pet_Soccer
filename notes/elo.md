@@ -9,11 +9,19 @@
   Battre une IA bien plus faible ne rapporte presque rien : pour monter, il faut jouer plus dur.
 
 ## Réglage « Classé » (Options > Match > Niveau de difficulté)
-- La difficulté suit l'Elo : l'IA prend le niveau (1..10) dont l'Elo (`AIElo` dans `elo.scr`) est le plus proche
-  de celui du profil, plus `RankedOffset` (0 par défaut ; 100 = IA un peu plus forte que le joueur).
-  Ex. 407 → niveau 3 (400), 1480 → niveau 8 (1400). Les matchs sont donc toujours à peu près équilibrés (±100 Elo).
-- Le niveau est recalculé à chaque match (`CoreLogic.GetDiffLevel`, cas `m_nDiffSetting == 6` → `ModElo.GetRankedLevel`),
-  aussi en championnat. L'Elo ne change pas pendant un match : le niveau utilisé pour le calcul est le même qu'au coup d'envoi.
+- La difficulté suit l'Elo, de façon **continue** (depuis le 2026-12-10) : niveau fractionnaire interpolé entre les
+  `AIElo` de `elo.scr`, à partir de l'Elo du profil + `RankedOffset` (0 par défaut ; 100 = IA un peu plus forte).
+  Ex. 450 → 3.25, 650 → 4.25, 1619 → 9.095. L'IA monte donc un peu à chaque division (et à chaque match),
+  au lieu de sauter d'un niveau tous les 200 Elo (avant : niveau le plus proche, Bronze 3 et 2 = niveau 3, etc.).
+- Chaque réglage de l'IA est interpolé entre le niveau du dessous et celui du dessus (`Strategy.FixDifficultyLevelF` :
+  ai_params.scr + difficulty.scr ; bonus `ModDifficulty` via `SetBlend`, marquage compris : 4.25 → marquage 0.075).
+  Entre 4 et 5, la distance de marquage reste celle du niveau 5 (220), seule la force du marquage monte.
+  Journal : `[mod] difficulte interpolee 3.25 (pressing …, passes …, placement …, marquage …)`.
+- Calcul de l'Elo : l'IA a l'Elo interpolé (`ModElo.GetAIEloF`), donc l'attendu est ≈ 50 % (avec `RankedOffset` 0).
+- Le niveau est recalculé à chaque match (`CoreLogic.GetDiffLevelF`, cas `m_nDiffSetting == 6` hors méta / en ligne /
+  survie → `ModElo.GetRankedLevelF`), aussi en championnat. `CoreLogic.GetDiffLevel` (entier, `ModElo.GetRankedLevel`)
+  reste pour l'affichage, les stats et les autres modes. L'Elo ne change pas pendant un match : le niveau utilisé
+  pour le calcul est le même qu'au coup d'envoi.
 - Pas de changement de sauvegarde : `m_nDiffSetting` vaut 6 (entrée `MenuOptionsMatchDiff6` dans `texts.scr`).
 
 ## Calcul (`ModElo.Rate`)

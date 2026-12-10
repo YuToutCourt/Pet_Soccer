@@ -1,0 +1,11 @@
+// Mini patch note du menu principal (ModPatchNote). A reecrire a chaque version, dans les trois langues.
+// PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
+!String(s,s)
+
+String("PatchTitle", "Nouveautés de la 2.9")
+String("PatchLine1", "- Classé : l'IA suit ton Elo en douceur")
+String("PatchLine2", "- Gardiens : fini le réflexe parfait")
+String("PatchLine3", "- En ligne : stade tiré au hasard")
+String("PatchLine4", "- L'IA garde le ballon après un contrôle poitrine")
+String("PatchLine5", "- Passes en profondeur lobées mieux dosées")
+String("PatchLine6", "- Gorille renforcé")

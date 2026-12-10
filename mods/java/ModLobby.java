@@ -112,6 +112,7 @@ class ModLobby {
    static int m_nTeammateLevel = 5; // niveau de l'IA des coéquipiers, le même pour tous les matchs en ligne
    static int m_nRankedHalf = 4; // minutes d'une mi-temps en partie classée
    static int m_nHalfBreak = 60; // secondes de pause à la mi-temps d'un match en ligne (0 : pas de limite)
+   static float m_fGKNoticeTime = 0.1F; // retard des gardiens sur un tir en ligne (AIFootBaller.GoalKeeperNotice)
    static boolean m_bDirect = true; // liaison directe entre les deux jeux quand c'est possible
    static int m_nDebugDirect = -1; // NetDirect(0 ou 1) : remplace la ligne Direct de online.scr
    static boolean m_bConfigLoaded = false;
@@ -306,6 +307,10 @@ class ModLobby {
          if (key.Equals("Direct")) {
             m_bDirect = key.GetIParam(0) != 0;
          }
+
+         if (key.Equals("GKNoticeTime")) {
+            m_fGKNoticeTime = Math.max(0.0F, Math.min(1.0F, key.GetFParam(0)));
+         }
       }
 
       if (m_sDebugHost != null) {
@@ -322,6 +327,12 @@ class ModLobby {
    static int GetHalfBreak() {
       LoadConfig();
       return m_nHalfBreak;
+   }
+
+   // Retard des deux gardiens sur un tir en ligne, en secondes, chez l'hôte qui simule (data\online.scr)
+   static float GetGKNoticeTime() {
+      LoadConfig();
+      return m_fGKNoticeTime;
    }
 
    // Niveau de l'IA des coéquipiers en ligne (CoreLogic.GetDiffLevel) : fixe, il ne dépend pas du profil de l'hôte
@@ -846,17 +857,18 @@ class ModLobby {
       m_lNextSend = 0L;
    }
 
-   // Stade du match : celui choisi par l'hôte, par défaut celui de son équipe. En partie classée, toujours celui-là.
+   // Stade du match : celui choisi par l'hôte, par défaut tiré au hasard. En partie classée, toujours au hasard.
+   // -1 : au hasard, tiré par l'hôte au lancement (HostStart) et envoyé à l'invité avec le match.
    static int GetLevel() {
       if (IsGuest()) {
          return m_nPeerLevel;
       }
 
-      return m_nLevel >= 0 && !m_bRanked ? m_nLevel : ETeams.GetHomeField(m_nMyAnimal);
+      return m_nLevel >= 0 && !m_bRanked ? m_nLevel : -1;
    }
 
-   static boolean IsHomeLevel() {
-      return !IsGuest() && (m_nLevel < 0 || m_bRanked);
+   static boolean IsRandomLevel() {
+      return GetLevel() < 0;
    }
 
    // Durée d'une mi-temps en secondes, choisie par l'hôte. En partie classée : RankedHalf de online.scr.
@@ -874,7 +886,7 @@ class ModLobby {
 
    static void NextLevel(int nDelta) {
       if (IsHost() && !m_bRanked) {
-         // -1 (stade de l'hôte), puis les 12 stades
+         // -1 (au hasard), puis les 12 stades
          m_nLevel = (m_nLevel + 1 + nDelta + _LEVELS + 1) % (_LEVELS + 1) - 1;
          m_lNextSend = 0L;
       }
@@ -919,6 +931,10 @@ class ModLobby {
       m_tMatchTeams[2] = m_nPeerAnimal;
       m_tMatchTeams[3] = nRightClothes;
       m_nMatchLevel = GetLevel();
+      if (m_nMatchLevel < 0) {
+         m_nMatchLevel = new java.util.Random().nextInt(_LEVELS);
+      }
+
       m_nMatchHalf = GetHalfSeconds();
       int nId = (int)(System.currentTimeMillis() & 0x7FFFFFFFL);
       if (nId == 0 || nId == m_nLastMatchId) {

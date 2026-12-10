@@ -17,6 +17,19 @@ class ModDifficulty {
    private static boolean[][] m_bDefined = new boolean[_PARAMS.length][_MAX_LEVEL + 1];
    private static boolean m_bLoaded = false;
    private static int m_nLevel = 0;
+   // [mod] Classé : niveau fractionnaire = m_nLevel + m_fBlend vers m_nLevelHi (Strategy.FixDifficultyLevelF)
+   private static int m_nLevelHi = 0;
+   private static float m_fBlend = 0.0F;
+
+   static void SetBlend(int nLo, int nHi, float fBlend) {
+      m_nLevel = nLo;
+      m_nLevelHi = nHi;
+      m_fBlend = fBlend;
+   }
+
+   private static float ValueAt(int p, int nLevel, float fDefault) {
+      return nLevel >= 1 && nLevel <= _MAX_LEVEL && m_bDefined[p][nLevel] ? m_fValues[p][nLevel] : fDefault;
+   }
 
    static void Load() {
       if (m_bLoaded) {
@@ -51,6 +64,8 @@ class ModDifficulty {
    static void Apply(Strategy s, int nLevel) {
       Load();
       m_nLevel = nLevel;
+      m_nLevelHi = nLevel;
+      m_fBlend = 0.0F;
       if (nLevel < 1 || nLevel > _MAX_LEVEL) {
          return;
       }
@@ -99,7 +114,7 @@ class ModDifficulty {
    }
 
    private static float GetAI(int p) {
-      return m_nLevel >= 1 && m_nLevel <= _MAX_LEVEL && m_bDefined[p][m_nLevel] ? m_fValues[p][m_nLevel] : 1.0F;
+      return GetLevel(p, 1.0F);
    }
 
    // dispersion gauche-droite des tirs de l'IA (1.0 = jeu d'origine)
@@ -129,7 +144,12 @@ class ModDifficulty {
    }
 
    private static float GetLevel(int p, float fDefault) {
-      return m_nLevel >= 1 && m_nLevel <= _MAX_LEVEL && m_bDefined[p][m_nLevel] ? m_fValues[p][m_nLevel] : fDefault;
+      float v = ValueAt(p, m_nLevel, fDefault);
+      if (m_fBlend > 0.0F && m_nLevelHi != m_nLevel) {
+         v += m_fBlend * (ValueAt(p, m_nLevelHi, fDefault) - v);
+      }
+
+      return v;
    }
 
    // force du marquage des équipes IA (0 = jeu d'origine, 1 = marquage serré), voir ModTactics
@@ -139,6 +159,11 @@ class ModDifficulty {
 
    // distance entre le marqueur IA et son adversaire, côté but
    static float GetMarkDistance() {
+      // entre un niveau sans marquage (4) et le premier qui marque (5) : distance du niveau 5, seule la force monte
+      if (m_fBlend > 0.0F && !m_bDefined[_MARK_DISTANCE][Math.max(0, Math.min(m_nLevel, _MAX_LEVEL))]) {
+         return ValueAt(_MARK_DISTANCE, m_nLevelHi, 150.0F);
+      }
+
       return GetLevel(_MARK_DISTANCE, 150.0F);
    }
 }

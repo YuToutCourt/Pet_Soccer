@@ -300,6 +300,8 @@ public class MenuMain extends SoccerUserInterface {
       if (cVersion != null) {
          cVersion.SetText(ModVersion.GetText());
       }
+      ModPatchNote.Layout((UIWindow)this.GetElem("ID_PATCH_PANEL"), (UIStatic)this.GetElem("ID_PATCH_TITLE"),
+         (UIStatic)this.GetElem("ID_PATCH")); // [mod] mini patch note
       this.m_cEloBadge = this.GetElem("ID_ELO_BADGE");
       if (this.m_cEloBadge != null) {
          this.m_tEloBadges = ModElo.LoadBadges(this.m_cEloBadge);

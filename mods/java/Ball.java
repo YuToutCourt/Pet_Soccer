@@ -782,6 +782,7 @@ public class Ball extends FieldObject {
       }
 
       ModStats.OnKick(this.m_cCurOwner != null ? this.m_cCurOwner : this.m_cPrevOwner); // [mod] dernier tireur (buteur)
+      ModMovement.OnKick(this.m_cCurOwner); // [mod] jeu en une touche après un contrôle de la poitrine
       this.PlayKickSound(bShoot);
       boolean bHeadLob = false;
       boolean bHeadShot = false;
@@ -999,6 +1000,7 @@ public class Ball extends FieldObject {
       }
 
       ModStats.OnKick(this.m_cCurOwner != null ? this.m_cCurOwner : this.m_cPrevOwner); // [mod] dernier tireur (buteur)
+      ModMovement.OnKick(this.m_cCurOwner); // [mod] jeu en une touche après un contrôle de la poitrine
       this.PlayKickSound(bShoot);
       this.SetDestUnreached(vNewPos);
       if (this.m_cCurOwner != null) {

@@ -6,6 +6,7 @@
 !RankedHalf(i)
 !HalfBreak(i)
 !Direct(i)
+!GKNoticeTime(f)
 
 // adresse (nom ou IP) et port UDP du serveur de salons (server\server.py)
 Server("gostycorp.dev", 7777)
@@ -22,3 +23,7 @@ HalfBreak(60)
 
 // liaison directe entre les deux jeux quand c'est possible (1), ou tout par le serveur (0)
 Direct(1)
+
+// retard des deux gardiens sur un tir, en secondes (0 = reflexe parfait), au lieu de celui du niveau TeammateLevel.
+// C'est le reglage de l'hote qui compte (il simule le match).
+GKNoticeTime(0.1)

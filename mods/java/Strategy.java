@@ -1223,6 +1223,41 @@ public class Strategy {
       return this.CalculateTraceObstacles(cFBaller, cFBaller.GetPosition(), vDestPos, cDestFBaller);
    }
 
+   // [mod] niveau fractionnaire (Classé) : chaque réglage est interpolé entre le niveau entier du dessous et celui du dessus,
+   // bonus de difficulty.scr compris (ModDifficulty.SetBlend). Ex. 3.25 = 75 % niveau 3 + 25 % niveau 4.
+   void FixDifficultyLevelF(float fLevel) {
+      fLevel = Math.max(1.0F, Math.min(fLevel, (float)ModDifficulty._MAX_LEVEL));
+      int nLo = (int)fLevel;
+      float t = fLevel - nLo;
+      if (nLo >= ModDifficulty._MAX_LEVEL || t < 0.001F) {
+         this.FixDifficultyLevel(nLo);
+         return;
+      }
+
+      int nHi = nLo + 1;
+      this.FixDifficultyLevel(nHi);
+      float[] hi = new float[]{
+         m_fAttackInteria, m_fFreeBallInteria, this.m_fBallTakenInteria, this.m_fFeintChance, this.m_fFeintChance_AI,
+         this.m_fSuperUpgradeTime, this.m_fPassChoiceCoef, this.m_fValidPosDeviation, this.m_fShotOpportunity,
+         this.m_fMaxShotDeviation, this.m_fGKNoticeTime
+      };
+      this.FixDifficultyLevel(nLo);
+      m_fAttackInteria += t * (hi[0] - m_fAttackInteria);
+      m_fFreeBallInteria += t * (hi[1] - m_fFreeBallInteria);
+      this.m_fBallTakenInteria += t * (hi[2] - this.m_fBallTakenInteria);
+      this.m_fFeintChance += t * (hi[3] - this.m_fFeintChance);
+      this.m_fFeintChance_AI += t * (hi[4] - this.m_fFeintChance_AI);
+      this.m_fSuperUpgradeTime += t * (hi[5] - this.m_fSuperUpgradeTime);
+      this.m_fPassChoiceCoef += t * (hi[6] - this.m_fPassChoiceCoef);
+      this.m_fValidPosDeviation += t * (hi[7] - this.m_fValidPosDeviation);
+      this.m_fShotOpportunity += t * (hi[8] - this.m_fShotOpportunity);
+      this.m_fMaxShotDeviation += t * (hi[9] - this.m_fMaxShotDeviation);
+      this.m_fGKNoticeTime += t * (hi[10] - this.m_fGKNoticeTime);
+      ModDifficulty.SetBlend(nLo, nHi, t);
+      GameObject.CrashLog("[mod] difficulte interpolee " + fLevel + " (pressing " + m_fAttackInteria + ", passes "
+         + this.m_fPassChoiceCoef + ", placement " + this.m_fValidPosDeviation + ", marquage " + ModDifficulty.GetMarking() + ")\n");
+   }
+
    void FixDifficultyLevel(int nLevel) {
       // [mod] niveaux 8..10 : base niveau 7, puis surcharges de difficulty.scr (ModDifficulty.Apply en fin de méthode)
       switch (Math.min(nLevel, 7)) {

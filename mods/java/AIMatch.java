@@ -258,7 +258,7 @@ public class AIMatch extends Match {
       if (CoreLogic.m_bDemo) {
          super.m_cStrategy.FixDifficultyLevel(ModMeta.IsActive() ? ModMeta.m_nLevel : 4); // [mod] méta : niveau choisi
       } else {
-         super.m_cStrategy.FixDifficultyLevel(CoreLogic.GetDiffLevel());
+         super.m_cStrategy.FixDifficultyLevelF(CoreLogic.GetDiffLevelF()); // [mod] Classé : niveau interpolé
       }
 
       ModTactics.OnRestart(this); // [mod] rôles des joueurs

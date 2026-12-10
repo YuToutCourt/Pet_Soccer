@@ -214,6 +214,22 @@ public class CoreLogic {
       return 6;
    }
 
+   // [mod] niveau de l'IA, fractionnaire en Classé (ModElo.GetRankedLevelF) : l'IA monte un peu à chaque division.
+   // Les autres réglages (et méta, en ligne, survie) gardent le niveau entier de GetDiffLevel.
+   static float GetDiffLevelF() {
+      if (IsSoloRanked()) {
+         return ModElo.GetRankedLevelF();
+      }
+
+      return (float)GetDiffLevel();
+   }
+
+   // [mod] match solo contre l'IA avec le réglage Classé (pas méta, en ligne ni survie)
+   static boolean IsSoloRanked() {
+      return !ModMeta.IsActive() && !ModNet.IsOnline() && !ModSurvival.IsActive() && m_cCurPlayer != null
+         && m_cCurPlayer.m_nDiffSetting == 6;
+   }
+
    static int GetDiffLevel() {
       // [mod] match de méta IA contre IA : le niveau demandé
       if (ModMeta.IsActive()) {

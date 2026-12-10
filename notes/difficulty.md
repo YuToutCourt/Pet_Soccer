@@ -20,7 +20,7 @@
 | `ValidPosDeviation` | imprécision du placement IA |
 | `ShotOpportunity` | seuil de décision de tir IA (plus bas = tire plus) |
 | `MaxShotDeviation` | dispersion des tirs **du joueur** |
-| `GKNoticeTime` | retard de réaction du gardien **du joueur** |
+| `GKNoticeTime` | retard de réaction du gardien **de l'IA** sur un tir du joueur humain (jeu d'origine : aucun retard sur les tirs de l'IA, ni en multi local) |
 
 ## Mod
 - Options > Match > Niveau : 3 entrées ajoutées, niveaux **fixes** (indépendants des coupes) :
@@ -37,5 +37,12 @@
   - `AISpeedMul` et `AIShotPowerMul` sont désactivés (1.0 partout) : la difficulté doit venir du comportement de l'IA, pas de stats gonflées. Le code reste en place.
 - `Marking_level` / `MarkDistance_level` : marquage des joueurs libres par l'IA (0 aux niveaux 1-4, puis 0,3 → 1,0 ;
   distance 220 → 110), voir `notes/tactics.md`.
+- `GKNoticeTime_level` (2026-12-10) : le jeu d'origine passe de 0,3 s (niveau 4) à 0 (réflexe parfait) dès le niveau 5.
+  Mod : 0,22 / 0,17 / 0,13 / 0,1 / 0,08 / 0,06 aux niveaux 5 à 10, jamais 0. `AIFootBaller.GoalKeeperNotice` :
+  tir de près (moins de 400) → le gardien attend tout le retard ; tir de loin → il part au dernier moment utile
+  (vitesse `SpeedThrowGK` 200) + la moitié du retard. En ligne, le retard est `GKNoticeTime(0.1)` d'`online.scr`
+  (pas celui du niveau), et il touche les deux gardiens (les deux équipes sont humaines, `m_bMultiplayer` reste faux).
+  La stat Réflexe de l'équipe ne change que la vitesse du plongeon, pas ce retard.
+  Classé (`CoreLogic.IsSoloRanked`) : le gardien humain a aussi ce retard quand l'IA tire, les deux gardiens sont à égalité.
 - Log : `[mod] difficulte niveau N` à chaque début de match.
 - Codes : `LB8`, `LB9`, `LB0` (= 10). En match : niveau appliqué immédiatement. Au menu : règle Expert / Maître / Légende.

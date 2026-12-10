@@ -61,7 +61,19 @@ ShotOpportunity_level(8, 0.55)
 ShotOpportunity_level(9, 0.5)
 ShotOpportunity_level(10, 0.45)
 
-// Non modifies (= niveau 7) : SuperUpgradeTime, MaxShotDeviation (tirs du joueur), GKNoticeTime (gardien du joueur)
+// Retard du gardien de l'IA sur un tir du joueur humain (secondes, jamais 0). Tir de pres : tout le retard ;
+// tir de loin : le gardien part au dernier moment utile + la moitie du retard (AIFootBaller.GoalKeeperNotice).
+// Jeu d'origine : 0.9 / 0.7 / 0.5 / 0.3 aux niveaux 1-4, puis 0 (reflexe parfait) des le niveau 5.
+// En Classe, le gardien du joueur a le meme retard quand l'IA tire. Aucun retard en multi local ;
+// en ligne, c'est GKNoticeTime d'online.scr qui compte.
+GKNoticeTime_level(5, 0.22)
+GKNoticeTime_level(6, 0.17)
+GKNoticeTime_level(7, 0.13)
+GKNoticeTime_level(8, 0.1)
+GKNoticeTime_level(9, 0.08)
+GKNoticeTime_level(10, 0.06)
+
+// Non modifies (= niveau 7) : SuperUpgradeTime, MaxShotDeviation (tirs du joueur)
 
 // --- Bonus reserves a l'IA (1.0 = jeu d'origine, valeur par defaut des niveaux 1..7) ---
 

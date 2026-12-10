@@ -561,7 +561,7 @@ public class MenuOnline extends SoccerUserInterface {
       boolean bSettings = bHost || bPeer && ModLobby.m_bPeerState;
       int nLevel = ModLobby.GetLevel();
       String sStadium = bSettings && nLevel >= 0 && nLevel < ModLobby._LEVELS ? ETeams.GetTeamData(nLevel).m_sNameAbr : "-";
-      this.Set(this.m_cStadium, ModLobby.IsHomeLevel() ? T("OnlineHome") : sStadium);
+      this.Set(this.m_cStadium, bSettings && ModLobby.IsRandomLevel() ? T("OnlineRandom") : sStadium);
       this.Set(this.m_cTime, bSettings ? "2 x " + ModLobby.GetHalfSeconds() / 60 + T("OnlineMinutes") : "-");
 
       this.Set(this.m_cAction1, T("OnlineTeam"));

@@ -223,7 +223,15 @@ function Row({ p, pos, now, lang }: { p: LeaderRow; pos: number; now: number; la
             )}
             <div className="text-xs text-ink-muted">
               <span style={{ color: r.color }}>{t.label}</span> · {tr.seen} {fmtAgo(p.last_seen, now, lang)}
-              {p.solo_elo != null && p.solo_games > 0 && <> · <SoloRank elo={p.solo_elo} games={p.solo_games} lang={lang} size={14} /></>}
+              {p.solo_elo != null && p.solo_games > 0 && (
+                // sur téléphone, le rang solo passe sur sa propre ligne au lieu de couper la ligne au hasard
+                <>
+                  <span className="hidden sm:inline"> · </span>
+                  <span className="mt-0.5 block sm:mt-0 sm:inline">
+                    <SoloRank elo={p.solo_elo} games={p.solo_games} lang={lang} size={14} />
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>

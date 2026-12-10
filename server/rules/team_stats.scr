@@ -49,7 +49,7 @@
 !KeeperMinReach(f)
 !KeeperMinWidth(f)
 
-Effects(1.0, 2.5, 0.7)
+Effects(1.0, 2.6, 0.7)
 ForceEffects(0.5, 1.5)
 KeeperMinReach(95)
 KeeperMinWidth(90)
@@ -61,7 +61,7 @@ Team("Chicken",     80,     90,      100)    //   0    rapide
 Team("Dino",       100,     84,       83)    // +16    costaud
 Team("Frog",        86,     86,      100)    //  -2    rapide
 Team("Giraffe",     90,     88,       80)    // +24    grand, jeu aerien
-Team("Gorilla",     95,     85,       85)    // +20    mur defensif
+Team("Gorilla",     95,     89,       89)    // +20    mur defensif
 Team("Lion",       100,    105,       82)    //  +1    finisseur
 Team("Panther",     88,    100,       93)    //   0    vif et precis
 Team("Shark",      105,     92,       92)    //  -5    frappeur

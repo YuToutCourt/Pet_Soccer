@@ -50,7 +50,9 @@ python server\test_server.py                 # vérifie le serveur sans le jeu (
   salon peut être remplacé (jeu planté puis relancé, voir « Coupures »).
 - Adresse du serveur côté jeu : `Data\online.scr`, ligne `Server("127.0.0.1", 7777)`. Même fichier :
   `TeammateLevel(5)`, niveau de l'IA des coéquipiers en ligne, `RankedHalf(4)`, minutes d'une mi-temps en
-  partie classée, `HalfBreak(30)`, secondes de pause à la mi-temps, et `Direct(1)`, liaison directe permise.
+  partie classée, `HalfBreak(30)`, secondes de pause à la mi-temps, `Direct(1)`, liaison directe permise, et
+  `GKNoticeTime(0.1)` (2026-12-10), retard des deux gardiens sur un tir, à la place de celui du niveau 5 (0 avant :
+  réflexe parfait). Réglage de l'hôte, non imposé par le serveur (`AIFootBaller.GoalKeeperNotice`).
 
 ### Héberger pour tes amis, sans VPS
 
@@ -740,7 +742,9 @@ Outils de test dans `server\` :
 
 - L'invité joue toujours l'équipe qui commence à droite.
 - En match, « recommencer » reste réservé à l'hôte. « Tactique » n'est ouvert qu'à la mi-temps, pour les deux.
-- Stades proposés : ceux des 12 équipes d'origine (pas les terrains bonus).
+- Stades proposés : ceux des 12 équipes d'origine (pas les terrains bonus). Par défaut, et toujours en partie
+  classée, le stade est tiré au hasard par l'hôte au lancement (`ModLobby.HostStart`, 2026-12-10) ; avant, c'était
+  celui de l'équipe de l'hôte.
 - Manette non gérée côté client.
 - L'hôte simule : il peut tricher en modifiant son code. Le serveur contrôle la version annoncée, l'empreinte des
   fichiers de règles, impose les stats d'équipe (« Anti-triche ») et qu'un score soit annoncé pareil par les deux jeux : un invité honnête

@@ -1,18 +1,25 @@
 ## Pet Soccer Online
 
-### Corrigé dans la 2.8
+### Nouveau dans la 2.9
 
-- **Chaque but est sur la carte des tirs.** Un but marqué d'une frappe que le jeu ne compte pas comme un tir
-  (ballon poussé dans le but après un arrêt du gardien, par exemple) n'avait pas de point sur la carte des tirs
-  du site. Il a maintenant son point « but », à l'endroit de la frappe.
-- Rappel de la 2.7 : un tir arrêté suivi d'un but sur la reprise ne compte plus deux fois comme un but, et l'arrêt
-  du gardien reste dans ses stats.
+- **Classé : l'IA suit ton Elo en douceur.** Le niveau de l'IA n'est plus arrondi au niveau le plus proche : il
+  monte un peu à chaque division, au lieu de sauter d'un cran tous les 200 Elo.
+- **Gardiens : fini le réflexe parfait.** Dès le niveau 5, le gardien de l'IA réagissait instantanément à tes tirs.
+  Il a maintenant un petit temps de réaction, qui diminue avec le niveau sans jamais tomber à zéro. En Classé, ton
+  gardien a le même temps de réaction quand l'IA tire ; en ligne, les deux gardiens sont à égalité.
+- **En ligne : stade tiré au hasard** (toujours en partie classée, par défaut ailleurs).
+- L'IA garde le ballon un instant après un contrôle de la poitrine, au lieu de le renvoyer aussitôt.
+- Passes en profondeur lobées mieux dosées.
+
+### Équilibrage
+
+- **Gorille renforcé** : Précision 85 → 89, Réflexe 85 → 89.
+- La Précision compte un peu plus pour toutes les équipes (dispersion des tirs : 2,5 → 2,6 % par point).
 
 ### À savoir
 
-- La 2.8 joue en ligne avec la 2.7, la 2.6 et la 2.5 : la mise à jour n'est pas obligatoire pour jouer en ligne,
-  mais elle reste automatique au prochain lancement par le raccourci « Pet Soccer (mod) ». Les stats d'un match en
-  ligne viennent du jeu de l'hôte : la correction s'applique quand l'hôte a la 2.8.
+- **La 2.9 ne joue pas en ligne avec la 2.8 et les versions d'avant** (les règles du match ont changé). La mise à
+  jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 

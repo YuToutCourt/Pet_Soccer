@@ -33,6 +33,14 @@ class ModMovement {
    private static float m_fRunCooldownTime = 3.0F;
    private static float m_fRunDepth = 0.14F;
    private static int m_nMaxRunners = 1;
+   private static float m_fHeadCooldown = 0.0F; // délai minimal entre deux têtes, tous joueurs confondus (secondes)
+   private static float m_fLastHead = -100.0F;
+   private static float m_fChestDelay = 0.3F; // l'IA garde le ballon après un contrôle de la poitrine (secondes)
+   private static AIMatch m_cHeadMatch = null;
+   private static float m_fChestChainWindow = 1.0F; // une frappe moins de ce temps après le contrôle = jeu en une touche
+   private static AIFootBaller m_cChestFB = null; // dernier joueur de l'IA à avoir contrôlé de la poitrine sans délai
+   private static float m_fChestTime = -100.0F;
+   private static boolean m_bLastQuick = false; // la dernière frappe était un jeu en une touche après la poitrine
    private static float m_fRunSpeed = 0.0F; // 0 = FBSpeed d'ai_params.scr
    private static float m_fThroughLead = 900.0F;
    private static float m_fThroughMargin = 0.1F; // un défenseur peut arriver jusqu'à ce temps avant le coureur (il doit se retourner)
@@ -104,6 +112,12 @@ class ModMovement {
             m_fRunCooldownTime = key.GetFParam(0);
          } else if (key.Equals("RunDepth")) {
             m_fRunDepth = key.GetFParam(0);
+         } else if (key.Equals("HeadCooldown")) {
+            m_fHeadCooldown = key.GetFParam(0);
+         } else if (key.Equals("ChestDelay")) {
+            m_fChestDelay = key.GetFParam(0);
+         } else if (key.Equals("ChestChainWindow")) {
+            m_fChestChainWindow = key.GetFParam(0);
          } else if (key.Equals("MaxRunners")) {
             m_nMaxRunners = key.GetIParam(0);
          } else if (key.Equals("RunSpeed")) {
@@ -145,6 +159,47 @@ class ModMovement {
    static boolean PassToBest() {
       Load();
       return m_bPassToBest;
+   }
+
+   // [mod] délai entre deux têtes : vrai si une tête a eu lieu il y a moins de HeadCooldown secondes dans ce match
+   static boolean HeadOnCooldown() {
+      Load();
+      if (m_cHeadMatch != SoccerModule.m_cMatch) {
+         return false;
+      }
+
+      float fSince = Now() - m_fLastHead;
+      return fSince >= 0.0F && fSince < m_fHeadCooldown;
+   }
+
+   static float ChestDelay() {
+      Load();
+      return m_fChestDelay;
+   }
+
+   // [mod] contrôle de la poitrine de l'IA : délai seulement si la passe reçue était déjà une tête ou un jeu en une
+   // touche depuis la poitrine (pas de chaîne de « fausses têtes ») ; sinon le contrôle reste instantané comme à l'origine
+   static boolean ChestMustWait(boolean bLastWasHead) {
+      Load();
+      return m_fChestDelay > 0.0F && (bLastWasHead || m_bLastQuick);
+   }
+
+   // contrôle sans délai : la frappe qui suit de près sera un jeu en une touche
+   static void OnChestReceive(AIFootBaller cFB) {
+      m_cChestFB = cFB;
+      m_fChestTime = Now();
+   }
+
+   // chaque frappe (Ball.KickTo / KickToLob) : était-ce un jeu en une touche après la poitrine ?
+   static void OnKick(AIFootBaller cKicker) {
+      float fSince = Now() - m_fChestTime;
+      m_bLastQuick = cKicker != null && cKicker == m_cChestFB && fSince >= 0.0F && fSince < m_fChestChainWindow;
+      m_cChestFB = null;
+   }
+
+   static void OnHeader() {
+      m_cHeadMatch = SoccerModule.m_cMatch;
+      m_fLastHead = Now();
    }
 
    private static float Now() {
@@ -724,6 +779,31 @@ class ModMovement {
       }
 
       return fV;
+   }
+
+   // AIFootBaller.Pass : une passe dans la course qui part en lob (adversaire sur la trajectoire) vise le point de
+   // rencontre. Le point visé par ThroughPoint est en deçà (jusqu'à 25 % de la distance) pour un ballon qui roule
+   // ensuite ; un lob, lui, s'arrête presque où il retombe : il tombait juste devant le passeur.
+   static Vector LobDest(Vector vAim) {
+      if (!IsEnabled() || vAim == null || !AIMatch.IsMatchState(0)) {
+         return vAim;
+      }
+
+      int n = FindPending(vAim);
+      if (n < 0) {
+         return vAim;
+      }
+
+      Vector vMeet = new Vector(m_tPendMeet[n]);
+      m_cMeetFB = m_tPendFB[n];
+      m_vMeet = vMeet;
+      m_fMeetTime = Now();
+      m_tPendAim[n] = null;
+      if (ModTactics.IsDebug()) {
+         GameObject.CrashLog("[mod] " + m_cMeetFB.m_cTeam.m_sName + " passe dans la course en lob vers n" + m_cMeetFB.m_nNumberInTeam + " : au rendez-vous\n");
+      }
+
+      return new Vector(vMeet);
    }
 
    // AIFootBaller.SetPassActive : le receveur d'une passe dans la course court au point de rencontre

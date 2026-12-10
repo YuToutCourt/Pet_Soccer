@@ -296,8 +296,9 @@ class ModElo {
 
    private static void Rate(int nFor, int nAgainst, String sWhat) {
       int[] tRecord = GetRecord();
-      int nLevel = Math.max(1, Math.min(CoreLogic.GetDiffLevel(), m_nAIElo.length - 1));
-      int nAIElo = m_nAIElo[nLevel];
+      // [mod] Classé : niveau fractionnaire, l'IA a l'Elo interpolé (CoreLogic.GetDiffLevelF)
+      float fLevel = Math.max(1.0F, Math.min(CoreLogic.GetDiffLevelF(), (float)(m_nAIElo.length - 1)));
+      int nAIElo = Math.round(GetAIEloF(fLevel));
       float fExpected = (float)(1.0 / (1.0 + Math.pow(10.0, (nAIElo - tRecord[_ELO]) / 400.0)));
       float fScore = nFor > nAgainst ? 1.0F : (nFor == nAgainst ? 0.5F : 0.0F);
       // écart de buts : x1 jusqu'à 1 but, x1.5 à 2 buts, puis (11 + écart) / 8
@@ -322,7 +323,7 @@ class ModElo {
 
       tRecord[_PEAK] = Math.max(tRecord[_PEAK], tRecord[_ELO]);
       SaveRecords();
-      GameObject.CrashLog("[mod] Elo " + GetPlayerName() + " : " + sWhat + " contre IA niveau " + nLevel + " (" + nAIElo + ") -> "
+      GameObject.CrashLog("[mod] Elo " + GetPlayerName() + " : " + sWhat + " contre IA niveau " + Math.round(fLevel * 100.0F) / 100.0F + " (" + nAIElo + ") -> "
          + tRecord[_ELO] + " (" + FormatDelta(nDelta) + ")\n");
       ModSoloRank.Sync(); // [mod] pour le site
    }
@@ -339,6 +340,39 @@ class ModElo {
       }
 
       return nBest;
+   }
+
+   // réglage Classé : niveau fractionnaire (1.0 .. 10.0) interpolé entre les Elo des niveaux (AIElo), pour que l'IA
+   // monte un peu à chaque division (et à chaque match) au lieu de sauter d'un niveau tous les 200 Elo.
+   // Ex. 450 Elo -> 3.25 (entre le niveau 3 à 400 et le niveau 4 à 600). Voir Strategy.FixDifficultyLevelF.
+   static float GetRankedLevelF() {
+      int nTarget = GetRecord()[_ELO] + m_nRankedOffset;
+      int nMax = m_nAIElo.length - 1;
+      if (nTarget <= m_nAIElo[1]) {
+         return 1.0F;
+      }
+
+      for (int i = 1; i < nMax; i++) {
+         if (nTarget < m_nAIElo[i + 1]) {
+            int nSpan = m_nAIElo[i + 1] - m_nAIElo[i];
+            return nSpan <= 0 ? (float)i : i + (float)(nTarget - m_nAIElo[i]) / nSpan;
+         }
+      }
+
+      return (float)nMax;
+   }
+
+   // Elo de l'IA pour un niveau fractionnaire (interpolé entre deux niveaux)
+   static float GetAIEloF(float fLevel) {
+      Load();
+      int nMax = m_nAIElo.length - 1;
+      fLevel = Math.max(1.0F, Math.min(fLevel, (float)nMax));
+      int nLo = (int)fLevel;
+      if (nLo >= nMax) {
+         return m_nAIElo[nMax];
+      }
+
+      return m_nAIElo[nLo] + (fLevel - nLo) * (m_nAIElo[nLo + 1] - m_nAIElo[nLo]);
    }
 
    static int GetRankIndex(int nElo) {

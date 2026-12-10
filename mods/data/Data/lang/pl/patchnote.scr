@@ -1,0 +1,11 @@
+// Mini patch note du menu principal (ModPatchNote). A reecrire a chaque version, dans les trois langues.
+// PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
+!String(s,s)
+
+String("PatchTitle", "Nowoœci w 2.9")
+String("PatchLine1", "- Rankingowy: SI p³ynnie pod¹¿a za twoim Elo")
+String("PatchLine2", "- Bramkarze: koniec z idealnym refleksem")
+String("PatchLine3", "- Online: losowy stadion")
+String("PatchLine4", "- SI przytrzymuje pi³kê po przyjêciu klatk¹")
+String("PatchLine5", "- Lepsze prostopad³e podania lobem")
+String("PatchLine6", "- Goryl wzmocniony")

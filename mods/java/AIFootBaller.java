@@ -26,6 +26,7 @@ public class AIFootBaller extends FootBaller {
    boolean m_bIsFalling = false;
    boolean m_bJumping = false;
    boolean m_bHeadShot = false;
+   boolean m_bChestReact = false; // [mod] contrôle de la poitrine de l'IA : garde le ballon ChestDelay avant de jouer
    boolean m_bBallTakenSucces = false;
    boolean m_bAttackKick = false;
    boolean m_bPassDest = false;
@@ -110,8 +111,16 @@ public class AIFootBaller extends FootBaller {
             }
 
             float fDelay = 0.0F;
-            if (this.IsUserControled() && !CoreLogic.m_bMultiplayer) {
-               fDelay = super.m_cStrategy.m_fGKNoticeTime;
+            if (!CoreLogic.m_bMultiplayer) {
+               if (ModNet.IsOnline()) {
+                  // [mod] en ligne : retard fixe d'online.scr, pas celui du niveau de l'IA des coéquipiers
+                  if (this.IsUserControled()) {
+                     fDelay = ModLobby.GetGKNoticeTime();
+                  }
+               } else if (this.IsUserControled() || CoreLogic.IsSoloRanked()) {
+                  // [mod] Classé : le gardien humain a le même retard que celui de l'IA quand l'IA tire
+                  fDelay = super.m_cStrategy.m_fGKNoticeTime;
+               }
             }
 
             if (vBallDist.Len() > 400.0F) {
@@ -2181,6 +2190,8 @@ public class AIFootBaller extends FootBaller {
                SoccerGame.game.GetCommentator().CommentPass(this, cFBaller);
             }
          } else {
+            vPassDest = ModMovement.LobDest(vPassDest); // [mod] passe dans la course en lob : retombe au rendez-vous
+            GameField.m_fDistToDest = vPassDest.Distance(this.GetPositionVectorVolatile());
             GameField.m_cBall.KickToLob(vPassDest, false);
             if (SoccerGame.game.GetCommentator().TossHalf(75.0F) && this.GetPosition().Distance(cFBaller.GetPosition()) > 600.0F && !this.HasEvent(8)) {
                SoccerGame.game.GetCommentator().CommentLobPass(this, cFBaller);
