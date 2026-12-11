@@ -1,7 +1,13 @@
 ## Pet Soccer Online
 
-### Équilibrage de la 2.9.5
+### Correctif de la 2.9.6
 
+- **Discord : la bonne équipe quand tu commences à droite.** Hors ligne, si ton équipe était à droite au coup
+  d'envoi (en championnat, par exemple), ton statut Discord montrait l'équipe adverse en grand et le score à
+  l'envers. Il montre maintenant ton équipe, celle que tu joues, et le score dans le bon sens.
+- La 2.9.6 joue en ligne avec toutes les 2.9.
+
+### Rappel de la 2.9.5
 - **Tigre : Réflexe de 95 à 105**, environ 7 % de vitesse en plus. En ligne, le serveur l'applique déjà à tout le
   monde ; cette version l'apporte en solo, en Classé solo et dans la ligue hors ligne.
 - **Site : un match perdu par forfait garde ses statistiques.** Quand un joueur quitte (ou ferme son jeu) en plein
