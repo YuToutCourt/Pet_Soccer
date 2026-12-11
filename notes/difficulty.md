@@ -45,8 +45,9 @@
   La stat Réflexe de l'équipe ne change que la vitesse du plongeon, pas ce retard.
   Classé (`CoreLogic.IsSoloRanked`) : le gardien humain a aussi ce retard quand l'IA tire, les deux gardiens sont à égalité.
 - Feintes (2026-12-10, demande de l'utilisateur) : 60 % de réussite pour tout le monde contre un joueur de champ
-  (humain, IA contre humain, IA contre IA, solo comme en ligne, tous niveaux), `Strategy.m_fFeintChanceAll`
-  dans `Strategy.CalcFeint`. Inchangés : gardien 100 % (`FeintChance_GK`), super Feinte et joueur gelé 0 %.
+  (humain, IA contre humain, IA contre IA, solo comme en ligne, tous niveaux), dans `Strategy.CalcFeint`.
+  Depuis la 2.9.2, la valeur est `FeintChance(60)` dans `team_stats.scr` (`ETeams.GetFeintChance`) ; en ligne, c'est
+  celle du serveur (`server/rules/team_stats.scr`, envoyée à la fin de `PKT_RULES`), changeable sans nouvelle version. Inchangés : gardien 100 % (`FeintChance_GK`), super Feinte et joueur gelé 0 %.
   Les lignes `FeintChance_level` / `FeintChance_AI_level` ne servent plus.
 - Log : `[mod] difficulte niveau N` à chaque début de match.
 - Codes : `LB8`, `LB9`, `LB0` (= 10). En match : niveau appliqué immédiatement. Au menu : règle Expert / Maître / Légende.

@@ -490,8 +490,9 @@ L'hôte simule le match avec **ses** fichiers : en retouchant `Data\team_stats.s
 - `INFO` finit par la révision des stats (2 octets, CRC des stats encodées, jamais 0 ; 0 = pas de fichier, chacun
   garde les siennes). Un jeu qui n'a pas cette révision envoie `RULES_ASK` (29) toutes les secondes ; le serveur
   répond `RULES` (37 : révision, 7 floats `Effects` a b c, `ForceEffects` a c, `KeeperMinReach`, `KeeperMinWidth`,
-  puis chaque équipe : nom, Force, Précision, Réflexe), seulement à l'adresse vérifiée du jeu (la réponse est plus
-  grosse que la demande).
+  puis chaque équipe : nom, Force, Précision, Réflexe, et depuis la 2.9.2 un float `FeintChance` à la fin), seulement
+  à l'adresse vérifiée du jeu (la réponse est plus grosse que la demande). Les jeux d'avant la 2.9.2 s'arrêtent
+  avant `FeintChance` (même dialogue) ; un jeu 2.9.2 sans cette valeur (vieux serveur) prend 60.
 - Le jeu les applique (`ETeams.ApplyServerStats`) tant qu'il est en ligne : match, barres du choix d'équipe, notes
   des équipes d'une ligue en ligne créée. Retour au menu principal (`ModLobby.Close`) : ses stats reviennent
   (`RestoreLocalStats`). **L'hôte ne peut pas lancer de match sans la révision du serveur** (`RulesReady` dans

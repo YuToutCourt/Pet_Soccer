@@ -31,6 +31,9 @@
 //   Robot 45, Requin 48, Tortue 51, Grenouille 55, Ours/Panda 59.5, Poule/Panthere/Tigre 60, Lion 62,
 //   Girafe 90, Dino 100, Taureau 101, Gorille 110.
 //
+// FeintChance(p) : reussite en % d'une feinte contre un joueur de champ, pour tout le monde (humain ou IA, tous niveaux).
+//   Le gardien est toujours feinte, la super Feinte et un joueur gele jamais. En ligne, c'est la valeur du serveur.
+//
 // Equilibrage (2026-11-25, revu le 2026-11-27 apres 910 matchs de meta), voir notes/team-stats.md :
 //   valeur = (Force-90) + (Precision-90) + 2 x (Reflexe-90) + bonus hitbox = 10 pour chaque equipe (jusqu a la serie 3)
 //   Serie 3 (836 matchs, 2026-11-27, notes/meta.md) : la taille du gardien pese plus que la formule. Retouches :
@@ -53,6 +56,7 @@ Effects(1.0, 2.6, 0.7)
 ForceEffects(0.5, 1.5)
 KeeperMinReach(95)
 KeeperMinWidth(90)
+FeintChance(60)
 
 //    Animal       Force  Precision  Reflexe    hitbox  profil
 Team("Bear",        95,     95,       90)    //   0    polyvalent

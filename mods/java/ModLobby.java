@@ -1573,11 +1573,14 @@ class ModLobby {
          }
       }
 
-      ETeams.ApplyServerStats(tNames, tSkills, tEffects);
+      // FeintChance (2.9.2) à la fin : un serveur plus ancien ne l'envoie pas, un jeu plus ancien ne la lit pas
+      float fFeint = b.remaining() >= 4 ? b.getFloat() : -1.0F;
+      ETeams.ApplyServerStats(tNames, tSkills, tEffects, fFeint);
       if (nRev != m_nRulesRev) {
          int nLast = EAnimals.m_sNames.length - 1;
          Log("stats d'equipe du serveur appliquees (revision " + nRev + ", " + nCount + " equipes ; " + EAnimals.m_sNames[nLast] + " "
-            + ETeams.GetSkillStrength(nLast) + "/" + ETeams.GetSkillAccuracy(nLast) + "/" + ETeams.GetSkillTurning(nLast) + ")");
+            + ETeams.GetSkillStrength(nLast) + "/" + ETeams.GetSkillAccuracy(nLast) + "/" + ETeams.GetSkillTurning(nLast) + " ; feintes "
+            + ETeams.GetFeintChance() + " %)");
       }
 
       m_nRulesRev = nRev;

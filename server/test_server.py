@@ -1402,7 +1402,10 @@ def read_rules(data):
         name, off = P.get_string(data, off)
         teams[name] = struct.unpack_from(">3h", data, off)
         off += 6
-    return rev, dict(teams=teams, effects=f[0:3], force_effects=f[3:5], keeper_min_reach=f[5], keeper_min_width=f[6])
+    (feint,) = struct.unpack_from(">f", data, off)  # 2.9.2 : à la fin, ignoré par les jeux plus anciens
+    check("PKT_RULES : rien après FeintChance", off + 4 == len(data))
+    return rev, dict(teams=teams, effects=f[0:3], force_effects=f[3:5], keeper_min_reach=f[5], keeper_min_width=f[6],
+                     feint_chance=feint)
 
 
 def ask_rules(game):
@@ -1428,11 +1431,13 @@ def test_team_rules_file():
     with open(game_files.source("Data/team_stats.scr"), "rb") as f:
         check("server\\rules\\team_stats.scr = mods\\data (sinon : python server\\game_files.py)", f.read() == served)
     rules = team_rules.parse(served.decode("cp1252"))
-    check("stats du mod lues : 14 équipes, Tigre 95/85/95, Effects(1.0, 2.5, 0.7), KeeperMinReach 95",
-          len(rules["teams"]) == 14 and rules["teams"]["Tiger"] == (95, 85, 95) and rules["effects"] == (1.0, 2.5, 0.7)
-          and rules["keeper_min_reach"] == 95.0)
+    check("stats du mod lues : 14 équipes, Tigre 95/85/95, Effects(1.0, 2.6, 0.7), KeeperMinReach 95, FeintChance 60",
+          len(rules["teams"]) == 14 and rules["teams"]["Tiger"] == (95, 85, 95) and rules["effects"] == (1.0, 2.6, 0.7)
+          and rules["keeper_min_reach"] == 95.0 and rules["feint_chance"] == 60.0)
+    no_feint = "\n".join(l for l in served.decode("cp1252").splitlines() if not l.startswith("FeintChance"))
+    check("sans ligne FeintChance : 60 par défaut", team_rules.parse(no_feint)["feint_chance"] == 60.0)
     for bad, why in (('Team("Bear", 90, 90)', "deux stats"), ('Team("Ours", 90, 90, 90)', "équipe inconnue"),
-                     ('Team("Bear", 900, 90, 90)', "stat hors bornes")):
+                     ('Team("Bear", 900, 90, 90)', "stat hors bornes"), ("FeintChance(150)", "FeintChance au-delà de 100")):
         try:
             team_rules.parse(served.decode("cp1252") + "\n" + bad + "\n")
             ok = False
@@ -1450,7 +1455,7 @@ def test_rules(port):
     rev, rules = ask_rules(g)
     check("PKT_RULES_ASK : les stats du fichier du serveur, même révision",
           rev == first and rules["teams"]["Tiger"] == (95, 85, 95) and len(rules["teams"]) == 14
-          and abs(rules["effects"][1] - 2.5) < 1e-6 and rules["keeper_min_width"] == 90.0)
+          and abs(rules["effects"][1] - 2.6) < 1e-6 and rules["keeper_min_width"] == 90.0 and rules["feint_chance"] == 60.0)
     info = g.ask(P.PKT_CREATE)
     check("... la révision est dans toutes les réponses (salon créé)", info["rules_rev"] == first and len(info["code"]) == 4)
 
@@ -1468,6 +1473,16 @@ def test_rules(port):
     check("fichier changé : nouvelle révision (%d -> %d)" % (first, second), second not in (0, first))
     rev, rules = ask_rules(g)
     check("... et les nouvelles stats (Tigre 90/90/90)", rev == second and rules["teams"]["Tiger"] == (90, 90, 90))
+    write_stats(TEST_STATS.replace("FeintChance(60)", "FeintChance(45)"))
+    time.sleep(1.0)
+    info = g.hello()
+    rev, rules = ask_rules(g)
+    check("FeintChance changée à chaud : nouvelle révision, 45 %", info["rules_rev"] not in (0, first, second)
+          and rev == info["rules_rev"] and rules["feint_chance"] == 45.0)
+    second = info["rules_rev"]
+    write_stats(TEST_STATS.replace('Team("Tiger",       95,     85,       95)', 'Team("Tiger",       90,     90,       90)'))
+    time.sleep(1.0)
+    second = g.hello()["rules_rev"]
 
     write_stats('Team("Tiger", 999, 1, 1)\n')  # abîmé : 13 équipes manquent, stat hors bornes
     time.sleep(1.0)

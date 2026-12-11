@@ -56,7 +56,6 @@ public class Strategy {
    float m_fFeintDist = 100.0F;
    float m_fNewPosDist = 200.0F;
    float m_fFeintChance_GK = 40.0F;
-   static final float m_fFeintChanceAll = 60.0F; // [mod] réussite d'une feinte contre un joueur de champ
    float m_fSpeedWithBall = 280.0F;
    float m_fSpeedThrowGK = 200.0F;
    static float m_fPassPrecision = 0.3F;
@@ -388,7 +387,7 @@ public class Strategy {
       } else {
          // [mod] même chance pour tout le monde (humain, IA, solo, en ligne), quel que soit le niveau.
          // FeintChance / FeintChance_AI des niveaux ne servent plus ici.
-         fChance = m_fFeintChanceAll;
+         fChance = ETeams.GetFeintChance(); // team_stats.scr (FeintChance), en ligne celle du serveur
       }
 
       if (fRnd <= fChance) {

@@ -42,6 +42,9 @@ public class ETeams {
    private static float m_fKeeperMinReach = 0.0F;
    // [mod] KeeperMinWidth(w) : largeur minimale d'un gardien pour la portée de l'arrêt sur le côté (0 = taille du modèle)
    private static float m_fKeeperMinWidth = 0.0F;
+   // [mod] FeintChance(p) : réussite en % d'une feinte contre un joueur de champ, pour tout le monde (Strategy.CalcFeint)
+   static final float _DEF_FEINT_CHANCE = 60.0F;
+   private static float m_fFeintChance = _DEF_FEINT_CHANCE;
 
    static void LoadStats() {
       if (m_bStatsLoaded) {
@@ -93,6 +96,10 @@ public class ETeams {
          if (key.Equals("KeeperMinWidth")) {
             m_fKeeperMinWidth = key.GetFParam(0);
          }
+
+         if (key.Equals("FeintChance")) {
+            m_fFeintChance = key.GetFParam(0);
+         }
       }
 
       GameObject.CrashLog("[mod] stats chargees depuis " + _STATS_FILE + "\n");
@@ -100,13 +107,14 @@ public class ETeams {
 
    // [mod] en ligne : les stats du serveur remplacent celles de data\\team_stats.scr. tNames, tSkills : équipes données
    // (Force, Précision, Réflexe) ; tEffects : Effects a b c, ForceEffects a c, KeeperMinReach, KeeperMinWidth (en %).
-   static void ApplyServerStats(String[] tNames, int[][] tSkills, float[] tEffects) {
+   // fFeintChance : FeintChance du serveur, < 0 s'il ne l'envoie pas (serveur d'avant la 2.9.2) : 60 par défaut.
+   static void ApplyServerStats(String[] tNames, int[][] tSkills, float[] tEffects, float fFeintChance) {
       LoadStats();
       if (!m_bServerStats) {
          m_tLocalSkills = new int[][]{(int[])m_nSkillsStrength.clone(), (int[])m_nSkillsAccuracy.clone(), (int[])m_nSkillsTurning.clone()};
          m_tLocalEffects = new float[]{
             m_fShotPowerPerPoint, m_fShotDeviationPerPoint, m_fSpeedPerPoint, m_fShotRangePerPoint, m_fLobThresholdPerPoint,
-            m_fKeeperMinReach, m_fKeeperMinWidth
+            m_fKeeperMinReach, m_fKeeperMinWidth, m_fFeintChance
          };
       }
 
@@ -132,6 +140,7 @@ public class ETeams {
       m_fLobThresholdPerPoint = tEffects[4] / 100.0F;
       m_fKeeperMinReach = tEffects[5];
       m_fKeeperMinWidth = tEffects[6];
+      m_fFeintChance = fFeintChance >= 0.0F ? Math.min(fFeintChance, 100.0F) : _DEF_FEINT_CHANCE;
    }
 
    // [mod] retour hors ligne (ModLobby.Close) : nos stats reviennent
@@ -151,7 +160,14 @@ public class ETeams {
       m_fLobThresholdPerPoint = m_tLocalEffects[4];
       m_fKeeperMinReach = m_tLocalEffects[5];
       m_fKeeperMinWidth = m_tLocalEffects[6];
+      m_fFeintChance = m_tLocalEffects[7];
       GameObject.CrashLog("[mod] stats d'equipe locales remises\n");
+   }
+
+   // réussite en % d'une feinte contre un joueur de champ (Strategy.CalcFeint)
+   static float GetFeintChance() {
+      LoadStats();
+      return m_fFeintChance;
    }
 
    private static boolean IsTeamAnimal(int nAnimal) {

@@ -20,7 +20,8 @@ DEFAULT_FILE = os.path.join(HERE, "rules", "team_stats.scr")
 ANIMALS = ["Bear", "Bull", "Chicken", "Dino", "Frog", "Giraffe", "Gorilla", "Lion", "Panther", "Shark", "Turtle",
            "Robo", "Panda", "Tiger"]
 # valeurs du code du jeu quand le fichier ne dit rien (ETeams) : Effects(a, b, c), ForceEffects(a, c), gardiens
-DEFAULTS = dict(effects=(1.0, 3.0, 0.5), force_effects=(0.0, 0.0), keeper_min_reach=0.0, keeper_min_width=0.0)
+DEFAULTS = dict(effects=(1.0, 3.0, 0.5), force_effects=(0.0, 0.0), keeper_min_reach=0.0, keeper_min_width=0.0,
+                feint_chance=60.0)
 STAT_MIN, STAT_MAX = 1, 300  # bornes d'une stat (Force, Précision, Réflexe) ; au-delà : erreur dans le fichier
 
 _CALL = re.compile(r'^\s*(\w+)\s*\((.*)\)\s*$')
@@ -60,6 +61,10 @@ def parse(text):
                 rules["keeper_min_reach"] = float(args[0])
             elif key == "KeeperMinWidth":
                 rules["keeper_min_width"] = float(args[0])
+            elif key == "FeintChance":
+                rules["feint_chance"] = float(args[0])
+                if not 0.0 <= rules["feint_chance"] <= 100.0:
+                    raise RulesError("ligne %d : FeintChance entre 0 et 100" % number)
         except (IndexError, ValueError) as e:
             if isinstance(e, RulesError):
                 raise
@@ -74,13 +79,15 @@ def parse(text):
 
 def encode(rules):
     """Corps de PKT_RULES après la révision : 7 floats (Effects a b c, ForceEffects a c, KeeperMinReach,
-    KeeperMinWidth), le nombre d'équipes, puis pour chacune son nom (chaîne) et ses trois stats (short)."""
+    KeeperMinWidth), le nombre d'équipes, puis pour chacune son nom (chaîne) et ses trois stats (short) ; enfin
+    FeintChance (float, depuis la 2.9.2 : à la fin, pour que les jeux plus anciens l'ignorent)."""
     out = struct.pack(">7f", *(rules["effects"] + rules["force_effects"]
                                + (rules["keeper_min_reach"], rules["keeper_min_width"])))
     out += bytes([len(rules["teams"])])
     for name in ANIMALS:
         if name in rules["teams"]:
             out += bytes([len(name)]) + name.encode("latin-1") + struct.pack(">3h", *rules["teams"][name])
+    out += struct.pack(">f", rules["feint_chance"])
     return out
 
 

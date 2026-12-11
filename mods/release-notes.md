@@ -1,6 +1,11 @@
 ## Pet Soccer Online
 
-### Nouveau dans la 2.9.1
+### Nouveau dans la 2.9.2
+
+- **En ligne : la réussite des feintes est fixée par le serveur**, comme les stats des équipes. L'hôte ne peut plus
+  la changer de son côté, et elle pourra être réglée sans nouvelle version. Elle reste à 60 % pour l'instant.
+
+### Rappel de la 2.9.1
 
 - **Feintes : 60 % de réussite pour tout le monde** contre un joueur de champ : toi comme l'IA, en solo comme en
   ligne, à tous les niveaux. Inchangé : une feinte réussit toujours contre le gardien, et jamais contre la super
@@ -11,11 +16,8 @@
 
 ### À savoir
 
-- Compatible en ligne avec la 2.9 (mêmes fichiers de règles), mais mettez-vous à jour : en ligne, c'est la version
-  de l'hôte qui décide de la réussite des feintes. La mise à jour se fait toute seule au prochain lancement par le
+- Compatible en ligne avec la 2.9 et la 2.9.1. La mise à jour se fait toute seule au prochain lancement par le
   raccourci « Pet Soccer (mod) ».
-- Rappel de la 2.9 : l'IA classée suit ton Elo en douceur, les gardiens n'ont plus de réflexe parfait, stade au
-  hasard en ligne, Gorille renforcé.
 
 ### Nouveau joueur : installer
 
