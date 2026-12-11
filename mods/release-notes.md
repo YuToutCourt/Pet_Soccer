@@ -8,6 +8,7 @@
 - La 2.9.6 joue en ligne avec toutes les 2.9.
 
 ### Rappel de la 2.9.5
+
 - **Tigre : Réflexe de 95 à 105**, environ 7 % de vitesse en plus. En ligne, le serveur l'applique déjà à tout le
   monde ; cette version l'apporte en solo, en Classé solo et dans la ligue hors ligne.
 - **Site : un match perdu par forfait garde ses statistiques.** Quand un joueur quitte (ou ferme son jeu) en plein
