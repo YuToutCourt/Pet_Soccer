@@ -17,6 +17,7 @@ public class MenuLeague extends SoccerUserInterface {
    UIStatic m_cFrameTable = null;
    UIStatic m_cFrameMatch = null;
    UIStatic[][] m_tCells = new UIStatic[_ROWS][_COLS.length];
+   UIWindow[] m_tLogos = new UIWindow[_ROWS];
    UIStatic[] m_tResults = new UIStatic[_RESULTS];
    UIStatic m_cRoundTitle = null;
    UIStatic m_cMsg = null;
@@ -46,6 +47,8 @@ public class MenuLeague extends SoccerUserInterface {
          for (int c = 0; c < _COLS.length; c++) {
             this.m_tCells[r][c] = (UIStatic)this.GetElem("ID_T" + r + "_" + _COLS[c]);
          }
+
+         this.m_tLogos[r] = this.GetElem("ID_T" + r + "_LOGO");
       }
 
       for (int i = 0; i < _RESULTS; i++) {
@@ -98,6 +101,7 @@ public class MenuLeague extends SoccerUserInterface {
       this.Refresh(l);
       this.m_nShownVersion = ModOnlineLeague.m_nVersion;
       super.m_sTitle = "";
+      ShowBackLogo(this, false);
       this.CenterCursor();
       super.Show();
       this.DisableCallMethod("Tick");
@@ -115,7 +119,21 @@ public class MenuLeague extends SoccerUserInterface {
          ModOnlineLeague.m_bScreen = false;
       }
 
+      ShowBackLogo(this, true);
       super.Hide();
+   }
+
+   // logo Pet Soccer du fond (MenuBackground) : caché sur les écrans de la ligue, qui prennent sa place en hauteur
+   static void ShowBackLogo(SoccerUserInterface ui, boolean bShow) {
+      MenuBackground b = ((SoccerMainMenuModule)ui.GetModule()).m_cBackground;
+      UIWindow w = b != null ? b.GetElem("ID_LOGO") : null;
+      if (w != null) {
+         if (bShow) {
+            w.Show();
+         } else {
+            w.Hide();
+         }
+      }
    }
 
    // ligue en ligne : les autres joueurs jouent pendant qu'on regarde
@@ -186,11 +204,14 @@ public class MenuLeague extends SoccerUserInterface {
             for (int c = 0; c < row.length; c++) {
                row[c].SetText("");
             }
+
+            SetLogo(this.m_tLogos[r], -1);
          } else {
             int t = tRank[r];
             int[] s = st[t];
             row[0].SetText("" + (r + 1));
             row[1].SetText(TeamName(l.m_tTeam[t]));
+            SetLogo(this.m_tLogos[r], l.m_tTeam[t]);
             row[2].SetText("" + s[0]);
             row[3].SetText("" + s[1]);
             row[4].SetText("" + s[2]);

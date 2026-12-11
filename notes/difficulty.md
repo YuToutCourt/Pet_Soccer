@@ -13,8 +13,8 @@
 | `AttackInteria` | délai avant que l'IA presse le porteur |
 | `FreeBallInteria` | réaction sur ballon libre |
 | `BallTakenInteria` | réaction après une perte de balle |
-| `FeintChance` | réussite des feintes **du joueur** |
-| `FeintChance_AI` | réussite des feintes **de l'IA** contre le joueur |
+| `FeintChance` | réussite des feintes **du joueur** (ignoré depuis le 2026-12-10, voir plus bas) |
+| `FeintChance_AI` | réussite des feintes **de l'IA** contre le joueur (ignoré depuis le 2026-12-10) |
 | `SuperUpgradeTime` | recharge de la jauge SUPER (6 s partout ; remplacé ensuite par `FillTime` de `supers.scr`, 10 s, voir tactics.md) |
 | `PassChoiceCoef` | qualité du choix des passes |
 | `ValidPosDeviation` | imprécision du placement IA |
@@ -44,5 +44,9 @@
   (pas celui du niveau), et il touche les deux gardiens (les deux équipes sont humaines, `m_bMultiplayer` reste faux).
   La stat Réflexe de l'équipe ne change que la vitesse du plongeon, pas ce retard.
   Classé (`CoreLogic.IsSoloRanked`) : le gardien humain a aussi ce retard quand l'IA tire, les deux gardiens sont à égalité.
+- Feintes (2026-12-10, demande de l'utilisateur) : 60 % de réussite pour tout le monde contre un joueur de champ
+  (humain, IA contre humain, IA contre IA, solo comme en ligne, tous niveaux), `Strategy.m_fFeintChanceAll`
+  dans `Strategy.CalcFeint`. Inchangés : gardien 100 % (`FeintChance_GK`), super Feinte et joueur gelé 0 %.
+  Les lignes `FeintChance_level` / `FeintChance_AI_level` ne servent plus.
 - Log : `[mod] difficulte niveau N` à chaque début de match.
 - Codes : `LB8`, `LB9`, `LB0` (= 10). En match : niveau appliqué immédiatement. Au menu : règle Expert / Maître / Légende.

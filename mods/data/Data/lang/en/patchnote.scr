@@ -2,10 +2,8 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "What's new in 2.9")
-String("PatchLine1", "- Ranked: the AI follows your Elo smoothly")
-String("PatchLine2", "- Keepers: no more perfect reflexes")
-String("PatchLine3", "- Online: random stadium")
-String("PatchLine4", "- The AI holds the ball after a chest control")
-String("PatchLine5", "- Better lobbed through balls")
-String("PatchLine6", "- Gorilla buffed")
+String("PatchTitle", "What's new in 2.9.1")
+String("PatchLine1", "- Feints: 60% success for everyone")
+String("PatchLine2", "- League: team logos in the table")
+String("PatchLine3", "- Playoffs: new bracket with logos and lines")
+String("PatchLine4", "- From 2.9: ranked AI follows your Elo")

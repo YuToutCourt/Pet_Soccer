@@ -1,25 +1,21 @@
 ## Pet Soccer Online
 
-### Nouveau dans la 2.9
+### Nouveau dans la 2.9.1
 
-- **Classé : l'IA suit ton Elo en douceur.** Le niveau de l'IA n'est plus arrondi au niveau le plus proche : il
-  monte un peu à chaque division, au lieu de sauter d'un cran tous les 200 Elo.
-- **Gardiens : fini le réflexe parfait.** Dès le niveau 5, le gardien de l'IA réagissait instantanément à tes tirs.
-  Il a maintenant un petit temps de réaction, qui diminue avec le niveau sans jamais tomber à zéro. En Classé, ton
-  gardien a le même temps de réaction quand l'IA tire ; en ligne, les deux gardiens sont à égalité.
-- **En ligne : stade tiré au hasard** (toujours en partie classée, par défaut ailleurs).
-- L'IA garde le ballon un instant après un contrôle de la poitrine, au lieu de le renvoyer aussitôt.
-- Passes en profondeur lobées mieux dosées.
-
-### Équilibrage
-
-- **Gorille renforcé** : Précision 85 → 89, Réflexe 85 → 89.
-- La Précision compte un peu plus pour toutes les équipes (dispersion des tirs : 2,5 → 2,6 % par point).
+- **Feintes : 60 % de réussite pour tout le monde** contre un joueur de champ : toi comme l'IA, en solo comme en
+  ligne, à tous les niveaux. Inchangé : une feinte réussit toujours contre le gardien, et jamais contre la super
+  Feinte.
+- **Ligue : logos des équipes** dans le classement.
+- **Playoffs : tableau refait.** Chaque match est une case « logo score logo », reliée par un trait au match où va
+  son vainqueur ; le perdant est grisé, le score de tes matchs est en or.
 
 ### À savoir
 
-- **La 2.9 ne joue pas en ligne avec la 2.8 et les versions d'avant** (les règles du match ont changé). La mise à
-  jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ».
+- Compatible en ligne avec la 2.9 (mêmes fichiers de règles), mais mettez-vous à jour : en ligne, c'est la version
+  de l'hôte qui décide de la réussite des feintes. La mise à jour se fait toute seule au prochain lancement par le
+  raccourci « Pet Soccer (mod) ».
+- Rappel de la 2.9 : l'IA classée suit ton Elo en douceur, les gardiens n'ont plus de réflexe parfait, stade au
+  hasard en ligne, Gorille renforcé.
 
 ### Nouveau joueur : installer
 

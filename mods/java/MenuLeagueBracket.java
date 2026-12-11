@@ -1,5 +1,6 @@
 // [mod] Playoffs de la ligue (mode Ligue, ModLeagueMode / ModLeague) : tableau des gagnants en haut, des perdants en bas,
-// grande finale (et revanche éventuelle) à droite, prochain match et dernier résultat du joueur en bas.
+// grande finale (et revanche éventuelle) à droite, prochain match et dernier résultat du joueur en bas. Chaque match est
+// une case « logo score logo », reliée par un trait à la case où va son vainqueur.
 // Ouvert par MenuLeague (où ramène le retour de match). Écran généré par mods/ui/make_league_scr.py
 // (prévu pour 8 qualifiés au plus), voir notes/league.md. Ligue en ligne : comme MenuLeague.
 public class MenuLeagueBracket extends SoccerUserInterface {
@@ -7,6 +8,15 @@ public class MenuLeagueBracket extends SoccerUserInterface {
    static final int _LB_ROUNDS = 4;
    static final int[] _WB_SLOTS = new int[]{4, 2, 1};
    static final int[] _LB_SLOTS = new int[]{2, 2, 1, 1};
+   // traits « le vainqueur va vers » (case de départ, case d'arrivée) : mêmes indices que LINKS dans make_league_scr.py
+   // (ID_K<n>_H1 / _V / _H2) ; ne sont montrés que ceux du tableau réel (8 ou 4 qualifiés)
+   static final String[][] _LINKS = new String[][]{
+      {"W0_0", "W1_0"}, {"W0_1", "W1_0"}, {"W0_2", "W1_1"}, {"W0_3", "W1_1"},
+      {"W1_0", "W2_0"}, {"W1_1", "W2_0"}, {"W1_0", "G"}, {"W2_0", "G"},
+      {"L0_0", "L1_0"}, {"L0_1", "L1_1"}, {"L1_0", "L2_0"}, {"L1_1", "L2_0"}, {"L1_0", "G"},
+      {"L2_0", "L3_0"}, {"L3_0", "G"}
+   };
+   java.util.Hashtable m_tSlotMatch = new java.util.Hashtable(); // case -> match affiché (Integer)
    UIStatic m_cTitle = null;
    UIStatic m_cMsg0 = null;
    UIStatic m_cMsg1 = null;
@@ -62,6 +72,7 @@ public class MenuLeagueBracket extends SoccerUserInterface {
       this.Refresh(l, nReport);
       this.m_nShownVersion = ModOnlineLeague.m_nVersion;
       super.m_sTitle = "";
+      MenuLeague.ShowBackLogo(this, false);
       this.CenterCursor();
       super.Show();
       this.DisableCallMethod("Tick");
@@ -85,6 +96,7 @@ public class MenuLeagueBracket extends SoccerUserInterface {
          ModOnlineLeague.m_bScreen = false;
       }
 
+      MenuLeague.ShowBackLogo(this, true);
       super.Hide();
    }
 
@@ -144,45 +156,91 @@ public class MenuLeagueBracket extends SoccerUserInterface {
       }
    }
 
-   void SetLine(String sId, String sName, String sScore, float[] c) {
-      UIStatic n = (UIStatic)this.GetElem(sId + "N");
-      UIStatic s = (UIStatic)this.GetElem(sId + "S");
-      if (n != null && s != null) {
-         n.SetText(sName);
-         s.SetText(sScore);
-         MenuLeague.SetColor(n, c);
-         MenuLeague.SetColor(s, c);
-      }
-   }
-
-   // un match du tableau dans la case sPrefix (ID_<prefix>_A / _B), m = -1 : case vide
+   // un match du tableau dans la case sPrefix : logos ID_<prefix>_AL / _BL (« ? » dans _AN / _BN si l'équipe
+   // n'est pas encore connue) et score ID_<prefix>_S ; m = -1 : case vide
    void SetSlot(ModLeague l, String sPrefix, int m) {
       String sId = "ID_" + sPrefix + "_";
-      if (m < 0 || !l.m_tBActive[m]) {
-         this.SetLine(sId + "A", "", "", MenuLeague._WHITE);
-         this.SetLine(sId + "B", "", "", MenuLeague._WHITE);
+      UIStatic s = (UIStatic)this.GetElem(sId + "S");
+      UIWindow cBox = this.GetElem(sId + "BOX");
+      if (s == null || cBox == null) {
+         return;
+      }
+
+      boolean bShown = m >= 0 && l.m_tBActive[m];
+      this.m_tSlotMatch.put(sPrefix, new Integer(bShown ? m : -1));
+      // un cadre (FrameCornerSize) ne s'efface pas par l'alpha : la case vide est cachée
+      if (bShown) {
+         cBox.Show();
       } else {
-         this.SetTeamLine(l, sId + "A", m, l.m_tBA[m], l.m_tBGA[m]);
-         this.SetTeamLine(l, sId + "B", m, l.m_tBB[m], l.m_tBGB[m]);
+         cBox.Hide();
+      }
+
+      if (!bShown) {
+         this.SetTeamLogo(l, sId + "A", -1, -1, false);
+         this.SetTeamLogo(l, sId + "B", -1, -1, false);
+         s.SetText("");
+         return;
+      }
+
+      int a = l.m_tBA[m];
+      int b = l.m_tBB[m];
+      boolean bPlayed = l.m_tBPlayed[m];
+      this.SetTeamLogo(l, sId + "A", m, a, true);
+      this.SetTeamLogo(l, sId + "B", m, b, true);
+      s.SetText(bPlayed ? l.m_tBGA[m] + " - " + l.m_tBGB[m] : "-");
+      // la couleur du score dit à qui est le match (le joueur en or, un autre humain en bleu)
+      float[] c = MenuLeague._WHITE;
+      if (a == l.m_nPlayer || b == l.m_nPlayer) {
+         c = MenuLeague._GOLD;
+      } else if (a >= 0 && l.IsOtherHuman(a) || b >= 0 && l.IsOtherHuman(b)) {
+         c = MenuOnlineLeague._HUMAN;
+      } else if (!bPlayed) {
+         c = MenuLeague._GREY;
+      }
+
+      MenuLeague.SetColor(s, c);
+   }
+
+   int SlotMatch(String sPrefix) {
+      Integer m = (Integer)this.m_tSlotMatch.get(sPrefix);
+      return m != null ? m.intValue() : -1;
+   }
+
+   // traits entre les cases : seulement si la case d'arrivée reçoit bien le vainqueur de celle de départ ;
+   // plus pâles tant que le match de départ n'est pas joué
+   void SetLinks(ModLeague l) {
+      for (int k = 0; k < _LINKS.length; k++) {
+         int m = this.SlotMatch(_LINKS[k][0]);
+         int t = this.SlotMatch(_LINKS[k][1]);
+         boolean bShown = m >= 0 && t >= 0 && (l.m_tBSrcA[t] == ModLeague._SRC_WIN + m || l.m_tBSrcB[t] == ModLeague._SRC_WIN + m);
+         float a = !bShown ? 0.0F : (l.m_tBPlayed[m] ? 1.0F : 0.35F);
+         String[] tPart = new String[]{"_H1", "_V", "_H2"};
+
+         for (int i = 0; i < tPart.length; i++) {
+            UIWindow w = this.GetElem("ID_K" + k + tPart[i]);
+            if (w != null) {
+               w.SetTextureAlpha(a);
+            }
+         }
       }
    }
 
-   void SetTeamLine(ModLeague l, String sId, int m, int nTeam, int nGoals) {
-      if (nTeam < 0) {
-         this.SetLine(sId, "-", "", MenuLeague._GREY);
-      } else {
-         String sName = (l.GetSeed(nTeam) + 1) + ". " + MenuLeague.TeamName(l.m_tTeam[nTeam]);
-         boolean bPlayed = l.m_tBPlayed[m];
-         float[] c = MenuLeague._WHITE;
-         if (nTeam == l.m_nPlayer) {
-            c = MenuLeague._GOLD;
-         } else if (bPlayed && l.GetLoser(m) == nTeam) {
-            c = MenuLeague._GREY;
-         } else if (l.IsOtherHuman(nTeam)) {
-            c = MenuOnlineLeague._HUMAN;
-         }
+   // logo d'une équipe du tableau, terni pour le perdant d'un match joué ; bShown faux : case vide
+   void SetTeamLogo(ModLeague l, String sId, int m, int nTeam, boolean bShown) {
+      UIWindow w = this.GetElem(sId + "L");
+      UIStatic q = (UIStatic)this.GetElem(sId + "N");
+      if (w == null || q == null) {
+         return;
+      }
 
-         this.SetLine(sId, sName, bPlayed ? "" + nGoals : "", c);
+      if (nTeam < 0) {
+         MenuLeague.SetLogo(w, -1);
+         q.SetText(bShown ? "?" : "");
+         MenuLeague.SetColor(q, MenuLeague._GREY);
+      } else {
+         MenuLeague.SetLogo(w, l.m_tTeam[nTeam]);
+         w.SetTextureAlpha(l.m_tBPlayed[m] && l.GetLoser(m) == nTeam ? 0.3F : 1.0F);
+         q.SetText("");
       }
    }
 
@@ -219,6 +277,7 @@ public class MenuLeagueBracket extends SoccerUserInterface {
       boolean bGF2 = nGF2 >= 0 && l.m_tBActive[nGF2];
       this.SetHeader("ID_GH2", bGF2 ? RoundName(l, ModLeague._GF2, 0) : "");
       this.SetSlot(l, "G2", bGF2 ? nGF2 : -1);
+      this.SetLinks(l);
       // 1re ligne : prochain match ou issue des playoffs
       int nNext = l.GetPlayerMatch();
       if (l.m_nPhase == ModLeague._PHASE_OVER) {

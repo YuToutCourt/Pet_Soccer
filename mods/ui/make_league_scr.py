@@ -1,9 +1,9 @@
 # Génère les deux écrans du mode Ligue (ligue + playoffs à double élimination), à partir d'Options > Match
 # de chaque résolution (polices, cadres et boutons d'origine) :
-# - League{640,,1024}.scr (MenuLeague) : classement de la ligue à gauche (ROWS lignes),
+# - League{640,,1024}.scr (MenuLeague) : classement de la ligue avec logos à gauche (ROWS lignes),
 #   prochain match et résultats de la dernière journée à droite ;
-# - LeagueBracket{640,,1024}.scr (MenuLeagueBracket) : tableau des gagnants en haut, des perdants en bas,
-#   grande finale (et revanche) à droite, deux lignes de message en bas.
+# - LeagueBracket{640,,1024}.scr (MenuLeagueBracket) : tableau des gagnants en haut, des perdants en bas
+#   (cases « logo score logo » reliées par des traits), grande finale (et revanche) à droite, deux lignes de message en bas.
 # Le voile « info » (ID_INFO_SCREEN, texte clignotant) est repris des écrans de championnat d'origine.
 # Usage : python mods/ui/make_league_scr.py  ->  mods/data/Data/Menu/scr/League*.scr
 import os
@@ -18,8 +18,10 @@ WB_ROUNDS, LB_ROUNDS = 3, 4  # tableau prévu pour 8 qualifiés au plus (MenuLea
 LEFT, CENTER, RIGHT = 18, 34, 66
 LOGO = "data/menu/logos/T_Logo_Bullrusia.png"  # remplacé par le code
 SMALL = "FLRomanSmall"  # petite police ajoutée par le mod (SoccerFonts)
-# cadres (position et taille en fraction de l'écran, comme les autres écrans du mod)
-FRAME_Y, FRAME_H = 0.20833331, 0.68833333
+# cadres (position et taille en fraction de l'écran, comme les autres écrans du mod) ; le logo Pet Soccer du fond
+# est caché sur ces deux écrans (MenuLeague.ShowBackLogo) : titre et cadres remontent
+TITLE_Y = 0.012
+FRAME_Y, FRAME_H, FRAME_W = 0.09, 0.806, 0.925
 
 
 def block(lines, start_marker, end_marker):
@@ -112,7 +114,7 @@ def build_league(res):
     # classement : colonnes (id, texte d'en-tête, x en fraction du cadre, largeur en fraction de l'écran, alignement)
     cols = [
         ("POS", "#", 0.015, 0.03, RIGHT),
-        ("TEAM", "&&LeagueColTeam&&", 0.085, 0.2, LEFT),
+        ("TEAM", "&&LeagueColTeam&&", 0.135, 0.18, LEFT),
         ("P", "&&LeagueColPlayed&&", 0.44, 0.035, CENTER),
         ("W", "&&LeagueColWon&&", 0.51, 0.035, CENTER),
         ("D", "&&LeagueColDrawn&&", 0.58, 0.035, CENTER),
@@ -128,6 +130,8 @@ def build_league(res):
         y = 0.125 + r * 0.0585
         for cid, text, x, w, flags in cols:
             table.append(static("ID_T%d_%s" % (r, cid), "", SMALL, flags, x, y, w, 0.03))
+        # petit logo entre la place et le nom (MenuLeague : ID_T<r>_LOGO)
+        table.append(window("ID_T%d_LOGO" % r, 0.075, y - (0.038 - 0.03) / 2 / FRAME_H, 0.0285, 0.038))
 
     # prochain match (logos, noms), puis résultats de la dernière journée et un message
     side = [
@@ -145,59 +149,114 @@ def build_league(res):
     out = header + iface
     out += indent_block(info, 1) + [""]
     out += indent_block(menu, 1) + [""]
-    out += indent_block(static("ID_TITLE", "&&LeagueTitle&&", jazz, CENTER, 0.0375, 0.1, 0.925, 0.08), 1) + [""]
+    out += indent_block(static("ID_TITLE", "&&LeagueTitle&&", jazz, CENTER, 0.0375, TITLE_Y, 0.925, 0.08), 1) + [""]
     out += indent_block(frame("ID_FRAME_TABLE", "&&LeagueFrameTable&&", jazz, deco, 0.0375, FRAME_Y, 0.6, FRAME_H, table), 1) + [""]
     out += indent_block(frame("ID_FRAME_MATCH", "&&LeagueFrameNext&&", jazz, deco, 0.65, FRAME_Y, 0.3125, FRAME_H, side), 1)
     out += footer
     write("League%s.scr" % res, out)
 
 
+def line(id_, x, y, w, h, vertical):
+    # trait du tableau : bout de l'accolade des écrans de coupe (p_menu.png), étiré
+    rect = "966.0,72.0,967.0,78.0" if vertical else "958.0,70.0,964.0,71.0"
+    body = common(x, y, w, h) + ['TextureRect("p_menu.png",1024.0,1024.0,%s)' % rect]
+    return ['Window("UIWindow","%s","Specific")' % id_, "{"] + body + ['}// [UIWindow] %s' % id_]
+
+
+def box(id_, x, y, w, h):
+    # case d'un match, comme les cases des écrans de coupe
+    body = ['Text("")', "TextColor(1.0,1.0,1.0)", 'Font("%s")' % SMALL, "TextPosFlags(34)"]
+    body += common(x, y, w, h) + ["FrameCornerSize(3,3)", 'TextureRect("p_menu.png",1024.0,1024.0,943.0,59.0,952.0,68.0)']
+    return ['Static("UIStatic","%s","Specific")' % id_, "{"] + body + ['}// [UIStatic] %s' % id_]
+
+
+# liens « le vainqueur va vers » (case de départ, case d'arrivée), mêmes indices que MenuLeagueBracket._LINKS ;
+# le code n'affiche que ceux du tableau réel (8 ou 4 qualifiés)
+LINKS = [
+    ("W0_0", "W1_0"), ("W0_1", "W1_0"), ("W0_2", "W1_1"), ("W0_3", "W1_1"),
+    ("W1_0", "W2_0"), ("W1_1", "W2_0"), ("W1_0", "G"), ("W2_0", "G"),
+    ("L0_0", "L1_0"), ("L0_1", "L1_1"), ("L1_0", "L2_0"), ("L1_1", "L2_0"), ("L1_0", "G"),
+    ("L2_0", "L3_0"), ("L3_0", "G"),
+]
+
+
 def build_bracket(res):
     header, iface, menu, footer, deco, jazz, roman, info = template(res, "UI_LEAGUE_BRACKET", "&&LeaguePlay&&", "&&MenuBack&&")
-    col_x = [0.015 + c * 0.245 for c in range(4)]
-    name_w, score_w, score_dx, line_dy, line_h = 0.175, 0.03, 0.19, 0.045, 0.03
-    kids = []
+    # positions en fraction du cadre, tailles en fraction de l'écran (cadre : FW x FRAME_H de l'écran)
+    fw, fh = FRAME_W, FRAME_H
+    col_w = 0.197  # 5 colonnes : 3 tours des gagnants / 4 des perdants, puis la grande finale
+    col_x = [0.012 + c * col_w for c in range(5)]
+    line_h = 0.03
+    # case : logo A, score, logo B (pas de noms) ; « ? » à la place d'un logo encore inconnu
+    pad, logo_w, logo_h, score_w, box_h = 0.007, 0.036, 0.048, 0.065, 0.06
+    box_w = 2 * pad + 2 * logo_w + score_w
+    th = 0.003  # épaisseur des traits
+    kids, lines, pos = [], [], {}
 
-    def slot(prefix, x, y):
-        out = []
-        for side, dy in (("A", 0.0), ("B", line_dy)):
-            out.append(static("ID_%s_%sN" % (prefix, side), "", SMALL, LEFT, x, y + dy, name_w, line_h))
-            out.append(static("ID_%s_%sS" % (prefix, side), "", SMALL, CENTER, x + score_dx, y + dy, score_w, line_h))
-        return out
+    def slot(prefix, c, y):
+        x = col_x[c]
+        pos[prefix] = (x, y)
+        ly = y + (box_h - logo_h) / 2 / fh
+        ty = y + (box_h - line_h) / 2 / fh
+        ax = x + pad / fw
+        bx = ax + (logo_w + score_w) / fw
+        # la case en dernier : le moteur dessine les premiers éléments par-dessus les suivants
+        return [
+            window("ID_%s_AL" % prefix, ax, ly, logo_w, logo_h),
+            static("ID_%s_AN" % prefix, "", SMALL, CENTER, ax, ty, logo_w, line_h),
+            static("ID_%s_S" % prefix, "", SMALL, CENTER, ax + logo_w / fw, ty, score_w, line_h),
+            window("ID_%s_BL" % prefix, bx, ly, logo_w, logo_h),
+            static("ID_%s_BN" % prefix, "", SMALL, CENTER, bx, ty, logo_w, line_h),
+            box("ID_%s_BOX" % prefix, x, y, box_w, box_h),
+        ]
 
-    def header_(id_, x, y):
-        return static(id_, "", SMALL, LEFT, x, y, name_w + 0.03, line_h)
+    def header_(id_, c, y):
+        return static(id_, "", SMALL, LEFT, col_x[c], y, 0.175, line_h)
 
     # tableau des gagnants : 4 matchs au 1er tour, puis chaque match au milieu des deux dont il vient
-    wb_y = [[0.12 + i * 0.1 for i in range(4)]]
+    wb_y = [[0.12 + i * 0.098 for i in range(4)]]
     for r in range(1, WB_ROUNDS):
         prev = wb_y[-1]
         wb_y.append([(prev[2 * i] + prev[2 * i + 1]) / 2 for i in range(len(prev) // 2)])
     for r in range(WB_ROUNDS):
-        kids.append(header_("ID_WH%d" % r, col_x[r], 0.07))
+        kids.append(header_("ID_WH%d" % r, r, 0.07))
         for i, y in enumerate(wb_y[r]):
-            kids += [l for l in slot("W%d_%d" % (r, i), col_x[r], y)]
+            kids += slot("W%d_%d" % (r, i), r, y)
     # tableau des perdants : 2, 2, 1, 1 matchs
     lb_counts = [2, 2, 1, 1]
     for r in range(LB_ROUNDS):
-        kids.append(header_("ID_LH%d" % r, col_x[r], 0.53))
+        kids.append(header_("ID_LH%d" % r, r, 0.522))
         for i in range(lb_counts[r]):
-            y = 0.58 + i * 0.13 if lb_counts[r] == 2 else 0.645
-            kids += slot("L%d_%d" % (r, i), col_x[r], y)
-    # grande finale (et revanche) : dernière colonne, à hauteur de la finale des gagnants
-    gy = wb_y[-1][0]
-    kids.append(header_("ID_GH", col_x[3], gy - 0.05))
-    kids += slot("G", col_x[3], gy)
-    kids.append(header_("ID_GH2", col_x[3], gy + 0.115))
-    kids += slot("G2", col_x[3], gy + 0.165)
+            y = 0.57 + i * 0.1 if lb_counts[r] == 2 else 0.62
+            kids += slot("L%d_%d" % (r, i), r, y)
+    # grande finale entre les finales des deux tableaux, revanche éventuelle dessous
+    half = box_h / fh / 2
+    gy = (wb_y[-1][0] + pos["L3_0"][1]) / 2
+    kids.append(header_("ID_GH", 4, gy - 0.048))
+    kids += slot("G", 4, gy)
+    kids.append(header_("ID_GH2", 4, gy + 0.105))
+    kids += slot("G2", 4, gy + 0.153)
     for r in range(2):
-        kids.append(static("ID_MSG%d" % r, "", SMALL, CENTER, 0.015, 0.855 + r * 0.06, 0.9, line_h))
+        kids.append(static("ID_MSG%d" % r, "", SMALL, CENTER, 0.015, 0.8 + r * 0.055, 0.9, line_h))
+
+    # traits : du bord droit de la case de départ au milieu de l'espace avant la case d'arrivée, puis vers elle
+    gap = col_w - box_w / fw
+    for k, (a, b) in enumerate(LINKS):
+        (xa, ya), (xb, yb) = pos[a], pos[b]
+        x1 = xa + box_w / fw
+        xm = xb - gap / 2
+        y1 = ya + half - th / 2 / fh
+        y2 = yb + half - th / 2 / fh
+        lines.append(line("ID_K%d_H1" % k, x1, y1, (xm - x1) * fw, th, False))
+        lines.append(line("ID_K%d_V" % k, xm - th / 2 / fw, min(y1, y2), th, abs(y2 - y1) * fh + th, True))
+        lines.append(line("ID_K%d_H2" % k, xm, y2, (xb - xm) * fw, th, False))
 
     out = header + iface
     out += indent_block(info, 1) + [""]
     out += indent_block(menu, 1) + [""]
-    out += indent_block(static("ID_TITLE", "&&LeagueTitle&&", jazz, CENTER, 0.0375, 0.1, 0.925, 0.08), 1) + [""]
-    out += indent_block(frame("ID_FRAME_BRACKET", "&&LeagueFramePlayoffs&&", jazz, deco, 0.0375, FRAME_Y, 0.925, FRAME_H, kids), 1)
+    out += indent_block(static("ID_TITLE", "&&LeagueTitle&&", jazz, CENTER, 0.0375, TITLE_Y, 0.925, 0.08), 1) + [""]
+    # les traits d'abord : ils passent sous les cases
+    out += indent_block(frame("ID_FRAME_BRACKET", "&&LeagueFramePlayoffs&&", jazz, deco, 0.0375, FRAME_Y, fw, fh, lines + kids), 1)
     out += footer
     write("LeagueBracket%s.scr" % res, out)
 
