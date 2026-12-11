@@ -29,7 +29,7 @@ export const TEAMS: Record<number, Team> = {
 export type TeamStats = [number, number, number];
 export const TEAM_STATS: Record<number, TeamStats> = {
   0: [95, 95, 90], 1: [105, 85, 82], 2: [80, 90, 100], 3: [100, 84, 83], 4: [86, 86, 100], 5: [90, 88, 80], 6: [95, 89, 89],
-  7: [100, 105, 82], 8: [88, 100, 93], 9: [105, 92, 92], 10: [100, 108, 88], 11: [84, 106, 97], 12: [105, 89, 90], 13: [95, 85, 95],
+  7: [100, 105, 82], 8: [88, 100, 93], 9: [105, 92, 92], 10: [100, 108, 88], 11: [84, 106, 97], 12: [105, 89, 90], 13: [95, 85, 105],
 };
 export const TEAM_STAT_LABELS: Record<Lang, [string, string, string]> = {
   fr: ["Force", "Précision", "Réflexe"],

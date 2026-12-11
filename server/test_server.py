@@ -458,7 +458,7 @@ def test_ranked(port):
     info = guest.report(503, P.MATCH_ABANDON, 3, 0)
     check("abandon de l'invité mené 3-0 : forfait, compté comme une défaite de 3 buts",
           info["result"]["outcome"] == P.RESULT_RATED and info["result"]["how"] == P.HOW_MY_FORFEIT
-          and info["result"]["delta"] < -30 and info["games"] == 2)
+          and info["result"]["delta"] < -20 and info["games"] == 2)  # Elo v2 : -25 (une défaite d'un but : -16)
     info = host.report(503, P.MATCH_PEER_LOST, 3, 0)
     check("l'hôte gagne par forfait", info["result"]["how"] == P.HOW_PEER_FORFEIT and info["result"]["delta"] > 0)
 
@@ -766,9 +766,17 @@ def test_private(port):
     play(a, b, 603)
     a.report(603, P.MATCH_PLAYING, 2, 0)
     b.report(603, P.MATCH_PLAYING, 2, 0)
+    send_live(a, 603, [team_stats(6, 2), team_stats(1, 0)], 47)
+    a.ask(P.PKT_STATE, b"")  # le direct est arrivé avant le départ de l'invité
     b.ask(P.PKT_LEAVE)
-    m3 = db_one("SELECT outcome, forfeit_side, rated FROM matches WHERE room_code = %s ORDER BY id DESC", (code,))
-    check("l'invité quitte le match : forfait enregistré, toujours sans Elo", m3 == ("forfeit", 1, False))
+    m3 = db_one("SELECT outcome, forfeit_side, rated, has_stats, id FROM matches WHERE room_code = %s ORDER BY id DESC",
+                (code,))
+    check("l'invité quitte le match : forfait enregistré, toujours sans Elo", m3[:4] == ("forfeit", 1, False, False))
+    # le jeu de l'hôte reçoit l'issue et n'envoie jamais ses statistiques : celles du direct les remplacent
+    time.sleep(rooms.STATS_WAIT + 1.5)
+    check("... sans statistiques de l'hôte, celles du dernier direct sont enregistrées après %d s" % rooms.STATS_WAIT,
+          db_one("SELECT has_stats FROM matches WHERE id = %s", (m3[4],)) == (True,)
+          and db_one("SELECT shots FROM match_players WHERE match_id = %s AND side = 0", (m3[4],)) == (6,))
     check("... et Bob n'a toujours aucun match classé", b.hello()["games"] == 0)
 
     check("... et le salon ferme aussi pour l'hôte", a.ask(P.PKT_STATE, b"")["code"] == "")
@@ -1438,8 +1446,8 @@ def test_team_rules_file():
             if l and not l.startswith("!")}
     check("team_stats.scr : chaque mot-clé est déclaré par une ligne « ! » (sinon le jeu n'en lit pas la suite)",
           used <= declared)
-    check("stats du mod lues : 14 équipes, Tigre 95/85/95, Effects(1.0, 2.6, 0.7), KeeperMinReach 95, FeintChance 60",
-          len(rules["teams"]) == 14 and rules["teams"]["Tiger"] == (95, 85, 95) and rules["effects"] == (1.0, 2.6, 0.7)
+    check("stats du mod lues : 14 équipes, Tigre 95/85/105, Effects(1.0, 2.6, 0.7), KeeperMinReach 95, FeintChance 60",
+          len(rules["teams"]) == 14 and rules["teams"]["Tiger"] == (95, 85, 105) and rules["effects"] == (1.0, 2.6, 0.7)
           and rules["keeper_min_reach"] == 95.0 and rules["feint_chance"] == 60.0)
     no_feint = "\n".join(l for l in served.decode("cp1252").splitlines() if not l.startswith("FeintChance"))
     check("sans ligne FeintChance : 60 par défaut", team_rules.parse(no_feint)["feint_chance"] == 60.0)
@@ -1461,7 +1469,7 @@ def test_rules(port):
     check("PKT_INFO porte la révision des stats du serveur (%d)" % first, first != 0)
     rev, rules = ask_rules(g)
     check("PKT_RULES_ASK : les stats du fichier du serveur, même révision",
-          rev == first and rules["teams"]["Tiger"] == (95, 85, 95) and len(rules["teams"]) == 14
+          rev == first and rules["teams"]["Tiger"] == (95, 85, 105) and len(rules["teams"]) == 14
           and abs(rules["effects"][1] - 2.6) < 1e-6 and rules["keeper_min_width"] == 90.0 and rules["feint_chance"] == 60.0)
     info = g.ask(P.PKT_CREATE)
     check("... la révision est dans toutes les réponses (salon créé)", info["rules_rev"] == first and len(info["code"]) == 4)
@@ -1473,7 +1481,7 @@ def test_rules(port):
           pirate.recv(P.PKT_RULES) is None)
 
     # équilibrage changé à chaud : le serveur relit le fichier, sans être relancé
-    write_stats(TEST_STATS.replace('Team("Tiger",       95,     85,       95)', 'Team("Tiger",       90,     90,       90)'))
+    write_stats(TEST_STATS.replace('Team("Tiger",       95,     85,      105)', 'Team("Tiger",       90,     90,       90)'))
     time.sleep(1.0)
     info = g.hello()
     second = info["rules_rev"]
@@ -1487,7 +1495,7 @@ def test_rules(port):
     check("FeintChance changée à chaud : nouvelle révision, 45 %", info["rules_rev"] not in (0, first, second)
           and rev == info["rules_rev"] and rules["feint_chance"] == 45.0)
     second = info["rules_rev"]
-    write_stats(TEST_STATS.replace('Team("Tiger",       95,     85,       95)', 'Team("Tiger",       90,     90,       90)'))
+    write_stats(TEST_STATS.replace('Team("Tiger",       95,     85,      105)', 'Team("Tiger",       90,     90,       90)'))
     time.sleep(1.0)
     second = g.hello()["rules_rev"]
 

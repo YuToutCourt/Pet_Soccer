@@ -1,6 +1,14 @@
 ## Pet Soccer Online
 
-### Équilibrage de la 2.9.4
+### Équilibrage de la 2.9.5
+
+- **Tigre : Réflexe de 95 à 105**, environ 7 % de vitesse en plus. En ligne, le serveur l'applique déjà à tout le
+  monde ; cette version l'apporte en solo, en Classé solo et dans la ligue hors ligne.
+- **Site : un match perdu par forfait garde ses statistiques.** Quand un joueur quitte (ou ferme son jeu) en plein
+  match, le site enregistre les statistiques de l'hôte telles qu'elles étaient quelques secondes avant.
+- La 2.9.5 joue en ligne avec toutes les 2.9.
+
+### Rappel de la 2.9.4
 
 - **L'IA tire avec les stats de son équipe, comme toi.** Le jeu d'origine donnait aux tirs de l'IA un écart plus
   grand que les tiens (1,0 contre 0,6) : jusqu'en Platine, l'IA visait moins bien qu'un joueur avec la même équipe.

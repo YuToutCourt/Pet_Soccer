@@ -2,10 +2,11 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "Nowoœci w 2.9.4")
-String("PatchLine1", "- SI strzela ze statystykami swojej dru¿yny")
-String("PatchLine2", "- Koniec premii do strza³ów SI w Legendzie")
-String("PatchLine3", "- Zwody: 60% skutecznoœci dla wszystkich")
-String("PatchLine4", "- Liga: herby dru¿yn w tabeli")
-String("PatchLine5", "- Play-offy: nowa drabinka z herbami")
-String("PatchLine6", "- Z 2.9: SI rankingowa pod¹¿a za twoim Elo")
+String("PatchTitle", "Nowoœci w 2.9.5")
+String("PatchLine1", "- Tygrys: refleks z 95 na 105")
+String("PatchLine2", "- Strona: statystyki tak¿e przy walkowerze")
+String("PatchLine3", "- SI strzela ze statystykami swojej dru¿yny")
+String("PatchLine4", "- Zwody: 60% skutecznoœci dla wszystkich")
+String("PatchLine5", "- Liga: herby dru¿yn w tabeli")
+String("PatchLine6", "- Play-offy: nowa drabinka z herbami")
+String("PatchLine7", "- Z 2.9: SI rankingowa pod¹¿a za twoim Elo")

@@ -73,4 +73,4 @@ Team("Shark",      105,     92,       92)    //  -5    frappeur
 Team("Turtle",     100,    108,       88)    //  -4    sniper lent
 Team("Robo",        84,    106,       97)    //  -6    petit, precis, rapide
 Team("Panda",      105,     89,       90)    //   0    puissant
-Team("Tiger",       95,     85,       95)    //   0    puissant et rapide
+Team("Tiger",       95,     85,      105)    //   0    puissant et rapide (105 pour sa sortie, 2026-12-11)

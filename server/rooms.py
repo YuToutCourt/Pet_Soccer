@@ -45,6 +45,7 @@ def scope(ip):
 
 
 ENDED_KEEP = 300.0  # secondes pendant lesquelles le direct d'un match fini reste sur le site
+STATS_WAIT = 10.0  # secondes laissées au jeu de l'hôte pour envoyer ses statistiques après un match compté sans elles
 
 
 class Session:
@@ -155,6 +156,10 @@ class Lobby:
         self.clock = time.time  # heure réelle, pour la base
         self.pending_stats = {}  # (identifiant du jeu de l'hôte, n° du match) -> statistiques arrivées avant la fin
         self.recorded = {}  # (identifiant du jeu de l'hôte, n° du match) -> n° du match dans la base, sans statistiques
+        # même clé -> (heure, statistiques du dernier PKT_MATCH_LIVE) : forfait sans PKT_MATCH_STATS (l'invité part et
+        # le jeu de l'hôte, qui reçoit l'issue, n'annonce plus rien ; l'hôte ferme son jeu). Après STATS_WAIT s sans
+        # les vraies, expire enregistre celles-là (vieilles de 10 s au plus).
+        self.fallback_stats = {}
         self.ended_live = {}  # clé du direct -> sa dernière ligne (live_row), gardée ENDED_KEEP s après la fin du match
         self.now = 0.0
         self.log = lambda text: None
@@ -274,6 +279,17 @@ class Lobby:
         self.queue = [s for s in self.queue if now - s.last_queue <= self.queue_stale]
         for room in [r for r in self.rooms.values() if r.before_first_match() and now > r.deadline + self.ranked_grace]:
             self.stalled(room)
+        for key in [k for k, (at, _) in self.fallback_stats.items() if now - at >= STATS_WAIT]:
+            stats = self.fallback_stats.pop(key)[1]
+            db_id = self.recorded.pop(key, None)
+            if db_id is None or self.store is None:
+                continue
+            try:
+                self.store.attach_stats(db_id, stats)
+                self.log("match %d : statistiques du direct (minute %d) enregistrées, l'hôte n'a pas envoyé les siennes"
+                         % (key[1], stats["minute"]))
+            except Exception as e:
+                self.log("ERREUR statistiques du direct du match %d : %s" % (key[1], e))
 
     def stalled(self, room):
         """Le match du salon classé n'est pas parti malgré le compte à rebours : le serveur ferme le salon. Qui
@@ -685,6 +701,7 @@ class Lobby:
         """Compte le match en cours du salon. loser : le joueur forfait. Un salon privé est enregistré sans Elo."""
         match_id = room.live
         started = room.started_at
+        snapshot = room.live_stats  # close_match l'efface
         live_key = self.close_match(room, "forfeit" if loser is not None else "played", (score_host, score_guest))
         host, guest = room.host, room.guest
         if self.store is None or host is None or guest is None:
@@ -720,6 +737,8 @@ class Lobby:
             self.recorded[key] = db_id  # les statistiques de l'hôte arriveront peut-être juste après
             while len(self.recorded) > 1000:
                 del self.recorded[next(iter(self.recorded))]
+            if snapshot is not None and snapshot["match_id"] == match_id:
+                self.fallback_stats[key] = (self.now, snapshot)
         if room.league is not None and self.leagues is not None:
             # match de ligue : le score retenu pour l'Elo (forfait compris) entre dans la ligue
             self.leagues.match_result(room.league[0], room.league[1], goals[0], goals[1])
@@ -739,6 +758,7 @@ class Lobby:
         match_id = stats["match_id"]
         key = (session.client_id, match_id)
         db_id = self.recorded.pop(key, None)
+        self.fallback_stats.pop(key, None)
         if db_id is not None:
             try:
                 self.store.attach_stats(db_id, stats)

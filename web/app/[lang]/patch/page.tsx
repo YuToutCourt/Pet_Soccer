@@ -874,9 +874,9 @@ function KeeperDim({ real, min, lang }: { real: number; min: number; lang: Lang 
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Patch du 11 décembre 2026 : versions 2.9 à 2.9.4 (mods/release-notes.md, notes/difficulty.md, docs/rang-solo.md).
+// Patch du 11 décembre 2026 : versions 2.9 à 2.9.5 (mods/release-notes.md, notes/difficulty.md, docs/rang-solo.md).
 // Réglages : mods/data/Data/difficulty.scr (GKNoticeTime_level, AIShotDeviation), ai_params.scr (MaxShotDeviation,
-// FeintChance_level), team_stats.scr (FeintChance, Effects, Gorilla) ; code : Strategy.GetShotDescription.
+// FeintChance_level), team_stats.scr (FeintChance, Effects, Gorilla, Tiger) ; code : Strategy.GetShotDescription.
 // ---------------------------------------------------------------------------------------------------------------
 
 /** Écart des tirs (multiplicateur) : toi, l'IA avant la 2.9.4 (gauche-droite, hauteur), l'IA maintenant. */
@@ -900,16 +900,18 @@ const GK_ROWS: { before: number; after: number }[] = [
 const DEC_ICONS = [TrendingUp, Zap, Target, Swords];
 /** Gorille retouché en 2.9 (team_stats.scr), carte comme celles du 27 novembre. */
 const DEC_GORILLA = { animal: 6, before: [95, 85, 85] as Stats, after: TEAM_STATS[6], width: 110, size: 20 };
+/** Tigre retouché en 2.9.5 : Réflexe 95 → 105. */
+const DEC_TIGER = { animal: 13, before: [95, 85, 95] as Stats, after: TEAM_STATS[13], width: 60, size: 0 };
 
 const DEC = dict(
   {
     metaDesc:
-      "Patch du 11 décembre (2.9 à 2.9.4) : l'IA tire avec les stats de son équipe, les gardiens n'ont plus de réflexe parfait, l'IA classée suit ton Elo en douceur, feintes à 60 % pour tous.",
-    date: "11 décembre 2026 · versions 2.9 à 2.9.4",
+      "Patch du 11 décembre (2.9 à 2.9.5) : l'IA tire avec les stats de son équipe, les gardiens n'ont plus de réflexe parfait, l'IA classée suit ton Elo en douceur, feintes à 60 % pour tous, Tigre plus rapide.",
+    date: "11 décembre 2026 · versions 2.9 à 2.9.5",
     intro:
       "Ce patch rend le solo plus juste : l'IA ne doit pas gagner grâce à des réflexes ou des tirs impossibles pour un humain, mais par son jeu (pressing, passes, placement, marquage). Elle tire maintenant comme toi, ses gardiens ont un vrai temps de réaction, et les feintes réussissent autant pour tout le monde.",
     online:
-      "La mise à jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ». La 2.9.4 joue en ligne avec la 2.9, la 2.9.1, la 2.9.2 et la 2.9.3.",
+      "La mise à jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ». La 2.9.5 joue en ligne avec toutes les 2.9.",
     shotTitle: "L'IA tire comme toi",
     shotSub: "Nouveau dans la 2.9.4",
     shotText: [
@@ -936,20 +938,21 @@ const DEC = dict(
       { title: "La Précision compte un peu plus", text: "Pour toutes les équipes, chaque point de Précision réduit l'écart des tirs de 2,6 % au lieu de 2,5 %.", tag: "2.9" },
       { title: "Et encore", text: "En ligne, stade tiré au hasard. L'IA garde le ballon un instant après un contrôle de la poitrine. Passes en profondeur lobées mieux dosées. Ligue : logos au classement et tableau des playoffs refait.", tag: "2.9 – 2.9.1" },
     ],
-    teamTitle: "Équipe retouchée",
-    teamSub: "Équilibrage de la 2.9",
+    teamTitle: "Équipes retouchées",
+    teamSub: "Équilibrage de la 2.9 et de la 2.9.5",
     gorillaNote: "Le mur défensif gagne 4 points de Précision et 4 de Réflexe : environ 9 % d’écart de tir en moins et 3 % de vitesse en plus.",
+    tigerNote: "Le Tigre gagne 10 points de Réflexe : environ 7 % de vitesse en plus. En ligne dès le 11 décembre, en solo avec la 2.9.5.",
     novTitle: "Équilibrage des équipes",
   },
   {
     en: {
       metaDesc:
-        "11 December patch (2.9 to 2.9.4): the AI shoots with its team's stats, keepers no longer have perfect reflexes, ranked AI follows your Elo smoothly, 60% feints for everyone.",
-      date: "11 December 2026 · versions 2.9 to 2.9.4",
+        "11 December patch (2.9 to 2.9.5): the AI shoots with its team's stats, keepers no longer have perfect reflexes, ranked AI follows your Elo smoothly, 60% feints for everyone, faster Tiger.",
+      date: "11 December 2026 · versions 2.9 to 2.9.5",
       intro:
         "This patch makes solo play fairer: the AI shouldn't win with reflexes or shots no human could match, but with its play (pressing, passing, positioning, marking). It now shoots like you, its keepers have a real reaction time, and feints succeed as often for everyone.",
       online:
-        "The update installs itself the next time you launch with the \"Pet Soccer (mod)\" shortcut. 2.9.4 plays online with 2.9, 2.9.1, 2.9.2 and 2.9.3.",
+        "The update installs itself the next time you launch with the \"Pet Soccer (mod)\" shortcut. 2.9.5 plays online with every 2.9 version.",
       shotTitle: "The AI shoots like you",
       shotSub: "New in 2.9.4",
       shotText: [
@@ -976,19 +979,20 @@ const DEC = dict(
         { title: "Accuracy counts a bit more", text: "For every team, each Accuracy point cuts shot spread by 2.6% instead of 2.5%.", tag: "2.9" },
         { title: "And more", text: "Online, random stadium. The AI keeps the ball for a moment after a chest control. Better-weighted lobbed through balls. League: logos in the table and a redesigned playoff bracket.", tag: "2.9 – 2.9.1" },
       ],
-      teamTitle: "Team change",
-      teamSub: "Balance in 2.9",
+      teamTitle: "Team changes",
+      teamSub: "Balance in 2.9 and 2.9.5",
       gorillaNote: "The defensive wall gains 4 Accuracy and 4 Reflex: about 9% less shot spread and 3% more speed.",
+      tigerNote: "The Tiger gains 10 Reflex: about 7% more speed. Online from 11 December, in solo with 2.9.5.",
       novTitle: "Team balance",
     },
     pl: {
       metaDesc:
-        "Patch z 11 grudnia (2.9–2.9.4): SI strzela ze statystykami swojej drużyny, bramkarze nie mają już idealnego refleksu, SI rankingowa płynnie podąża za twoim Elo, zwody 60% dla wszystkich.",
-      date: "11 grudnia 2026 · wersje 2.9–2.9.4",
+        "Patch z 11 grudnia (2.9–2.9.5): SI strzela ze statystykami swojej drużyny, bramkarze nie mają już idealnego refleksu, SI rankingowa płynnie podąża za twoim Elo, zwody 60% dla wszystkich, szybszy Tygrys.",
+      date: "11 grudnia 2026 · wersje 2.9–2.9.5",
       intro:
         "Ten patch sprawia, że gra solo jest uczciwsza: SI nie powinna wygrywać refleksem ani strzałami nieosiągalnymi dla człowieka, tylko swoją grą (pressing, podania, ustawienie, krycie). Teraz strzela tak jak ty, jej bramkarze mają prawdziwy czas reakcji, a zwody udają się tak samo często każdemu.",
       online:
-        "Aktualizacja instaluje się sama przy następnym uruchomieniu skrótem „Pet Soccer (mod)”. Wersja 2.9.4 gra online z 2.9, 2.9.1, 2.9.2 i 2.9.3.",
+        "Aktualizacja instaluje się sama przy następnym uruchomieniu skrótem „Pet Soccer (mod)”. Wersja 2.9.5 gra online ze wszystkimi wersjami 2.9.",
       shotTitle: "SI strzela tak jak ty",
       shotSub: "Nowość w 2.9.4",
       shotText: [
@@ -1015,9 +1019,10 @@ const DEC = dict(
         { title: "Celność liczy się trochę bardziej", text: "W każdej drużynie każdy punkt Celności zmniejsza rozrzut strzałów o 2,6% zamiast 2,5%.", tag: "2.9" },
         { title: "I jeszcze", text: "Online losowy stadion. SI zatrzymuje piłkę na chwilę po przyjęciu na klatkę. Lepiej dozowane podania lobem za obronę. Liga: herby w tabeli i nowa drabinka play-offów.", tag: "2.9 – 2.9.1" },
       ],
-      teamTitle: "Zmieniona drużyna",
-      teamSub: "Balans w 2.9",
+      teamTitle: "Zmienione drużyny",
+      teamSub: "Balans w 2.9 i 2.9.5",
       gorillaNote: "Defensywny mur zyskuje 4 punkty Celności i 4 Refleksu: około 9% mniejszy rozrzut strzałów i 3% większa szybkość.",
+      tigerNote: "Tygrys zyskuje 10 punktów Refleksu: około 7% większa szybkość. Online od 11 grudnia, solo od wersji 2.9.5.",
       novTitle: "Balans drużyn",
     },
   },
@@ -1102,6 +1107,7 @@ function PatchDec({ lang, t, nov, title }: { lang: Lang; t: (typeof DEC)["fr"]; 
         <SectionTitle sub={t.teamSub}>{t.teamTitle}</SectionTitle>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <TeamCard p={{ ...DEC_GORILLA, role: nov.teams[6].role, note: t.gorillaNote }} t={nov} lang={lang} chip={{ label: nov.stronger, cls: "normal-case bg-win/15 text-win" }} />
+          <TeamCard p={{ ...DEC_TIGER, role: nov.teams[13].role, note: t.tigerNote }} t={nov} lang={lang} chip={{ label: nov.stronger, cls: "normal-case bg-win/15 text-win" }} />
         </div>
       </section>
 
