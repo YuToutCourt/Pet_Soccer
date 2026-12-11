@@ -144,7 +144,18 @@ public class ModDiscord {
 
          nStart = m_nMatchStart;
          boolean bOnline = ModNet.IsOnline();
-         boolean bRight = bOnline && ModNet.m_nRole == ModNet._ROLE_CLIENT && !ModNet.m_bSpectator; // l'invité joue à droite
+         boolean bRight;
+         if (bOnline) {
+            bRight = ModNet.m_nRole == ModNet._ROLE_CLIENT && !ModNet.m_bSpectator; // l'invité joue à droite
+         } else {
+            // hors ligne, le joueur peut être l'invité (équipe de droite au coup d'envoi). Les index
+            // d'équipe suivent les côtés du terrain : après la mi-temps (hors but en or) l'hôte est l'équipe 1
+            // (même règle que ModElo.OnMatchEnd)
+            int nHostTeam = cMatch.m_nHalfNo != 0 && !cMatch.m_bGoldGoal ? 1 : 0;
+            Team cHost = cMatch.GetTeam(nHostTeam);
+            Team cGuest = cMatch.GetTeam(1 - nHostTeam);
+            bRight = cHost != null && cGuest != null && !cHost.m_bUserControled && cGuest.m_bUserControled;
+         }
          TeamData cMine = bRight ? CoreLogic.m_cTeamDataRight : CoreLogic.m_cTeamDataLeft;
          TeamData cOther = bRight ? CoreLogic.m_cTeamDataLeft : CoreLogic.m_cTeamDataRight;
          nMine = cMine.m_nAnimalType;
