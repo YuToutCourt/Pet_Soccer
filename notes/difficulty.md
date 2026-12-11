@@ -50,7 +50,7 @@
 - Feintes (2026-12-10, demande de l'utilisateur) : 60 % de réussite pour tout le monde contre un joueur de champ
   (humain, IA contre humain, IA contre IA, solo comme en ligne, tous niveaux), dans `Strategy.CalcFeint`.
   Depuis la 2.9.2, la valeur est `FeintChance(60)` dans `team_stats.scr` (`ETeams.GetFeintChance`) ; en ligne, c'est
-  celle du serveur (`server/rules/team_stats.scr`, envoyée à la fin de `PKT_RULES`), changeable sans nouvelle version. Inchangés : gardien 100 % (`FeintChance_GK`), super Feinte et joueur gelé 0 %.
+  celle du serveur (`server/rules/team_stats.scr`, envoyée à la fin de `PKT_RULES`), changeable sans nouvelle version. Inchangés : contre le gardien, `FeintChance_GK(100)` rend la feinte « réussie » dans `CalcFeint`, mais le gardien ne se fait jamais feinter en jeu (constat de l'utilisateur, 2026-12-11 : il prend le ballon autrement) ; super Feinte : chance 0 = jamais reprise par un joueur de champ (`ActionTakeBall`), le gardien peut la prendre ; joueur gelé : chance 0, sa feinte rate toujours.
   Les lignes `FeintChance_level` / `FeintChance_AI_level` ne servent plus.
 - Log : `[mod] difficulte niveau N` à chaque début de match.
 - Codes : `LB8`, `LB9`, `LB0` (= 10). En match : niveau appliqué immédiatement. Au menu : règle Expert / Maître / Légende.

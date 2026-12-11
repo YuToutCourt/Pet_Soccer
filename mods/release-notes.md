@@ -23,8 +23,8 @@
 ### Rappel de la 2.9.1
 
 - **Feintes : 60 % de réussite pour tout le monde** contre un joueur de champ : toi comme l'IA, en solo comme en
-  ligne, à tous les niveaux. Inchangé : une feinte réussit toujours contre le gardien, et jamais contre la super
-  Feinte.
+  ligne, à tous les niveaux. Inchangé : le gardien ne se fait jamais feinter, et la super Feinte passe
+  toujours devant un joueur de champ.
 - **Ligue : logos des équipes** dans le classement.
 - **Playoffs : tableau refait.** Chaque match est une case « logo score logo », reliée par un trait au match où va
   son vainqueur ; le perdant est grisé, le score de tes matchs est en or.

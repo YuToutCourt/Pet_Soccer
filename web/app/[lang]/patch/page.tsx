@@ -78,8 +78,8 @@ const S3_RANK = Object.entries(S3_PPM)
   .sort((a, b) => b[1] - a[1])
   .reduce<Record<number, number>>((acc, [a, v], i, arr) => ({ ...acc, [Number(a)]: arr.findIndex((x) => x[1] === v) + 1 }), {});
 
-/** Stats en vigueur (team_stats.scr) : Force, Précision, Réflexe. */
-const CURRENT: Record<number, Stats> = TEAM_STATS;
+/** Stats après le patch du 27 novembre (team_stats.scr) : Force, Précision, Réflexe. Le Gorille a changé depuis, en 2.9. */
+const CURRENT: Record<number, Stats> = { ...TEAM_STATS, 6: [95, 85, 85] };
 
 /** Retouches faites après la série 3 : la tier list (mesurée avant) devrait bouger dans ce sens. */
 const AFTER_S3: Record<number, 1 | -1> = { 3: -1, 5: -1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1 };
@@ -897,7 +897,9 @@ const GK_ROWS: { before: number; after: number }[] = [
   { before: 0, after: 0.08 },
   { before: 0, after: 0.06 },
 ];
-const DEC_ICONS = [TrendingUp, Zap, Shield, Target, Swords];
+const DEC_ICONS = [TrendingUp, Zap, Target, Swords];
+/** Gorille retouché en 2.9 (team_stats.scr), carte comme celles du 27 novembre. */
+const DEC_GORILLA = { animal: 6, before: [95, 85, 85] as Stats, after: TEAM_STATS[6], width: 110, size: 20 };
 
 const DEC = dict(
   {
@@ -930,11 +932,13 @@ const DEC = dict(
     otherTitle: "Aussi dans ce patch",
     others: [
       { title: "Classé : l'IA suit ton Elo en douceur", text: "Le niveau de l'IA vaut 1 + ton Elo ÷ 200 (ex. 650 Elo → niveau 4,25), au lieu de sauter d'un cran tous les 200 Elo. L'IA devient un peu plus forte à chaque victoire.", tag: "2.9" },
-      { title: "Feintes : 60 % pour tout le monde", text: "Avant, la réussite dépendait du niveau : 99 % pour toi et 1 % pour l'IA au niveau 1, 25 % pour toi et 85 % pour l'IA en Légende. Maintenant 60 % contre un joueur de champ, pour tout le monde, en solo comme en ligne. Toujours réussie contre le gardien.", tag: "2.9.1" },
-      { title: "Wisla Gorillakov renforcé", text: "Précision 85 → 89, Réflexe 85 → 89.", tag: "2.9" },
+      { title: "Feintes : 60 % pour tout le monde", text: "Avant, la réussite dépendait du niveau : 99 % pour toi et 1 % pour l'IA au niveau 1, 25 % pour toi et 85 % pour l'IA en Légende. Maintenant 60 % contre un joueur de champ, pour tout le monde, en solo comme en ligne. Le gardien, lui, ne se fait jamais feinter.", tag: "2.9.1" },
       { title: "La Précision compte un peu plus", text: "Pour toutes les équipes, chaque point de Précision réduit l'écart des tirs de 2,6 % au lieu de 2,5 %.", tag: "2.9" },
       { title: "Et encore", text: "En ligne, stade tiré au hasard. L'IA garde le ballon un instant après un contrôle de la poitrine. Passes en profondeur lobées mieux dosées. Ligue : logos au classement et tableau des playoffs refait.", tag: "2.9 – 2.9.1" },
     ],
+    teamTitle: "Équipe retouchée",
+    teamSub: "Équilibrage de la 2.9",
+    gorillaNote: "Le mur défensif gagne 4 points de Précision et 4 de Réflexe : environ 9 % d’écart de tir en moins et 3 % de vitesse en plus.",
     novTitle: "Équilibrage des équipes",
   },
   {
@@ -968,11 +972,13 @@ const DEC = dict(
       otherTitle: "Also in this patch",
       others: [
         { title: "Ranked: the AI follows your Elo smoothly", text: "The AI level is 1 + your Elo ÷ 200 (e.g. 650 Elo → level 4.25), instead of jumping one step every 200 Elo. The AI gets a little stronger with every win.", tag: "2.9" },
-        { title: "Feints: 60% for everyone", text: "Before, success depended on the level: 99% for you and 1% for the AI at level 1, 25% for you and 85% for the AI in Legend. Now 60% against an outfield player, for everyone, solo and online. Always successful against the keeper.", tag: "2.9.1" },
-        { title: "Wisla Gorillakov buffed", text: "Accuracy 85 → 89, Reflex 85 → 89.", tag: "2.9" },
+        { title: "Feints: 60% for everyone", text: "Before, success depended on the level: 99% for you and 1% for the AI at level 1, 25% for you and 85% for the AI in Legend. Now 60% against an outfield player, for everyone, solo and online. The keeper is never fooled by a feint.", tag: "2.9.1" },
         { title: "Accuracy counts a bit more", text: "For every team, each Accuracy point cuts shot spread by 2.6% instead of 2.5%.", tag: "2.9" },
         { title: "And more", text: "Online, random stadium. The AI keeps the ball for a moment after a chest control. Better-weighted lobbed through balls. League: logos in the table and a redesigned playoff bracket.", tag: "2.9 – 2.9.1" },
       ],
+      teamTitle: "Team change",
+      teamSub: "Balance in 2.9",
+      gorillaNote: "The defensive wall gains 4 Accuracy and 4 Reflex: about 9% less shot spread and 3% more speed.",
       novTitle: "Team balance",
     },
     pl: {
@@ -1005,17 +1011,19 @@ const DEC = dict(
       otherTitle: "Również w tym patchu",
       others: [
         { title: "Rankingowy: SI płynnie podąża za twoim Elo", text: "Poziom SI to 1 + twoje Elo ÷ 200 (np. 650 Elo → poziom 4,25), zamiast skoku o stopień co 200 Elo. SI staje się trochę silniejsza po każdym zwycięstwie.", tag: "2.9" },
-        { title: "Zwody: 60% dla wszystkich", text: "Wcześniej skuteczność zależała od poziomu: 99% dla ciebie i 1% dla SI na poziomie 1, 25% dla ciebie i 85% dla SI na Legendzie. Teraz 60% przeciw zawodnikowi z pola, dla wszystkich, solo i online. Zawsze udany przeciw bramkarzowi.", tag: "2.9.1" },
-        { title: "Wisla Gorillakov wzmocniona", text: "Celność 85 → 89, Refleks 85 → 89.", tag: "2.9" },
+        { title: "Zwody: 60% dla wszystkich", text: "Wcześniej skuteczność zależała od poziomu: 99% dla ciebie i 1% dla SI na poziomie 1, 25% dla ciebie i 85% dla SI na Legendzie. Teraz 60% przeciw zawodnikowi z pola, dla wszystkich, solo i online. Bramkarza nie da się zwieść.", tag: "2.9.1" },
         { title: "Celność liczy się trochę bardziej", text: "W każdej drużynie każdy punkt Celności zmniejsza rozrzut strzałów o 2,6% zamiast 2,5%.", tag: "2.9" },
         { title: "I jeszcze", text: "Online losowy stadion. SI zatrzymuje piłkę na chwilę po przyjęciu na klatkę. Lepiej dozowane podania lobem za obronę. Liga: herby w tabeli i nowa drabinka play-offów.", tag: "2.9 – 2.9.1" },
       ],
+      teamTitle: "Zmieniona drużyna",
+      teamSub: "Balans w 2.9",
+      gorillaNote: "Defensywny mur zyskuje 4 punkty Celności i 4 Refleksu: około 9% mniejszy rozrzut strzałów i 3% większa szybkość.",
       novTitle: "Balans drużyn",
     },
   },
 );
 
-function PatchDec({ lang, t, title }: { lang: Lang; t: (typeof DEC)["fr"]; title: string }) {
+function PatchDec({ lang, t, nov, title }: { lang: Lang; t: (typeof DEC)["fr"]; nov: Texts; title: string }) {
   const n = (v: number) => v.toLocaleString(INTL[lang], { minimumFractionDigits: v === 1 ? 1 : 2, maximumFractionDigits: 2 });
   return (
     <div className="space-y-8">
@@ -1091,6 +1099,13 @@ function PatchDec({ lang, t, title }: { lang: Lang; t: (typeof DEC)["fr"]; title
       </section>
 
       <section>
+        <SectionTitle sub={t.teamSub}>{t.teamTitle}</SectionTitle>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <TeamCard p={{ ...DEC_GORILLA, role: nov.teams[6].role, note: t.gorillaNote }} t={nov} lang={lang} chip={{ label: nov.stronger, cls: "normal-case bg-win/15 text-win" }} />
+        </div>
+      </section>
+
+      <section>
         <SectionTitle>{t.otherTitle}</SectionTitle>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {t.others.map(({ title: h, text, tag }, i) => {
@@ -1117,7 +1132,7 @@ export default async function Page() {
   const t = T[lang];
   return (
     <div className="space-y-14">
-      <PatchDec lang={lang} t={DEC[lang]} title={t.title} />
+      <PatchDec lang={lang} t={DEC[lang]} nov={t} title={t.title} />
       <div className="border-t border-white/10 pt-10">
         <PatchNow lang={lang} t={t} title={DEC[lang].novTitle} />
       </div>

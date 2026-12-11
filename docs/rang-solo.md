@@ -114,8 +114,9 @@ En résumé :
 
 - **La vitesse, la puissance et la précision des tirs** des joueurs de l'IA : elles ne dépendent que de leur équipe (voir plus bas),
   comme pour toi. L'IA devient plus forte par son jeu, pas parce qu'elle court plus vite.
-- **Les feintes** : 60 % de réussite contre un joueur de champ, pour tout le monde et à tous les niveaux. Une feinte
-  contre le gardien réussit toujours ; la super Feinte et un joueur gelé ne se font jamais feinter.
+- **Les feintes** : 60 % de réussite contre un joueur de champ, pour tout le monde et à tous les niveaux. Le gardien,
+  lui, ne se fait jamais feinter. La super Feinte passe toujours devant un joueur de champ (pas devant le gardien),
+  et un joueur gelé ne peut pas feinter.
 - **La jauge SUPER** se remplit à la même vitesse pour les deux équipes.
 
 ### Les tirs
