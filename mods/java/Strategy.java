@@ -1017,10 +1017,9 @@ public class Strategy {
       Vector vShotDir = new Vector(cShot.m_vDest);
       vShotDir.Sub(cShot.m_vStartPos);
       cShot.m_vDir = vShotDir;
+      // [mod] même dispersion pour l'IA que pour le joueur (le jeu d'origine forçait 1.0 pour l'IA) :
+      // seule la stat Précision de l'équipe fait la différence
       float fMaxShotDeviation = this.m_fMaxShotDeviation;
-      if (!cFBaller.IsUserControled()) {
-         fMaxShotDeviation = 1.0F;
-      }
 
       float fYDeviation = 1.4F;
       if (fAccuracyCoeff < 0.5F) {

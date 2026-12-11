@@ -1,6 +1,15 @@
 ## Pet Soccer Online
 
-### Correctif de la 2.9.3
+### Équilibrage de la 2.9.4
+
+- **L'IA tire avec les stats de son équipe, comme toi.** Le jeu d'origine donnait aux tirs de l'IA un écart plus
+  grand que les tiens (1,0 contre 0,6) : jusqu'en Platine, l'IA visait moins bien qu'un joueur avec la même équipe.
+  Maintenant, une Tortue de l'IA vise aussi droit qu'une Tortue jouée par toi.
+- **Plus de bonus de tir pour l'IA en Expert, Maître et Légende.** La difficulté vient de son jeu (pressing, passes,
+  placement, marquage), pas de tirs plus précis que les tiens.
+- Les matchs en ligne ne changent pas : les deux équipes y étaient déjà jouées par des humains.
+
+### Rappel de la 2.9.3
 
 - **Stats des équipes hors ligne rétablies.** En 2.9.2, le solo, le Classé solo et la ligue hors ligne jouaient avec
   les stats d'origine du jeu au lieu de celles du mod (barres du choix d'équipe fausses aussi). Les matchs en ligne
@@ -22,7 +31,7 @@
 
 ### À savoir
 
-- Compatible en ligne avec la 2.9, la 2.9.1 et la 2.9.2. La mise à jour se fait toute seule au prochain lancement par le
+- Compatible en ligne avec la 2.9, la 2.9.1, la 2.9.2 et la 2.9.3. La mise à jour se fait toute seule au prochain lancement par le
   raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer

@@ -7,6 +7,8 @@
   - Facile → 1..4, Normal → 2..5, Difficile → 4..7. Le niveau 7 = Difficile après 6 coupes.
 - `AIMatch.Restart` → `Strategy.FixDifficultyLevel(n)` copie les 11 valeurs `*_level_n` d'`ai_params.scr` dans les champs actifs (démo : niveau 4 forcé).
 - Particularité : l'IA tire toujours avec une dispersion de 1.0 (`Strategy.GetShotDescription`), `MaxShotDeviation` ne concerne que l'humain.
+  **Mod (2026-12-11, demande de l'utilisateur)** : supprimé, l'IA prend le même `MaxShotDeviation` que le joueur (un seul `Strategy` pour le match) ;
+  seule la stat Précision de l'équipe fait la différence. Les séries de méta d'avant ont été jouées avec 1.0 pour l'IA.
 
 | Paramètre | Effet |
 |---|---|
@@ -19,7 +21,7 @@
 | `PassChoiceCoef` | qualité du choix des passes |
 | `ValidPosDeviation` | imprécision du placement IA |
 | `ShotOpportunity` | seuil de décision de tir IA (plus bas = tire plus) |
-| `MaxShotDeviation` | dispersion des tirs **du joueur** |
+| `MaxShotDeviation` | dispersion des tirs du joueur (et de l'IA depuis le 2026-12-11) |
 | `GKNoticeTime` | retard de réaction du gardien **de l'IA** sur un tir du joueur humain (jeu d'origine : aucun retard sur les tirs de l'IA, ni en multi local) |
 
 ## Mod
@@ -32,6 +34,7 @@
   - Une ligne pour un niveau 1..7 remplace la valeur d'`ai_params.scr`.
 - 3 paramètres ajoutés, réservés aux équipes IA (`!IsUserControled()`), 1.0 par défaut :
   - `AIShotDeviation` : écart gauche-droite des tirs IA (`Strategy.GetShotDescription`), la hauteur reste d'origine ;
+    désactivé (1.0 partout) depuis le 2026-12-11 : l'IA tire comme le joueur, avec les stats de son équipe ;
   - `AISpeedMul` : vitesse (`AIFootBaller.SetLocalSpeedStat`, cumulé avec la stat Réflexe) ;
   - `AIShotPowerMul` : puissance des tirs (`Ball.KickTo` / `KickToLob`, cumulé avec la stat Force).
   - `AISpeedMul` et `AIShotPowerMul` sont désactivés (1.0 partout) : la difficulté doit venir du comportement de l'IA, pas de stats gonflées. Le code reste en place.

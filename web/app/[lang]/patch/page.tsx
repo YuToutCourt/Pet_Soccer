@@ -659,8 +659,8 @@ const T = dict(
 type Texts = (typeof T)["fr"];
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = T[await getLang()];
-  return { title: t.metaTitle, description: t.metaDesc };
+  const lang = await getLang();
+  return { title: T[lang].metaTitle, description: DEC[lang].metaDesc };
 }
 
 const decimal = (lang: Lang, n: number) => n.toLocaleString(INTL[lang], { maximumFractionDigits: 1 });
@@ -711,7 +711,7 @@ function patchOf(t: Texts, animal: number): TeamPatch {
   return { ...d, ...t.teams[animal] };
 }
 
-function PatchNow({ lang, t }: { lang: Lang; t: Texts }) {
+function PatchNow({ lang, t, title }: { lang: Lang; t: Texts; title: string }) {
   const patchCards: TeamPatch[] = CHANGED.map((a) => {
     const old = patchOf(t, a);
     return { ...old, before: old.after, after: CURRENT[a], note: t.changes[a] };
@@ -722,7 +722,7 @@ function PatchNow({ lang, t }: { lang: Lang; t: Texts }) {
     <div className="space-y-8">
       <div>
         <span className="chip bg-gold-300/15 text-gold-300">{t.date}</span>
-        <h1 className="title-game mt-2 text-4xl">{t.title}</h1>
+        <h2 className="title-game mt-2 text-3xl">{title}</h2>
         <p className="mt-2 max-w-3xl text-ink-dim">{t.intro}</p>
         <p className="mt-2 max-w-3xl text-sm text-ink-muted">{t.online}</p>
       </div>
@@ -873,12 +873,254 @@ function KeeperDim({ real, min, lang }: { real: number; min: number; lang: Lang 
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Patch du 11 décembre 2026 : versions 2.9 à 2.9.4 (mods/release-notes.md, notes/difficulty.md, docs/rang-solo.md).
+// Réglages : mods/data/Data/difficulty.scr (GKNoticeTime_level, AIShotDeviation), ai_params.scr (MaxShotDeviation,
+// FeintChance_level), team_stats.scr (FeintChance, Effects, Gorilla) ; code : Strategy.GetShotDescription.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Écart des tirs (multiplicateur) : toi, l'IA avant la 2.9.4 (gauche-droite, hauteur), l'IA maintenant. */
+const SHOT_ROWS: { you: number; aiX: number; aiY: number }[] = [
+  { you: 0.9, aiX: 1, aiY: 1 },
+  { you: 0.6, aiX: 1, aiY: 1 },
+  { you: 0.6, aiX: 0.85, aiY: 1 },
+  { you: 0.6, aiX: 0.7, aiY: 1 },
+  { you: 0.6, aiX: 0.55, aiY: 1 },
+  { you: 0.6, aiX: 0.4, aiY: 1 },
+];
+/** Retard du gardien (s) aux niveaux 5 à 10 : avant la 2.9 (0 = réflexe parfait), maintenant. */
+const GK_ROWS: { before: number; after: number }[] = [
+  { before: 0, after: 0.22 },
+  { before: 0, after: 0.17 },
+  { before: 0, after: 0.13 },
+  { before: 0, after: 0.1 },
+  { before: 0, after: 0.08 },
+  { before: 0, after: 0.06 },
+];
+const DEC_ICONS = [TrendingUp, Zap, Shield, Target, Swords];
+
+const DEC = dict(
+  {
+    metaDesc:
+      "Patch du 11 décembre (2.9 à 2.9.4) : l'IA tire avec les stats de son équipe, les gardiens n'ont plus de réflexe parfait, l'IA classée suit ton Elo en douceur, feintes à 60 % pour tous.",
+    date: "11 décembre 2026 · versions 2.9 à 2.9.4",
+    intro:
+      "Ce patch rend le solo plus juste : l'IA ne doit pas gagner grâce à des réflexes ou des tirs impossibles pour un humain, mais par son jeu (pressing, passes, placement, marquage). Elle tire maintenant comme toi, ses gardiens ont un vrai temps de réaction, et les feintes réussissent autant pour tout le monde.",
+    online:
+      "La mise à jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ». La 2.9.4 joue en ligne avec la 2.9, la 2.9.1, la 2.9.2 et la 2.9.3.",
+    shotTitle: "L'IA tire comme toi",
+    shotSub: "Nouveau dans la 2.9.4",
+    shotText: [
+      "Le jeu d'origine donnait aux tirs de l'IA un écart plus grand que les tiens : jusqu'en Platine, l'IA visait moins bien qu'un joueur humain avec la même équipe. En Expert, Maître et Légende, le mod lui donnait ensuite un bonus de précision, mais seulement de gauche à droite.",
+      "Maintenant, l'IA a exactement le même écart que toi, puis la Précision de son équipe : une Tortue de l'IA vise aussi droit qu'une Tortue jouée par toi, à tous les niveaux.",
+    ],
+    shotHead: ["Rang (Classé)", "Toi", "IA avant", "IA maintenant"],
+    shotRanks: ["Bois 3", "Argent 3 à Platine 3", "Platine 2", "Expert (Platine 1)", "Maître (Diamant 2)", "Légende (Challenger)"],
+    shotNote: "Multiplicateur de l'écart des tirs (plus petit = plus précis). « IA avant » : gauche-droite / hauteur. Les matchs en ligne ne changent pas : les deux équipes y sont jouées par des humains.",
+    gkTitle: "Gardiens : fini le réflexe parfait",
+    gkSub: "Nouveau dans la 2.9",
+    gkText: [
+      "Dès le niveau 5, le gardien de l'IA réagissait instantanément à tes tirs. Il a maintenant un petit temps de réaction, qui baisse avec le niveau sans jamais tomber à zéro.",
+      "Sur un tir de près, le gardien attend tout ce retard ; sur un tir de loin, il part au dernier moment utile plus la moitié du retard. En Classé, ton gardien a le même retard quand l'IA tire. En ligne, les deux gardiens ont 0,1\u00a0s.",
+    ],
+    gkHead: ["Niveau de l'IA", "Avant", "Maintenant"],
+    gkLevels: ["5", "6", "7", "Expert (8)", "Maître (9)", "Légende (10)"],
+    gkNote: "Niveaux 1 à 4 inchangés : 0,9 / 0,7 / 0,5 / 0,3 s.",
+    perfect: "aucun",
+    otherTitle: "Aussi dans ce patch",
+    others: [
+      { title: "Classé : l'IA suit ton Elo en douceur", text: "Le niveau de l'IA vaut 1 + ton Elo ÷ 200 (ex. 650 Elo → niveau 4,25), au lieu de sauter d'un cran tous les 200 Elo. L'IA devient un peu plus forte à chaque victoire.", tag: "2.9" },
+      { title: "Feintes : 60 % pour tout le monde", text: "Avant, la réussite dépendait du niveau : 99 % pour toi et 1 % pour l'IA au niveau 1, 25 % pour toi et 85 % pour l'IA en Légende. Maintenant 60 % contre un joueur de champ, pour tout le monde, en solo comme en ligne. Toujours réussie contre le gardien.", tag: "2.9.1" },
+      { title: "Wisla Gorillakov renforcé", text: "Précision 85 → 89, Réflexe 85 → 89.", tag: "2.9" },
+      { title: "La Précision compte un peu plus", text: "Pour toutes les équipes, chaque point de Précision réduit l'écart des tirs de 2,6 % au lieu de 2,5 %.", tag: "2.9" },
+      { title: "Et encore", text: "En ligne, stade tiré au hasard. L'IA garde le ballon un instant après un contrôle de la poitrine. Passes en profondeur lobées mieux dosées. Ligue : logos au classement et tableau des playoffs refait.", tag: "2.9 – 2.9.1" },
+    ],
+    novTitle: "Équilibrage des équipes",
+  },
+  {
+    en: {
+      metaDesc:
+        "11 December patch (2.9 to 2.9.4): the AI shoots with its team's stats, keepers no longer have perfect reflexes, ranked AI follows your Elo smoothly, 60% feints for everyone.",
+      date: "11 December 2026 · versions 2.9 to 2.9.4",
+      intro:
+        "This patch makes solo play fairer: the AI shouldn't win with reflexes or shots no human could match, but with its play (pressing, passing, positioning, marking). It now shoots like you, its keepers have a real reaction time, and feints succeed as often for everyone.",
+      online:
+        "The update installs itself the next time you launch with the \"Pet Soccer (mod)\" shortcut. 2.9.4 plays online with 2.9, 2.9.1, 2.9.2 and 2.9.3.",
+      shotTitle: "The AI shoots like you",
+      shotSub: "New in 2.9.4",
+      shotText: [
+        "The original game gave the AI's shots a wider spread than yours: up to Platinum, the AI aimed worse than a human player with the same team. In Expert, Master and Legend, the mod then gave it an accuracy bonus, but only left to right.",
+        "Now the AI has exactly the same spread as you, then its team's Accuracy: an AI Turtle aims as straight as a Turtle you control, at every level.",
+      ],
+      shotHead: ["Rank (Ranked)", "You", "AI before", "AI now"],
+      shotRanks: ["Wood 3", "Silver 3 to Platinum 3", "Platinum 2", "Expert (Platinum 1)", "Master (Diamond 2)", "Legend (Challenger)"],
+      shotNote: "Shot spread multiplier (lower = more accurate). \"AI before\": left-right / height. Online matches don't change: both teams are played by humans there.",
+      gkTitle: "Keepers: no more perfect reflexes",
+      gkSub: "New in 2.9",
+      gkText: [
+        "From level 5, the AI keeper reacted instantly to your shots. It now has a small reaction time, which goes down with the level but never reaches zero.",
+        "On a close-range shot, the keeper waits the whole delay; on a long shot, he moves at the last useful moment plus half the delay. In Ranked, your keeper has the same delay when the AI shoots. Online, both keepers have 0.1\u00a0s.",
+      ],
+      gkHead: ["AI level", "Before", "Now"],
+      gkLevels: ["5", "6", "7", "Expert (8)", "Master (9)", "Legend (10)"],
+      gkNote: "Levels 1 to 4 unchanged: 0.9 / 0.7 / 0.5 / 0.3 s.",
+      perfect: "none",
+      otherTitle: "Also in this patch",
+      others: [
+        { title: "Ranked: the AI follows your Elo smoothly", text: "The AI level is 1 + your Elo ÷ 200 (e.g. 650 Elo → level 4.25), instead of jumping one step every 200 Elo. The AI gets a little stronger with every win.", tag: "2.9" },
+        { title: "Feints: 60% for everyone", text: "Before, success depended on the level: 99% for you and 1% for the AI at level 1, 25% for you and 85% for the AI in Legend. Now 60% against an outfield player, for everyone, solo and online. Always successful against the keeper.", tag: "2.9.1" },
+        { title: "Wisla Gorillakov buffed", text: "Accuracy 85 → 89, Reflex 85 → 89.", tag: "2.9" },
+        { title: "Accuracy counts a bit more", text: "For every team, each Accuracy point cuts shot spread by 2.6% instead of 2.5%.", tag: "2.9" },
+        { title: "And more", text: "Online, random stadium. The AI keeps the ball for a moment after a chest control. Better-weighted lobbed through balls. League: logos in the table and a redesigned playoff bracket.", tag: "2.9 – 2.9.1" },
+      ],
+      novTitle: "Team balance",
+    },
+    pl: {
+      metaDesc:
+        "Patch z 11 grudnia (2.9–2.9.4): SI strzela ze statystykami swojej drużyny, bramkarze nie mają już idealnego refleksu, SI rankingowa płynnie podąża za twoim Elo, zwody 60% dla wszystkich.",
+      date: "11 grudnia 2026 · wersje 2.9–2.9.4",
+      intro:
+        "Ten patch sprawia, że gra solo jest uczciwsza: SI nie powinna wygrywać refleksem ani strzałami nieosiągalnymi dla człowieka, tylko swoją grą (pressing, podania, ustawienie, krycie). Teraz strzela tak jak ty, jej bramkarze mają prawdziwy czas reakcji, a zwody udają się tak samo często każdemu.",
+      online:
+        "Aktualizacja instaluje się sama przy następnym uruchomieniu skrótem „Pet Soccer (mod)”. Wersja 2.9.4 gra online z 2.9, 2.9.1, 2.9.2 i 2.9.3.",
+      shotTitle: "SI strzela tak jak ty",
+      shotSub: "Nowość w 2.9.4",
+      shotText: [
+        "Oryginalna gra dawała strzałom SI większy rozrzut niż twoim: aż do Platyny SI celowała gorzej niż człowiek grający tą samą drużyną. Na poziomach Ekspert, Mistrz i Legenda mod dawał jej potem premię do celności, ale tylko w poziomie.",
+        "Teraz SI ma dokładnie taki sam rozrzut jak ty, a potem Celność swojej drużyny: Żółw SI celuje tak samo prosto jak Żółw, którym grasz ty, na każdym poziomie.",
+      ],
+      shotHead: ["Ranga (Rankingowy)", "Ty", "SI przedtem", "SI teraz"],
+      shotRanks: ["Drewno 3", "Srebro 3 – Platyna 3", "Platyna 2", "Ekspert (Platyna 1)", "Mistrz (Diament 2)", "Legenda (Challenger)"],
+      shotNote: "Mnożnik rozrzutu strzałów (mniej = celniej). „SI przedtem”: lewo-prawo / wysokość. Mecze online się nie zmieniają: obie drużyny prowadzą tam ludzie.",
+      gkTitle: "Bramkarze: koniec z idealnym refleksem",
+      gkSub: "Nowość w 2.9",
+      gkText: [
+        "Od poziomu 5 bramkarz SI reagował na twoje strzały natychmiast. Teraz ma mały czas reakcji, który maleje z poziomem, ale nigdy nie spada do zera.",
+        "Przy strzale z bliska bramkarz czeka cały ten czas; przy strzale z daleka rusza w ostatniej przydatnej chwili plus połowa opóźnienia. W trybie Rankingowym twój bramkarz ma to samo opóźnienie, gdy strzela SI. Online obaj bramkarze mają 0,1\u00a0s.",
+      ],
+      gkHead: ["Poziom SI", "Przedtem", "Teraz"],
+      gkLevels: ["5", "6", "7", "Ekspert (8)", "Mistrz (9)", "Legenda (10)"],
+      gkNote: "Poziomy 1–4 bez zmian: 0,9 / 0,7 / 0,5 / 0,3 s.",
+      perfect: "brak",
+      otherTitle: "Również w tym patchu",
+      others: [
+        { title: "Rankingowy: SI płynnie podąża za twoim Elo", text: "Poziom SI to 1 + twoje Elo ÷ 200 (np. 650 Elo → poziom 4,25), zamiast skoku o stopień co 200 Elo. SI staje się trochę silniejsza po każdym zwycięstwie.", tag: "2.9" },
+        { title: "Zwody: 60% dla wszystkich", text: "Wcześniej skuteczność zależała od poziomu: 99% dla ciebie i 1% dla SI na poziomie 1, 25% dla ciebie i 85% dla SI na Legendzie. Teraz 60% przeciw zawodnikowi z pola, dla wszystkich, solo i online. Zawsze udany przeciw bramkarzowi.", tag: "2.9.1" },
+        { title: "Wisla Gorillakov wzmocniona", text: "Celność 85 → 89, Refleks 85 → 89.", tag: "2.9" },
+        { title: "Celność liczy się trochę bardziej", text: "W każdej drużynie każdy punkt Celności zmniejsza rozrzut strzałów o 2,6% zamiast 2,5%.", tag: "2.9" },
+        { title: "I jeszcze", text: "Online losowy stadion. SI zatrzymuje piłkę na chwilę po przyjęciu na klatkę. Lepiej dozowane podania lobem za obronę. Liga: herby w tabeli i nowa drabinka play-offów.", tag: "2.9 – 2.9.1" },
+      ],
+      novTitle: "Balans drużyn",
+    },
+  },
+);
+
+function PatchDec({ lang, t, title }: { lang: Lang; t: (typeof DEC)["fr"]; title: string }) {
+  const n = (v: number) => v.toLocaleString(INTL[lang], { minimumFractionDigits: v === 1 ? 1 : 2, maximumFractionDigits: 2 });
+  return (
+    <div className="space-y-8">
+      <div>
+        <span className="chip bg-gold-300/15 text-gold-300">{t.date}</span>
+        <h1 className="title-game mt-2 text-4xl">{title}</h1>
+        <p className="mt-2 max-w-3xl text-ink-dim">{t.intro}</p>
+        <p className="mt-2 max-w-3xl text-sm text-ink-muted">{t.online}</p>
+      </div>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="card p-5">
+          <div className="flex items-center gap-2">
+            <Crosshair className="size-5 shrink-0 text-gold-300" aria-hidden />
+            <h2 className="font-display text-xl text-gold-100">{t.shotTitle}</h2>
+            <span className="chip bg-win/15 text-win">{t.shotSub}</span>
+          </div>
+          {t.shotText.map((x, i) => <p key={i} className="mt-2 text-sm text-ink-dim">{x}</p>)}
+          <div className="mt-4 overflow-x-auto">
+            <table className="data-table data-table-compact">
+              <thead>
+                <tr>
+                  <th>{t.shotHead[0]}</th>
+                  <th className="text-right">{t.shotHead[1]}</th>
+                  <th className="text-right">{t.shotHead[2]}</th>
+                  <th className="text-right">{t.shotHead[3]}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SHOT_ROWS.map((r, i) => (
+                  <tr key={i}>
+                    <td className="font-bold text-ink">{t.shotRanks[i]}</td>
+                    <td className="tabular text-right">{n(r.you)}</td>
+                    <td className="tabular text-right text-ink-muted">{n(r.aiX)} / {n(r.aiY)}</td>
+                    <td className="tabular text-right font-bold text-gold-100">{n(r.you)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-xs text-ink-muted">{t.shotNote}</p>
+        </div>
+
+        <div className="card p-5">
+          <div className="flex items-center gap-2">
+            <Hand className="size-5 shrink-0 text-gold-300" aria-hidden />
+            <h2 className="font-display text-xl text-gold-100">{t.gkTitle}</h2>
+            <span className="chip bg-win/15 text-win">{t.gkSub}</span>
+          </div>
+          {t.gkText.map((x, i) => <p key={i} className="mt-2 text-sm text-ink-dim">{x}</p>)}
+          <div className="mt-4 overflow-x-auto">
+            <table className="data-table data-table-compact">
+              <thead>
+                <tr>
+                  <th>{t.gkHead[0]}</th>
+                  <th className="text-right">{t.gkHead[1]}</th>
+                  <th className="text-right">{t.gkHead[2]}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {GK_ROWS.map((r, i) => (
+                  <tr key={i}>
+                    <td className="font-bold text-ink">{t.gkLevels[i]}</td>
+                    <td className="tabular text-right text-ink-muted">{r.before === 0 ? t.perfect : `${n(r.before)} s`}</td>
+                    <td className="tabular text-right font-bold text-gold-100">{n(r.after)} s</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-xs text-ink-muted">{t.gkNote}</p>
+        </div>
+      </section>
+
+      <section>
+        <SectionTitle>{t.otherTitle}</SectionTitle>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {t.others.map(({ title: h, text, tag }, i) => {
+            const Icon = DEC_ICONS[i];
+            return (
+              <div key={h} className="card flex gap-3 p-5">
+                <Icon className="mt-1 size-5 shrink-0 text-gold-300" aria-hidden />
+                <div>
+                  <span className="chip bg-ink/10 text-ink-muted">{tag}</span>
+                  <h3 className="mt-1 font-display text-lg text-gold-100">{h}</h3>
+                  <p className="mt-1 text-sm text-ink-dim">{text}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export default async function Page() {
   const lang = await getLang();
   const t = T[lang];
   return (
     <div className="space-y-14">
-      <PatchNow lang={lang} t={t} />
+      <PatchDec lang={lang} t={DEC[lang]} title={t.title} />
+      <div className="border-t border-white/10 pt-10">
+        <PatchNow lang={lang} t={t} title={DEC[lang].novTitle} />
+      </div>
       <div className="border-t border-white/10 pt-10">
         <OldPatch lang={lang} t={t} />
       </div>

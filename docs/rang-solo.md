@@ -76,54 +76,55 @@ Valeurs au début de chaque division. Entre deux divisions, tout change petit à
 | **Passes** | Qualité du choix des passes de l'IA (elle voit mieux le bon coéquipier) | plus grand |
 | **Placement** | Écart entre l'endroit où un joueur de l'IA devrait être et où il se met | plus petit |
 | **Tir** | Seuil pour décider de tirer : plus bas, l'IA tente sa chance plus souvent | plus petit |
-| **Précision** | Écart gauche-droite des tirs de l'IA (100 % = jeu d'origine) | plus petit |
 | **Marquage** | Force du marquage de tes joueurs démarqués (0 % = pas de marquage, 100 % = collé) | plus grand |
 | **Distance** | Distance entre le défenseur de l'IA et le joueur qu'il marque | plus petit |
 
 ### Tableau
 
-| Division | Elo | Niveau | Pressing | Ballon libre | Après perte | Passes | Placement | Tir | Précision | Marquage | Distance |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Bois 3 | 0 | 1 | 1,40 s | 1,40 s | 1,30 s | 0,10 | 400 | 0,90 | 100 % | 0 % | — |
-| Bois 2 | 100 | 1,5 | 1,25 s | 1,25 s | 1,25 s | 0,20 | 375 | 0,85 | 100 % | 0 % | — |
-| Bois 1 | 200 | 2 | 1,10 s | 1,10 s | 1,20 s | 0,30 | 350 | 0,80 | 100 % | 0 % | — |
-| Bronze 3 | 300 | 2,5 | 0,95 s | 0,95 s | 0,95 s | 0,40 | 338 | 0,75 | 100 % | 0 % | — |
-| Bronze 2 | 400 | 3 | 0,80 s | 0,80 s | 0,70 s | 0,50 | 325 | 0,70 | 100 % | 0 % | — |
-| Bronze 1 | 500 | 3,5 | 0,75 s | 0,75 s | 0,70 s | 0,60 | 312 | 0,68 | 100 % | 0 % | — |
-| Argent 3 | 600 | 4 | 0,70 s | 0,70 s | 0,70 s | 0,70 | 300 | 0,65 | 100 % | 0 % | — |
-| Argent 2 | 700 | 4,5 | 0,65 s | 0,60 s | 0,70 s | 0,70 | 275 | 0,62 | 100 % | 15 % | 220 |
-| Argent 1 | 800 | 5 | 0,60 s | 0,50 s | 0,70 s | 0,70 | 250 | 0,60 | 100 % | 30 % | 220 |
-| Or 3 | 900 | 5,5 | 0,53 s | 0,45 s | 0,65 s | 0,80 | 225 | 0,60 | 100 % | 38 % | 210 |
-| Or 2 | 1000 | 6 | 0,45 s | 0,40 s | 0,60 s | 0,90 | 200 | 0,60 | 100 % | 45 % | 200 |
-| Or 1 | 1100 | 6,5 | 0,45 s | 0,33 s | 0,60 s | 1,05 | 175 | 0,60 | 100 % | 53 % | 190 |
-| Platine 3 | 1200 | 7 | 0,45 s | 0,25 s | 0,60 s | 1,20 | 150 | 0,60 | 100 % | 60 % | 180 |
-| Platine 2 | 1300 | 7,5 | 0,40 s | 0,23 s | 0,55 s | 1,30 | 135 | 0,57 | 85 % | 68 % | 165 |
-| Platine 1 | 1400 | 8 (Expert) | 0,35 s | 0,20 s | 0,50 s | 1,40 | 120 | 0,55 | 70 % | 75 % | 150 |
-| Diamant 3 | 1500 | 8,5 | 0,30 s | 0,17 s | 0,45 s | 1,50 | 110 | 0,53 | 63 % | 83 % | 140 |
-| Diamant 2 | 1600 | 9 (Maître) | 0,25 s | 0,15 s | 0,40 s | 1,60 | 100 | 0,50 | 55 % | 90 % | 130 |
-| Diamant 1 | 1700 | 9,5 | 0,20 s | 0,12 s | 0,35 s | 1,70 | 90 | 0,47 | 48 % | 95 % | 120 |
-| Challenger | 1800+ | 10 (Légende) | 0,15 s | 0,10 s | 0,30 s | 1,80 | 80 | 0,45 | 40 % | 100 % | 110 |
+| Division | Elo | Niveau | Pressing | Ballon libre | Après perte | Passes | Placement | Tir | Marquage | Distance |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Bois 3 | 0 | 1 | 1,40 s | 1,40 s | 1,30 s | 0,10 | 400 | 0,90 | 0 % | — |
+| Bois 2 | 100 | 1,5 | 1,25 s | 1,25 s | 1,25 s | 0,20 | 375 | 0,85 | 0 % | — |
+| Bois 1 | 200 | 2 | 1,10 s | 1,10 s | 1,20 s | 0,30 | 350 | 0,80 | 0 % | — |
+| Bronze 3 | 300 | 2,5 | 0,95 s | 0,95 s | 0,95 s | 0,40 | 338 | 0,75 | 0 % | — |
+| Bronze 2 | 400 | 3 | 0,80 s | 0,80 s | 0,70 s | 0,50 | 325 | 0,70 | 0 % | — |
+| Bronze 1 | 500 | 3,5 | 0,75 s | 0,75 s | 0,70 s | 0,60 | 312 | 0,68 | 0 % | — |
+| Argent 3 | 600 | 4 | 0,70 s | 0,70 s | 0,70 s | 0,70 | 300 | 0,65 | 0 % | — |
+| Argent 2 | 700 | 4,5 | 0,65 s | 0,60 s | 0,70 s | 0,70 | 275 | 0,62 | 15 % | 220 |
+| Argent 1 | 800 | 5 | 0,60 s | 0,50 s | 0,70 s | 0,70 | 250 | 0,60 | 30 % | 220 |
+| Or 3 | 900 | 5,5 | 0,53 s | 0,45 s | 0,65 s | 0,80 | 225 | 0,60 | 38 % | 210 |
+| Or 2 | 1000 | 6 | 0,45 s | 0,40 s | 0,60 s | 0,90 | 200 | 0,60 | 45 % | 200 |
+| Or 1 | 1100 | 6,5 | 0,45 s | 0,33 s | 0,60 s | 1,05 | 175 | 0,60 | 53 % | 190 |
+| Platine 3 | 1200 | 7 | 0,45 s | 0,25 s | 0,60 s | 1,20 | 150 | 0,60 | 60 % | 180 |
+| Platine 2 | 1300 | 7,5 | 0,40 s | 0,23 s | 0,55 s | 1,30 | 135 | 0,57 | 68 % | 165 |
+| Platine 1 | 1400 | 8 (Expert) | 0,35 s | 0,20 s | 0,50 s | 1,40 | 120 | 0,55 | 75 % | 150 |
+| Diamant 3 | 1500 | 8,5 | 0,30 s | 0,17 s | 0,45 s | 1,50 | 110 | 0,53 | 83 % | 140 |
+| Diamant 2 | 1600 | 9 (Maître) | 0,25 s | 0,15 s | 0,40 s | 1,60 | 100 | 0,50 | 90 % | 130 |
+| Diamant 1 | 1700 | 9,5 | 0,20 s | 0,12 s | 0,35 s | 1,70 | 90 | 0,47 | 95 % | 120 |
+| Challenger | 1800+ | 10 (Légende) | 0,15 s | 0,10 s | 0,30 s | 1,80 | 80 | 0,45 | 100 % | 110 |
 
 En résumé :
 - **Bois et Bronze** : l'IA réagit lentement, se place mal, fait des passes au hasard et ne marque personne.
 - **Argent** : elle commence à **marquer** tes joueurs démarqués (à partir d'Argent 2).
 - **Or et Platine** : elle presse vite, se place bien et choisit de bonnes passes.
-- **Platine 2 et au-dessus** : ses tirs deviennent **plus précis** que dans le jeu d'origine.
 - **Challenger** : l'IA Légende, le niveau le plus dur du jeu. Il faut la battre environ une fois sur deux pour rester
   Challenger.
 
 ### Ce qui ne change pas avec le niveau
 
-- **La vitesse et la puissance de tir** des joueurs de l'IA : elles ne dépendent que de leur équipe (voir plus bas),
+- **La vitesse, la puissance et la précision des tirs** des joueurs de l'IA : elles ne dépendent que de leur équipe (voir plus bas),
   comme pour toi. L'IA devient plus forte par son jeu, pas parce qu'elle court plus vite.
 - **Les feintes** : 60 % de réussite contre un joueur de champ, pour tout le monde et à tous les niveaux. Une feinte
   contre le gardien réussit toujours ; la super Feinte et un joueur gelé ne se font jamais feinter.
 - **La jauge SUPER** se remplit à la même vitesse pour les deux équipes.
 
-### Tes propres tirs
+### Les tirs
 
-Un seul réglage touche ton équipe : l'écart gauche-droite de **tes** tirs. Il est un peu plus grand tout en bas
-(0,90 en Bois 3, 0,80 en Bois 2, 0,70 de Bois 1 à Bronze 2), puis **0,60 à partir d'Argent 3**, jusqu'à Challenger.
+L'IA tire **exactement comme toi** : même écart, puis la stat **Précision** de son équipe. Une Tortue de l'IA vise donc
+aussi droit qu'une Tortue jouée par toi, et le niveau ne lui donne aucun bonus.
+
+Cet écart dépend un peu du rang tout en bas, pour les deux équipes : 0,90 en Bois 3, 0,80 en Bois 2, 0,70 de Bois 1 à
+Bronze 2, puis **0,60 à partir d'Argent 3**, jusqu'à Challenger.
 
 ## Les gardiens
 

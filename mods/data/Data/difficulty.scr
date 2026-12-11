@@ -77,10 +77,9 @@ GKNoticeTime_level(10, 0.06)
 
 // --- Bonus reserves a l'IA (1.0 = jeu d'origine, valeur par defaut des niveaux 1..7) ---
 
-// Ecart gauche-droite des tirs de l'IA (plus petit = plus precise)
-AIShotDeviation_level(8, 0.7)
-AIShotDeviation_level(9, 0.55)
-AIShotDeviation_level(10, 0.4)
+// Ecart gauche-droite des tirs de l'IA (plus petit = plus precise) : desactive (1.0). Depuis le 2026-12-11, l'IA tire
+// avec la meme dispersion que le joueur (MaxShotDeviation) et la Precision de son equipe, sans bonus de niveau.
+// Pour le remettre : AIShotDeviation_level(10, 0.4)
 
 // Marquage des joueurs libres par l'equipe IA (0 = jeu d'origine, 1 = marquage serre), voir roles.scr.
 // Multiplie la valeur Marking du role (schema ORIGINE : les defenseurs de l'IA comptent pour 1). Niveaux 1..4 : 0.

@@ -2,9 +2,9 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "What's new in 2.9.3")
-String("PatchLine1", "- Fix: team stats when offline")
-String("PatchLine2", "- Online: feints set by the server")
+String("PatchTitle", "What's new in 2.9.4")
+String("PatchLine1", "- AI shoots with its own team's stats")
+String("PatchLine2", "- No more AI shot bonus in Legend")
 String("PatchLine3", "- Feints: 60% success for everyone")
 String("PatchLine4", "- League: team logos in the table")
 String("PatchLine5", "- Playoffs: new bracket with logos and lines")
