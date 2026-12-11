@@ -49,7 +49,8 @@ mode Ligue, mode Survie, succès, nouvelles équipes et une IA bien plus coriace
 - Stats d'équipes qui comptent vraiment.
 
 **Progression**
-- **Classement Elo** et rangs à 3 divisions (Bois 3 → Challenger) avec badges.
+- **Classement Elo** et rangs à 3 divisions (Bois 3 → Challenger) avec badges. Rangs, niveau de l'IA à chaque rang et
+  stats des gardiens : [docs/rang-solo.md](docs/rang-solo.md).
 - **Statistiques** de match (buteurs, passes, récupérations, arrêts) et écran **Profil**.
 - **39 succès** à débloquer.
 - Deux nouvelles équipes : **Real Pandrid** (pandas) et **Borussia Tigermund** (tigres).
