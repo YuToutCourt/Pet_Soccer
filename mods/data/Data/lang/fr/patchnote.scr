@@ -2,9 +2,10 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "Nouveautés de la 2.9.2")
-String("PatchLine1", "- En ligne : feintes réglées par le serveur")
-String("PatchLine2", "- Feintes : 60 % de réussite pour tous")
-String("PatchLine3", "- Ligue : logos des équipes au classement")
-String("PatchLine4", "- Playoffs : tableau refait, logos et traits")
-String("PatchLine5", "- Rappel 2.9 : l'IA classée suit ton Elo")
+String("PatchTitle", "Nouveautés de la 2.9.3")
+String("PatchLine1", "- Correctif : stats des équipes hors ligne")
+String("PatchLine2", "- En ligne : feintes réglées par le serveur")
+String("PatchLine3", "- Feintes : 60 % de réussite pour tous")
+String("PatchLine4", "- Ligue : logos des équipes au classement")
+String("PatchLine5", "- Playoffs : tableau refait, logos et traits")
+String("PatchLine6", "- Rappel 2.9 : l'IA classée suit ton Elo")

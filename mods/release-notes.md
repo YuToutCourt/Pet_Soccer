@@ -1,6 +1,12 @@
 ## Pet Soccer Online
 
-### Nouveau dans la 2.9.2
+### Correctif de la 2.9.3
+
+- **Stats des équipes hors ligne rétablies.** En 2.9.2, le solo, le Classé solo et la ligue hors ligne jouaient avec
+  les stats d'origine du jeu au lieu de celles du mod (barres du choix d'équipe fausses aussi). Les matchs en ligne
+  n'étaient pas touchés.
+
+### Rappel de la 2.9.2
 
 - **En ligne : la réussite des feintes est fixée par le serveur**, comme les stats des équipes. L'hôte ne peut plus
   la changer de son côté, et elle pourra être réglée sans nouvelle version. Elle reste à 60 % pour l'instant.
@@ -16,7 +22,7 @@
 
 ### À savoir
 
-- Compatible en ligne avec la 2.9 et la 2.9.1. La mise à jour se fait toute seule au prochain lancement par le
+- Compatible en ligne avec la 2.9, la 2.9.1 et la 2.9.2. La mise à jour se fait toute seule au prochain lancement par le
   raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer

@@ -1431,6 +1431,13 @@ def test_team_rules_file():
     with open(game_files.source("Data/team_stats.scr"), "rb") as f:
         check("server\\rules\\team_stats.scr = mods\\data (sinon : python server\\game_files.py)", f.read() == served)
     rules = team_rules.parse(served.decode("cp1252"))
+    # le parseur du jeu abandonne le fichier au premier mot-clé sans déclaration « !Mot(...) » (2.9.2 : FeintChance)
+    text = served.decode("cp1252")
+    declared = {l[1:].split("(")[0].strip().lower() for l in text.splitlines() if l.startswith("!")}
+    used = {l.split("(")[0].strip().lower() for l in (x.split("//", 1)[0].strip() for x in text.splitlines())
+            if l and not l.startswith("!")}
+    check("team_stats.scr : chaque mot-clé est déclaré par une ligne « ! » (sinon le jeu n'en lit pas la suite)",
+          used <= declared)
     check("stats du mod lues : 14 équipes, Tigre 95/85/95, Effects(1.0, 2.6, 0.7), KeeperMinReach 95, FeintChance 60",
           len(rules["teams"]) == 14 and rules["teams"]["Tiger"] == (95, 85, 95) and rules["effects"] == (1.0, 2.6, 0.7)
           and rules["keeper_min_reach"] == 95.0 and rules["feint_chance"] == 60.0)

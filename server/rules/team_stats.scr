@@ -51,6 +51,7 @@
 !ForceEffects(f,f)
 !KeeperMinReach(f)
 !KeeperMinWidth(f)
+!FeintChance(f)
 
 Effects(1.0, 2.6, 0.7)
 ForceEffects(0.5, 1.5)
