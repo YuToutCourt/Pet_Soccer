@@ -55,12 +55,16 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD}
       DOWNLOAD_DIR: /app/public/downloads
       DATA_DIR: /app/data
+      # install.sh servi depuis le dépôt (app/install.sh/route.ts) : un git pull suffit
+      INSTALLER_DIR: /app/installer
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
     volumes:
       # installeur des nouveaux joueurs (bouton du site, /api/download) : y déposer PetSoccerOnline-Setup.exe
       # (mods\package.ps1 -Setup -Vps), sans redémarrer le site
       - ./downloads:/app/public/downloads:ro
+      # le patcheur Linux, lu dans le dépôt à chaque téléchargement (git pull = mise à jour)
+      - ./mods/installer:/app/installer:ro
       # compteur de téléchargements
       - pet_soccer_web_data:/app/data
     depends_on:

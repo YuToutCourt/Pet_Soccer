@@ -1,9 +1,10 @@
-import { Download } from "lucide-react";
+import { Download, Monitor, Terminal } from "lucide-react";
 import { connection } from "next/server";
 import { fmtDay } from "@/lib/game";
 import { count, dict, type Lang, type PluralForms } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { fmtSize, getRelease, RELEASES_URL } from "@/lib/release";
+import { LINUX_FILE_URL, SETUP_URL } from "@/lib/download";
 
 const T = dict(
   {
@@ -13,6 +14,10 @@ const T = dict(
     downloads: { one: "téléchargement", other: "téléchargements" } as PluralForms,
     latest: "Dernière version sur GitHub",
     notes: "notes de version",
+    others: "Installateur complet :",
+    windows: "Windows",
+    linux: "Linux",
+    linuxHint: "Le script télécharge le jeu puis applique le mod",
   },
   {
     en: {
@@ -22,6 +27,10 @@ const T = dict(
       downloads: { one: "download", other: "downloads" } as PluralForms,
       latest: "Latest version on GitHub",
       notes: "release notes",
+      others: "Full installer:",
+      windows: "Windows",
+      linux: "Linux",
+      linuxHint: "The script downloads the game and applies the mod",
     },
     pl: {
       download: "Pobierz moda",
@@ -30,6 +39,10 @@ const T = dict(
       downloads: { one: "pobranie", few: "pobrania", many: "pobrań", other: "pobrania" },
       latest: "Najnowsza wersja na GitHubie",
       notes: "informacje o wydaniu",
+      others: "Pełny instalator:",
+      windows: "Windows",
+      linux: "Linux",
+      linuxHint: "Skrypt pobierze grę i zainstaluje moda",
     },
   },
 );
@@ -69,6 +82,22 @@ export default async function DownloadButton() {
           {t.notes}
         </a>
       </span>
+      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-ink-dim">
+        <span>{t.others}</span>
+        <a
+          href={SETUP_URL}
+          className="inline-flex items-center gap-1 underline decoration-line-strong underline-offset-2 hover:text-gold-300"
+        >
+          <Monitor className="size-4" strokeWidth={3} aria-hidden /> {t.windows}
+        </a>
+        <a
+          href={LINUX_FILE_URL}
+          title={t.linuxHint}
+          className="inline-flex items-center gap-1 underline decoration-line-strong underline-offset-2 hover:text-gold-300"
+        >
+          <Terminal className="size-4" strokeWidth={3} aria-hidden /> {t.linux}
+        </a>
+      </div>
     </div>
   );
 }

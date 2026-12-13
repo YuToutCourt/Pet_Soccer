@@ -12,6 +12,16 @@ export const SETUP_NAME = "PetSoccerOnline-Setup.exe";
 export const SETUP_URL = "/api/download";
 export const SETUP_FILE_URL = `/downloads/${SETUP_NAME}`;
 
+// Linux : install.sh est le pendant de l'exe (il applique le mod) et il télécharge
+// lui-même l'archive du jeu, dont l'adresse est figée dans le script.
+// Il n'est pas déposé sur le serveur : la route app/install.sh/route.ts le lit dans
+// mods/installer/ (volume du compose), pour qu'un git pull le mette à jour.
+export const LINUX_NAME = "install.sh";
+export const LINUX_FILE_URL = `/${LINUX_NAME}`;
+// L'archive du jeu, elle, est un binaire de 182 Mo hors git : déposée dans downloads/
+export const GAME_NAME = "pet-soccer-game.tar.gz";
+export const GAME_FILE_URL = `/downloads/${GAME_NAME}`;
+
 const DOWNLOAD_DIR = process.env.DOWNLOAD_DIR ?? path.join(process.cwd(), "public", "downloads");
 const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), "data");
 const COUNTER = path.join(DATA_DIR, "downloads.json");

@@ -21,6 +21,35 @@ Windows peut afficher « Windows a protégé votre ordinateur » au double-clic 
 install.ps1 avec le Bloc-notes pour voir ce qu'il fait.
 
 
+LINUX
+-----
+
+1. Télécharge install.sh depuis la page du site (bouton Linux), dans le dossier de ton choix. Dans le
+   dépôt, le fichier est dans mods/installer/.
+2. Dans un terminal, place-toi dans ce dossier et lance :
+
+    bash install.sh
+
+   - Il cherche le jeu. S'il ne le trouve pas, il propose de le télécharger (environ 182 Mo) ou de
+     lui indiquer le dossier.
+   - Il demande où installer le jeu, puis la langue (français, anglais, polonais).
+3. Lance le jeu avec l'entrée « Pet Soccer Online » du menu d'applications, ou avec play.sh dans le
+   dossier du jeu.
+
+Pas besoin de Windows : le jeu tourne avec Proton (Steam) ou wine. Si aucun des deux n'est
+installé, le script te le dit à la fin et affiche la commande à taper. Comme sous Windows, le
+script est lisible : ouvre-le avec un éditeur de texte pour voir ce qu'il fait.
+
+Les mises à jour se font comme sous Windows : play.sh propose la nouvelle version au lancement.
+Pour retirer le mod :
+
+    bash install.sh --game "/chemin/vers/le/jeu" --uninstall
+
+Une réinstallation risque de faire perdre tes données : les sauvegardes du jeu (settings.dat,
+stats.dat, elo.dat, achievements.dat…) et ton compte en ligne (online.dat) sont à la racine du
+dossier du jeu. Sauvegarde-les avant.
+
+
 MISES À JOUR
 ------------
 
