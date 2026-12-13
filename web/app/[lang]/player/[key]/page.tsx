@@ -39,7 +39,8 @@ const T = dict(
     forfeit: "forfait",
     streak: (n: number) => `${n} victoires d'affilée`,
     streakTip: "Victoires d'affilée en cours, en partie classée",
-    more: ["Meilleure série", "Remontées"],
+    more: ["Meilleure série", "Remontées", "Forfaits"],
+    forfeitHint: "matchs quittés, tous modes",
     bestHint: "victoires d'affilée en classé",
     comebackHint: (n: number) => `victoires après avoir été mené de ${n} buts ou plus`,
     comeback: (n: number) => (n > 1 ? `Remontada ×${n}` : "Remontada"),
@@ -75,7 +76,8 @@ const T = dict(
       forfeit: "forfeit",
       streak: (n) => `${n} wins in a row`,
       streakTip: "Current winning streak in ranked matches",
-      more: ["Best streak", "Comebacks"],
+      more: ["Best streak", "Comebacks", "Forfeits"],
+      forfeitHint: "matches left, all modes",
       bestHint: "ranked wins in a row",
       comebackHint: (n) => `wins after trailing by ${n} goals or more`,
       comeback: (n) => (n > 1 ? `Comeback king ×${n}` : "Comeback king"),
@@ -109,7 +111,8 @@ const T = dict(
       forfeit: "walkower",
       streak: (n) => `${n} zwycięstw z rzędu`,
       streakTip: "Obecna seria zwycięstw w meczach rankingowych",
-      more: ["Najlepsza seria", "Powroty"],
+      more: ["Najlepsza seria", "Powroty", "Walkowery"],
+      forfeitHint: "opuszczone mecze, wszystkie tryby",
       bestHint: "zwycięstwa z rzędu w rankingu",
       comebackHint: (n) => `zwycięstwa po przegrywaniu ${n} golami lub więcej`,
       comeback: (n) => (n > 1 ? `Król powrotów ×${n}` : "Król powrotów"),
@@ -148,7 +151,7 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
   }
   const data = await getPlayer(Number(raw));
   if (!data) notFound();
-  const { p, matches, rankPos, totalPlayers, history, teams, schemes, averages, form, bestStreak, comebacks } = data;
+  const { p, matches, rankPos, totalPlayers, history, teams, schemes, averages, form, bestStreak, comebacks, forfeits } = data;
   const shotMap = await getPlayerShots(p.id);
   const shotTotal = shotMap.zones.reduce((a, z) => a + z.shots, 0);
   const tier = tierOf(p.elo, lang);
@@ -228,13 +231,14 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         <StatTile label={t.tiles[0]} value={p.games} />
         <StatTile label={t.tiles[1]} value={p.wins} tone="win" hint={`${pct(p.wins, p.games)} %`} />
         <StatTile label={t.tiles[2]} value={p.draws} tone="draw" />
         <StatTile label={t.tiles[3]} value={p.losses} tone="loss" />
         <StatTile label={t.more[0]} value={bestStreak} tone="gold" hint={t.bestHint} />
         <StatTile label={t.more[1]} value={comebacks.n} hint={t.comebackHint(COMEBACK_MIN)} />
+        <StatTile label={t.more[2]} value={forfeits} tone={forfeits ? "loss" : undefined} hint={t.forfeitHint} />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">

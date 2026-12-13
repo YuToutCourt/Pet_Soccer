@@ -21,7 +21,8 @@ const T = dict(
     empty: "Aucun match enregistré pour le moment.",
     teamsSub: "Plus à droite : plus choisie. Plus haut : meilleur score (victoire = 1, nul = ½). La ligne pointillée marque 50 %. Clique sur une équipe pour sa fiche.",
     teams: "Équipes",
-    cols: ["Équipe", "Taux de choix", "Score", "Nuls", "Buts / match", "Buts subis / match", "Supers / match", "Possession"],
+    cols: ["Équipe", "Taux de choix", "Score", "Nuls", "Buts / match", "Buts subis / match", "Supers / match", "Possession", "Forfaits"],
+    forfeitTip: "Matchs quittés par l'équipe : ils ne comptent pas dans les autres statistiques de la page",
     pickTip: "Part des équipes choisies (nombre de matchs entre parenthèses)",
     scoreTip: "Victoire = 1, nul = ½",
     supersSub: "Score (victoire = 1, nul = ½) : résultat de l'équipe qui a lancé le super, un match comptant une fois par équipe même si elle le lance plusieurs fois.",
@@ -54,7 +55,8 @@ const T = dict(
       empty: "No matches recorded yet.",
       teamsSub: "Further right: picked more often. Higher: better score (win = 1, draw = ½). The dotted line marks 50 %. Click a team to see its page.",
       teams: "Teams",
-      cols: ["Team", "Pick rate", "Score", "Draws", "Goals / match", "Conceded / match", "Supers / match", "Possession"],
+      cols: ["Team", "Pick rate", "Score", "Draws", "Goals / match", "Conceded / match", "Supers / match", "Possession", "Forfeits"],
+      forfeitTip: "Matches the team left: they are not counted in the other stats on this page",
       pickTip: "Share of picked teams (number of matches in brackets)",
       scoreTip: "Win = 1, draw = ½",
       supersSub: "Score (win = 1, draw = ½): result of the team that used the super, each match counting once per team even if it used it several times.",
@@ -85,7 +87,8 @@ const T = dict(
       empty: "Na razie brak zapisanych meczów.",
       teamsSub: "Bardziej w prawo: częściej wybierana. Wyżej: lepszy wynik (zwycięstwo = 1, remis = ½). Przerywana linia oznacza 50 %. Kliknij drużynę, aby zobaczyć jej kartę.",
       teams: "Drużyny",
-      cols: ["Drużyna", "Odsetek wyborów", "Wynik", "Remisy", "Gole / mecz", "Stracone / mecz", "Supery / mecz", "Posiadanie piłki"],
+      cols: ["Drużyna", "Odsetek wyborów", "Wynik", "Remisy", "Gole / mecz", "Stracone / mecz", "Supery / mecz", "Posiadanie piłki", "Walkowery"],
+      forfeitTip: "Mecze opuszczone przez drużynę: nie są liczone w pozostałych statystykach na tej stronie",
       pickTip: "Udział wybranych drużyn (liczba meczów w nawiasie)",
       scoreTip: "Zwycięstwo = 1, remis = ½",
       supersSub: "Wynik (zwycięstwo = 1, remis = ½) drużyny, która użyła supera; mecz liczy się raz na drużynę, nawet jeśli użyła go kilka razy.",
@@ -144,7 +147,7 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/[lang]/meta">[
   const t = T[lang];
   const sp = await searchParams;
   const kind = parseKind(sp.kind);
-  const [{ total, teams, schemes, roles, matchups, scorers, supers, superBase }, goalMap] = await Promise.all([getMeta(kind), getShotMap(kind)]);
+  const [{ total, teams, schemes, roles, matchups, scorers, supers, superBase, forfeits }, goalMap] = await Promise.all([getMeta(kind), getShotMap(kind)]);
   // chance de marquer dans un moment de SUPER_GOAL_S secondes sans super, en % (point de comparaison)
   const base = superBase == null ? null : Math.round(100 * superBase);
   const grid = new Map(matchups.map((r) => [`${r.a}-${r.b}`, r]));
@@ -177,12 +180,13 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/[lang]/meta">[
                   { label: t.cols[2], num: true, title: t.scoreTip }, { label: t.cols[3], num: true },
                   { label: t.cols[4], num: true }, { label: t.cols[5], num: true },
                   { label: t.cols[6], num: true }, { label: t.cols[7], num: true },
+                  { label: t.cols[8], num: true, title: t.forfeitTip },
                 ]}
                 rows={teams.map((tm) => {
                   const wr = score(tm.w, tm.d, tm.n);
                   return {
                     key: tm.animal,
-                    values: [team(tm.animal).name, tm.n, wr, tm.d, tm.goals ?? 0, tm.conceded ?? 0, tm.supers, tm.possession],
+                    values: [team(tm.animal).name, tm.n, wr, tm.d, tm.goals ?? 0, tm.conceded ?? 0, tm.supers, tm.possession, forfeits[tm.animal] ?? 0],
                     classes: [undefined, undefined, `text-right font-extrabold tabular ${wr >= 55 ? "text-win" : wr < 45 ? "text-loss" : "text-draw"}`],
                     cells: [
                       <Link key="t" href={href(lang, kind ? `/meta/${tm.animal}?kind=${kind}` : `/meta/${tm.animal}`)} className="hover:text-gold-300"><TeamTag animal={tm.animal} /></Link>,
@@ -193,6 +197,7 @@ async function Meta({ searchParams }: { searchParams: PageProps<"/[lang]/meta">[
                       (tm.conceded ?? 0).toFixed(2),
                       tm.supers == null ? "—" : tm.supers.toFixed(2),
                       tm.possession == null ? "—" : `${tm.possession.toFixed(0)} %`,
+                      forfeits[tm.animal] ?? 0,
                     ],
                   };
                 })}

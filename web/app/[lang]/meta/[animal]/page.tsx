@@ -19,7 +19,8 @@ const T = dict(
     noMatch: (name: string) => `Aucun match de ${name} pour le moment.`,
     rank: (pos: number, n: number) => `#${pos} sur ${n} au score`,
     picked: (p: React.ReactNode) => <>Choisie dans {p} des équipes alignées</>,
-    tiles: ["Matchs", "Victoires", "Nuls", "Défaites"],
+    tiles: ["Matchs", "Victoires", "Nuls", "Défaites", "Forfaits"],
+    forfeitHint: "non comptés ailleurs",
     pickHint: (p: number) => `${p} % de choix`,
     record: "Bilan",
     perMatch: "Moyennes par match",
@@ -85,7 +86,8 @@ const T = dict(
       noMatch: (name) => `No ${name} matches yet.`,
       rank: (pos, n) => `#${pos} of ${n} by score`,
       picked: (p) => <>Picked in {p} of team line-ups</>,
-      tiles: ["Matches", "Wins", "Draws", "Losses"],
+      tiles: ["Matches", "Wins", "Draws", "Losses", "Forfeits"],
+      forfeitHint: "not counted elsewhere",
       pickHint: (p) => `${p} % pick rate`,
       record: "Record",
       perMatch: "Averages per match",
@@ -150,7 +152,8 @@ const T = dict(
       noMatch: (name) => `Na razie brak meczów drużyny ${name}.`,
       rank: (pos, n) => `#${pos} z ${n} pod względem wyniku`,
       picked: (p) => <>Wybierana w {p} wystawionych drużyn</>,
-      tiles: ["Mecze", "Zwycięstwa", "Remisy", "Porażki"],
+      tiles: ["Mecze", "Zwycięstwa", "Remisy", "Porażki", "Walkowery"],
+      forfeitHint: "nie liczone gdzie indziej",
       pickHint: (p) => `${p} % wyborów`,
       record: "Bilans",
       perMatch: "Średnie na mecz",
@@ -251,7 +254,7 @@ async function TeamPage({ params, searchParams }: { params: PageProps<"/[lang]/m
     );
   }
 
-  const { total, avg, rankPos, teamsRanked, opponents, footballers, supers, schemes, heatGrid, minutes, recent, shotsFor, shotsAgainst, possession } = data;
+  const { total, avg, rankPos, teamsRanked, forfeits, opponents, footballers, supers, schemes, heatGrid, minutes, recent, shotsFor, shotsAgainst, possession } = data;
   const wr = score(avg.w, avg.d, avg.n);
   const goalsFor = footballers.reduce((a, f) => a + f.goals, 0);
   const now = nowSec();
@@ -270,11 +273,12 @@ async function TeamPage({ params, searchParams }: { params: PageProps<"/[lang]/m
 
       <KindTabs base={`/meta/${animal}`} kind={kind} />
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         <StatTile label={tr.tiles[0]} value={avg.n} hint={tr.pickHint(pct(avg.n, total * 2))} />
         <StatTile label={tr.tiles[1]} value={avg.w} tone="win" hint={`${pct(avg.w, avg.n)} %`} />
         <StatTile label={tr.tiles[2]} value={avg.d} tone="draw" hint={`${pct(avg.d, avg.n)} %`} />
         <StatTile label={tr.tiles[3]} value={avg.l} tone="loss" hint={`${pct(avg.l, avg.n)} %`} />
+        <StatTile label={tr.tiles[4]} value={forfeits} hint={tr.forfeitHint} />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
