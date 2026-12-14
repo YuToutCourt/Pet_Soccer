@@ -1,0 +1,100 @@
+name: Images Docker
+
+# Construit les trois images (serveur de jeu, site, bot Discord), puis lance la pile de docker-compose.yml : la base,
+# le serveur de jeu qui crée les tables et écrit son statut, le site qui le lit. Rien n'est publié.
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Image ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: server
+            check: python -c "import server, store, rooms, leagues, protocol"
+          - service: web
+            check: node -e "require('fs').accessSync('server.js')"
+          - service: discord_bot
+            check: python -c "import bot, data, embeds, texts"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.service }}
+          load: true
+          tags: pet-soccer-${{ matrix.service }}:ci
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      # l'image démarre son code (modules importables, serveur Next présent), sans les tests
+      - name: Contenu de l'image
+        env:
+          SERVICE: ${{ matrix.service }}
+          CHECK: ${{ matrix.check }}
+        run: |
+          docker run --rm --entrypoint sh "pet-soccer-$SERVICE:ci" -c "$CHECK"
+          if docker run --rm --entrypoint sh "pet-soccer-$SERVICE:ci" -c "test -e tests"; then
+            echo "::error::les tests ne doivent pas être dans l'image $SERVICE (.dockerignore)"
+            exit 1
+          fi
+
+  compose:
+    name: Pile docker compose
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ci-password
+      WEB_PORT: "8080"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configuration valide
+        run: docker compose config --quiet
+
+      - name: Base, serveur de jeu et site
+        run: docker compose up -d --build --wait postgres game web
+
+      - name: Le site répond et voit le serveur de jeu
+        run: |
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/fr > /dev/null; then break; fi
+            sleep 2
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" = 307
+          curl -fsS http://127.0.0.1:8080/fr/classement > /dev/null
+          # le serveur de jeu écrit son statut dans la base, le site le lit (null si le serveur ne tourne pas)
+          for _ in $(seq 1 20); do
+            status=$(curl -fsS http://127.0.0.1:8080/api/status)
+            if [ "$status" != "null" ]; then echo "$status"; exit 0; fi
+            sleep 3
+          done
+          echo "::error::le site ne voit pas le serveur de jeu ($status)"
+          exit 1
+
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Arrêt
+        if: always()
+        run: docker compose down -v

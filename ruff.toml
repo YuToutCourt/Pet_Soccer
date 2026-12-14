@@ -1,7 +1,7 @@
 # Contrôle du Python par ruff (CI « Qualité », notes/testing.md) : erreurs de syntaxe et noms inconnus dans tout
 # le dépôt. Les tests sont vérifiés en plus avec toutes les règles F (imports et variables inutiles) :
 #   ruff check .
-#   ruff check --select F server/tests discord_bot/tests mods/tests
+#   ruff check --select F server/tests discord_bot/tests mods/tests web/tests web/e2e
 target-version = "py312"
 line-length = 120
 

@@ -1,0 +1,36 @@
+name: Conflits
+
+# Étiquette « merge conflict » sur les pull requests qui ne s'appliquent plus proprement sur master : à rebaser avant
+# la relecture. Chaque passage vérifie toutes les pull requests ouvertes : un push sur master peut en faire entrer
+# d'autres en conflit, un push sur la branche d'une pull request peut résoudre le sien. Une pull request venue d'un
+# fork n'a qu'un jeton en lecture : elle est sautée, et vérifiée au prochain push sur master.
+on:
+  push:
+    branches: [master]
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+# un passage à la fois : deux passages sur la même pull request posteraient deux fois le commentaire
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  label:
+    name: Étiqueter les conflits
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: eps1lon/actions-label-merge-conflict@0273be72a0bbd58fcd71d0d6c02c209b50d1e5e1 # v3.1.0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          dirtyLabel: merge conflict
+          continueOnMissingPermissions: true
+          commentOnDirty: >
+            Cette pull request est en conflit avec master. À rebaser
+            (`git fetch upstream && git rebase upstream/master`) pour qu'elle puisse être relue.
