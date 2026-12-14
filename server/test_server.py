@@ -606,8 +606,11 @@ def test_solo(port):
     check("Elo solo enregistré", solo() == (1032, 25, 14, 3, 8, 1100))
     send(a.token, (1050, 26, 15, 3, 8, 1000))
     check("mis à jour, record jamais sous l'Elo", solo() == (1050, 26, 15, 3, 8, 1050))
-    send(a.token, (5, 2, 3, 0, 0, 5))
-    check("bilan incohérent ignoré", solo()[0] == 1050)
+    send(a.token, (5, 2, -1, 0, 0, 5))
+    check("bilan négatif ignoré", solo()[0] == 1050)
+    send(a.token, (1049, 25, 16, 3, 8, 1050))  # elo.dat retouché : V + N + D > matchs
+    check("plus de résultats que de matchs : matchs recomptés", solo() == (1049, 27, 16, 3, 8, 1050))
+    send(a.token, (1050, 26, 15, 3, 8, 1050))
     send(a.token, (900, 30, 15, 3, 8, 1100), version=99)
     check("autre version du paquet ignorée", solo()[0] == 1050)
     before = db_one("SELECT count(*) FROM players")[0]

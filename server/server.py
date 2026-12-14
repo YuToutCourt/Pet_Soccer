@@ -234,8 +234,10 @@ class Server:
         if version != P.SOLO_VERSION:
             return
         elo, games, wins, draws, losses, peak = record
-        if not (0 <= elo <= 100000 and 0 <= wins and 0 <= draws and 0 <= losses and wins + draws + losses <= games
-                <= 1000000):
+        # elo.dat se modifie à la main : plus de victoires, nuls et défaites que de matchs ne fait plus rejeter le bilan
+        # (le site restait figé sans un mot), on compte simplement les matchs qu'ils donnent
+        games = max(games, wins + draws + losses)
+        if not (0 <= elo <= 100000 and 0 <= wins and 0 <= draws and 0 <= losses and games <= 1000000):
             return
         record = (elo, games, wins, draws, losses, max(peak, elo))
         try:
