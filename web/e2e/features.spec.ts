@@ -1,5 +1,5 @@
 // Les fonctionnalités du site sur la base de démonstration (e2e/seed.py) : recherche, classement, matchs, profil,
-// méta, records, ligues, tournois, direct, téléchargement (Windows / Linux), page introuvable et API.
+// méta, records, ligues, tournois, direct, face-à-face, téléchargement (Windows / Linux), page introuvable et API.
 import { expect, test, type Page } from "@playwright/test";
 
 async function firstLink(page: Page, pattern: RegExp) {
@@ -101,6 +101,26 @@ test("profil par pseudo : /player/<pseudo>", async ({ page }) => {
   const res = await page.goto("/fr/player/Wapzi");
   expect(res?.status()).toBe(200);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Wapzi");
+});
+
+test.describe("face-à-face (3.1)", () => {
+  test("depuis le profil, puis inverser les joueurs", async ({ page }) => {
+    await page.goto("/fr/player/Wapzi");
+    const link = await firstLink(page, /^\/fr\/h2h\/\d+\/\d+$/);
+    const [, a, b] = link.match(/(\d+)\/(\d+)$/)!;
+    const res = await page.goto(link);
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveTitle(/Wapzi/);
+    await page.getByRole("link", { name: /Inverser/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/fr/h2h/${b}/${a}$`));
+  });
+
+  test("le même joueur deux fois renvoie au profil", async ({ page }) => {
+    await page.goto("/fr/player/Wapzi");
+    const id = page.url().match(/\/player\/(\d+)/)?.[1] ?? (await firstLink(page, /^\/fr\/h2h\/\d+\/\d+$/)).split("/")[3];
+    await page.goto(`/en/h2h/${id}/${id}`);
+    await expect(page).toHaveURL(new RegExp(`/en/player/${id}$`));
+  });
 });
 
 test("méta puis fiche d'équipe", async ({ page }) => {
