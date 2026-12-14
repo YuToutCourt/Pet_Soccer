@@ -269,6 +269,13 @@ export async function getMatch(id: number) {
   return { m, sides, footballers, events };
 }
 
+/** Pseudo d'un joueur, pour le titre de son profil. */
+export async function getPlayerName(id: number): Promise<string | null> {
+  const sql = db();
+  const [p] = await sql<{ name: string }[]>`SELECT name FROM players WHERE id = ${id}`;
+  return p?.name ?? null;
+}
+
 export async function findPlayerByName(text: string): Promise<number | null> {
   const sql = db();
   const { name: tagged, tag } = splitTag(text);

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Tagged } from "@/components/Tagged";
@@ -10,8 +11,10 @@ import DownloadButton, { DownloadButtonFallback } from "@/components/DownloadBut
 import LogoOnline from "@/components/LogoOnline";
 import ServerStatus from "@/components/ServerStatus";
 import { Empty, MatchLine, RankBadge, SectionTitle, Skeleton, TeamLogo } from "@/components/ui";
-import { dict, href, num } from "@/lib/i18n";
+import { dict, href, LANGS, num, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
+import { REPO } from "@/lib/release";
+import { DESC, OG_IMAGE, pageMeta, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { getLeaderboard, getMatches, getTotals } from "@/lib/queries";
 
 const ICONS = [Globe2, Trophy, Brain, Medal];
@@ -214,11 +217,48 @@ const T = dict(
   },
 );
 
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = await getLang();
+  return pageMeta(lang, "/", { absolute: DESC[lang].homeTitle, description: DESC[lang].home });
+}
+
+/** Données structurées (schema.org) de l'accueil : le site et le jeu, pour les moteurs de recherche. */
+function jsonLd(lang: Lang) {
+  const url = `${SITE_URL}${href(lang, "/")}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      { "@type": "WebSite", "@id": `${SITE_URL}/#website`, url: SITE_URL, name: SITE_NAME, inLanguage: LANGS },
+      {
+        "@type": "VideoGame",
+        name: SITE_NAME,
+        url,
+        description: DESC[lang].home,
+        image: `${SITE_URL}${OG_IMAGE.url}`,
+        inLanguage: lang,
+        genre: ["Sports", "Football"],
+        gamePlatform: "PC",
+        operatingSystem: "Windows",
+        applicationCategory: "Game",
+        playMode: ["SinglePlayer", "MultiPlayer"],
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" },
+        sameAs: [`https://github.com/${REPO}`, DISCORD_URL],
+      },
+    ],
+  };
+}
+
 export default async function Home() {
   const lang = await getLang();
   const t = T[lang];
   return (
     <div className="space-y-20">
+      <script
+        type="application/ld+json"
+        // « < » échappé : le JSON ne peut pas fermer la balise script
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd(lang)).replace(/</g, "\\u003c") }}
+      />
       {/* --- Hero --- */}
       <section className="relative grid items-center gap-10 pt-4 lg:grid-cols-[1.05fr_1fr]">
         <div className="anim-rise">

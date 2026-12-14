@@ -8,6 +8,7 @@ import { LT, leagueStatus, StatusChip } from "@/components/LeagueBits";
 import { Empty, PageSkeleton, SectionTitle, TeamLogo } from "@/components/ui";
 import { fmtDate, team } from "@/lib/game";
 import { dict, href, type Lang } from "@/lib/i18n";
+import { DESC, pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import {
   bracket, bracketTree, fixturesByRound, membersByTeam, PHASE_LEAGUE, standings,
@@ -74,7 +75,10 @@ const T = dict(
 export async function generateMetadata({ params }: PageProps<"/[lang]/ligues/[id]">): Promise<Metadata> {
   const lang = await getLang();
   const { id } = await params;
-  return { title: /^\d+$/.test(id) ? LT[lang].league(Number(id)) : LT[lang].title };
+  return pageMeta(lang, `/ligues/${id}`, {
+    title: /^\d+$/.test(id) ? LT[lang].league(Number(id)) : LT[lang].title,
+    description: DESC[lang].ligues,
+  });
 }
 
 export default function Page({ params }: PageProps<"/[lang]/ligues/[id]">) {

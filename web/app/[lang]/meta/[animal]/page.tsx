@@ -10,6 +10,7 @@ import { GoalMap, HeatPitch, ZoneTable } from "@/components/Pitch";
 import { Empty, KindTabs, MatchLine, PageSkeleton, SectionTitle, StatTile, TeamLogo, TeamTag } from "@/components/ui";
 import { footballerName, nowSec, parseKind, pct, ROLES, SCHEMES, score, SUPERS, team, KEEPER_STAT_LABEL, KEEPER_STATS, TEAM_STAT_LABELS, TEAM_STATS, TEAMS } from "@/lib/game";
 import { dict, href, type Lang } from "@/lib/i18n";
+import { DESC, pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { getTeamMeta, type PossessionDiag, SHOT_D, SHOT_L } from "@/lib/queries";
 
@@ -217,8 +218,10 @@ const T = dict(
 );
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/meta/[animal]">): Promise<Metadata> {
+  const lang = await getLang();
   const { animal } = await params;
-  return { title: TEAMS[Number(animal)]?.name ?? T[await getLang()].team };
+  const name = TEAMS[Number(animal)]?.name;
+  return pageMeta(lang, `/meta/${animal}`, { title: name ?? T[lang].team, description: name ? DESC[lang].team(name) : undefined });
 }
 
 export default function Page({ params, searchParams }: PageProps<"/[lang]/meta/[animal]">) {

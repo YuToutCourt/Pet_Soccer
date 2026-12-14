@@ -9,6 +9,7 @@ import NavLinks, { NavLinksView } from "@/components/NavLinks";
 import PlayerSearch from "@/components/PlayerSearch";
 import ServerStatus from "@/components/ServerStatus";
 import { dict, href, LANGS, OG_LOCALE } from "@/lib/i18n";
+import { OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { REPO } from "@/lib/release";
 import { LangProvider } from "@/lib/use-lang";
@@ -53,17 +54,18 @@ export async function generateStaticParams() {
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
   const t = T[lang];
+  // valeurs par défaut ; chaque page donne son canonique, ses hreflang et son Open Graph (lib/seo.ts)
   return {
-    metadataBase: new URL(process.env.SITE_URL ?? "http://localhost:8080"),
-    title: { default: "Pet Soccer Online", template: "%s · Pet Soccer Online" },
+    metadataBase: new URL(SITE_URL),
+    title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
     description: t.description,
-    alternates: { languages: Object.fromEntries(LANGS.map((l) => [l, href(l, "/")])) },
+    applicationName: SITE_NAME,
     openGraph: {
-      title: "Pet Soccer Online",
+      siteName: SITE_NAME,
+      title: SITE_NAME,
       description: t.ogDescription,
-      images: ["/img/screens/match.jpg"],
+      images: [OG_IMAGE],
       locale: OG_LOCALE[lang],
-      alternateLocale: LANGS.filter((l) => l !== lang).map((l) => OG_LOCALE[l]),
       type: "website",
     },
   };

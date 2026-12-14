@@ -11,6 +11,7 @@ import { HeatPitch, TacticPitch, type TacticPlayer } from "@/components/Pitch";
 import { ShotPitch } from "@/components/ShotPitch";
 import { fmtDate, fmtName, footballerName, KINDS, pct, ROLES, SCHEMES, team } from "@/lib/game";
 import { dict, href, type Lang } from "@/lib/i18n";
+import { pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { getMatch } from "@/lib/queries";
 
@@ -133,8 +134,10 @@ const T = dict(
   },
 );
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: T[await getLang()].meta };
+export async function generateMetadata({ params }: PageProps<"/[lang]/match/[id]">): Promise<Metadata> {
+  const lang = await getLang();
+  const { id } = await params;
+  return pageMeta(lang, `/match/${id}`, { title: /^\d+$/.test(id) ? `${T[lang].meta} #${id}` : T[lang].meta });
 }
 
 export default function Page({ params }: PageProps<"/[lang]/match/[id]">) {

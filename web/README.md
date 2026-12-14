@@ -14,8 +14,9 @@ npm install
 DATABASE_URL=postgresql://pet-soccer:toor@127.0.0.1:54320/pet_soccer_demo npm run dev
 ```
 
-Variables : `DATABASE_URL` (sans mot de passe possible), `PGPASSWORD`, `SITE_URL` (adresse publique, pour les
-images de partage).
+Variables : `DATABASE_URL` (sans mot de passe possible), `PGPASSWORD`, `SITE_URL` (adresse publique, lue au build
+pour les balises canoniques, hreflang, de partage, `robots.txt` et `sitemap.xml` ; par défaut
+https://petsoccer.yutoutcourt.ovh).
 
 ## En production
 

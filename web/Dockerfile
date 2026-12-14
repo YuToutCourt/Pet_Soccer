@@ -6,7 +6,10 @@ RUN npm ci
 
 FROM node:22-alpine AS build
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1
+# adresse publique, écrite au build dans les balises canoniques, hreflang, Open Graph, robots.txt et sitemap.xml
+# (vide : https://petsoccer.yutoutcourt.ovh, voir lib/seo.ts)
+ARG SITE_URL=""
+ENV NEXT_TELEMETRY_DISABLED=1 SITE_URL=${SITE_URL}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

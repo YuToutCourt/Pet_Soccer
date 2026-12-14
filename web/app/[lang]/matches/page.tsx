@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Empty, KindTabs, MatchLine, PageSkeleton, Pagination } from "@/components/ui";
 import { fmtDay, nowSec, parseKind } from "@/lib/game";
 import { count, dict, href as langHref, type PluralForms } from "@/lib/i18n";
+import { DESC, pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { getMatches, type MatchRow } from "@/lib/queries";
 
@@ -16,7 +17,8 @@ const T = dict(
 );
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: T[await getLang()].title };
+  const lang = await getLang();
+  return pageMeta(lang, "/matches", { title: T[lang].title, description: DESC[lang].matches });
 }
 
 export default async function Page({ searchParams }: PageProps<"/[lang]/matches">) {

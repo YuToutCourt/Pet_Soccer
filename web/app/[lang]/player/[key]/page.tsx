@@ -11,8 +11,9 @@ import { Delta, Empty, PageSkeleton, RankBadge, ResultTag, SectionTitle, SoloRan
 import { GoalMap, ZoneTable } from "@/components/Pitch";
 import { fmtAgo, fmtDate, KINDS, nextTier, nowSec, pct, SCHEMES, STREAK_MIN, team, tierOf } from "@/lib/game";
 import { dict, href } from "@/lib/i18n";
+import { DESC, pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
-import { COMEBACK_MIN, findPlayerByName, getPlayer, getPlayerShots, SHOT_D, SHOT_L } from "@/lib/queries";
+import { COMEBACK_MIN, findPlayerByName, getPlayer, getPlayerName, getPlayerShots, SHOT_D, SHOT_L } from "@/lib/queries";
 
 const T = dict(
   {
@@ -125,8 +126,16 @@ const T = dict(
   },
 );
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: T[await getLang()].meta };
+export async function generateMetadata({ params }: PageProps<"/[lang]/player/[key]">): Promise<Metadata> {
+  const lang = await getLang();
+  const { key } = await params;
+  const raw = decodeURIComponent(key);
+  // le pseudo dans le titre : sans lui, tous les profils avaient le même titre « Profil »
+  const name = /^\d+$/.test(raw) ? await getPlayerName(Number(raw)).catch(() => null) : null;
+  return pageMeta(lang, `/player/${key}`, {
+    title: name ? `${name} · ${T[lang].meta}` : T[lang].meta,
+    description: name ? DESC[lang].player(name) : undefined,
+  });
 }
 
 export default function Page({ params }: PageProps<"/[lang]/player/[key]">) {

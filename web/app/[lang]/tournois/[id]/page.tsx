@@ -14,6 +14,7 @@ import {
 import { fmtDate, team } from "@/lib/game";
 import { dict, href, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
+import { DESC, pageMeta } from "@/lib/seo";
 import { getCup, type CupGame } from "@/lib/queries";
 
 const T = dict(
@@ -102,7 +103,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/tournois/[
   const lang = await getLang();
   const { id } = await params;
   const row = /^\d+$/.test(id) ? await getCup(Number(id)) : null;
-  return { title: row ? CT[lang].cup(row.code) : CT[lang].title };
+  return pageMeta(lang, `/tournois/${id}`, { title: row ? CT[lang].cup(row.code) : CT[lang].title, description: DESC[lang].tournois });
 }
 
 export default function Page({ params }: PageProps<"/[lang]/tournois/[id]">) {

@@ -46,7 +46,11 @@ services:
 
   # Site (dossier web/, Next.js), en lecture seule sur la base. À brancher derrière le reverse proxy du VPS.
   web:
-    build: ./web
+    build:
+      context: ./web
+      # adresse publique du site, lue au build (balises canoniques, hreflang, partage, sitemap)
+      args:
+        SITE_URL: ${SITE_URL:-}
     container_name: pet-soccer-web
     restart: unless-stopped
     environment:

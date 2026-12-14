@@ -6,6 +6,7 @@ import { Tagged } from "@/components/Tagged";
 import { Empty, KindTabs, MatchLine, PageSkeleton, SectionTitle, TeamLogo } from "@/components/ui";
 import { fmtDay, footballerName, nowSec, parseKind } from "@/lib/game";
 import { dict, href, num, type Lang } from "@/lib/i18n";
+import { DESC, pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { COMEBACK_MIN, getRecords, type RecordMatch, type RecordPlayer } from "@/lib/queries";
 
@@ -99,7 +100,8 @@ const T = dict(
 );
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: T[await getLang()].title };
+  const lang = await getLang();
+  return pageMeta(lang, "/records", { title: T[lang].title, description: DESC[lang].records });
 }
 
 export default async function Page({ searchParams }: PageProps<"/[lang]/records">) {
