@@ -1,60 +1,22 @@
 ## Pet Soccer Online
 
-### Nouveautés de la 3.0
+### Nouveautés de la 3.1
 
-La plus grosse mise à jour du mod. Détails et tableaux complets sur la page **Patch** du site.
+Une mise à jour courte. Détails sur la page **Patch** du site.
 
-#### Deux nouvelles équipes
-
-- **Pingu Saint-Germain** (Pingouin) : petit et vif ; son gardien réagit très vite, mais il est minuscule.
-  Force 86, Précision 96, Réflexe 98, Gardien 121.
-- **Juvelephantus** (Éléphant) : la plus grosse et la plus forte équipe, mais lente ; son gardien énorme réagit tard.
-  Force 114, Précision 88, Réflexe 83, Gardien 72.
-- Les deux ont leurs propres modèles 3D, maillots, logos, joueurs et textes en français, anglais et polonais. Elles
-  sont dans toutes les compétitions : la ligue passe à 16 équipes, la ligue en ligne à 16 joueurs.
-
-#### Gardiens : nouvelle stat « Gardien »
-
-- **L'aide aux petits gardiens est retirée** : avant, un gardien comptait comme s'il faisait au moins 90 de large et
-  95 de haut, et on voyait parfois le ballon arrêté sans être touché. Chaque gardien a maintenant sa vraie taille.
-- **En échange, chaque équipe a une 4e stat, Gardien** (90 = neutre), affichée en 4e barre au choix de l'équipe.
-  Elle règle le temps de réaction du gardien : 3 % plus vif par point au-dessus de 90, 3 % plus lent par point en
-  dessous. Sous 90, le plongeon et le saut sont aussi plus courts (1 % par point).
-- Du plus vif au plus lent (la taille compte toujours à côté) : Robot 125, Pingouin 121, Tortue 119, Requin 117, Grenouille 103, Tigre 101, Lion et
-  Panthère 100, Poulet 97, Ours 94, Panda 88, Taureau et Gorille 85, Dino 78, Éléphant 72, Girafe 70.
-- Sur un tir de loin, le retard compte moins (entier jusqu'à 400 unités, la moitié à partir de 1500).
-
-#### Équipes retouchées
-
-- Robot : Force 84 → 90. Dino : Précision 84 → 90. Taureau : Précision 85 → 89. Gorille : Précision 89 → 92.
-  Panda : Précision 89 → 92. Poulet : Réflexe 100 → 97.
-
-#### Tournois en ligne
-
-- **16 joueurs humains**, 4 poules de 4 puis quarts, demies et finale au but en or. Tu choisis ton équipe avant
-  chaque match, et chaque match est une partie classée (ton Elo bouge).
-- Le créateur choisit le délai par tour (10 à 45 minutes, ou aucun) ; un match pas joué à temps est perdu 3-0 par
-  celui qui n'est pas venu. Dans le jeu : **En ligne > plus > tournoi**.
-
-#### Classé : l'IA continue au-dessus de Légende
-
-- Au-dessus de 1800 Elo, l'IA ne reste plus bloquée à Légende : elle continue de se renforcer avec toi (pressing,
-  passes, placement, marquage) jusqu'à 2400 Elo. Son Elo reste égal au tien : une victoire rapporte environ +16 et un
-  nul ne coûte plus rien.
-
-#### Et aussi
-
-- **IA : marquage refait.** Les défenseurs se répartissent les attaquants tous ensemble, chacun dans sa zone : plus
-  d'ailier qui rentre au milieu et laisse son côté vide.
-- **Plus de supers, tirés selon le score.** Une lettre toutes les 8 s de possession (avant 10), 6 tirs cadrés (8),
-  12 ballons récupérés (15), 6 arrêts (8). L'équipe menée tire plus souvent ses supers pour marquer (tir, feinte,
-  ballon fou, tir double), celle qui mène ses supers défensifs (mur, gel, aimant) : ×1,5 par but d'écart, ×2 au plus.
-- **Site** : les forfaits ne comptent plus dans la méta ni dans les stats par équipe.
+- **L'IA défend mieux les centres.** Quand l'adversaire centre près de son but, l'IA envoie tout de suite ses deux
+  défenseurs les plus proches au point de chute, et le premier arrivé dégage de la tête. La tête elle-même ne change
+  pas. Contre deux pivots au bord de la surface et un ailier qui centre, les buts de la tête ont été divisés par deux
+  (39 → 18 en 24 matchs IA contre IA), sans rien changer au reste du jeu de l'IA.
+- **Buts de la tête dans les stats.** Chaque but et chaque tir de la tête est enregistré en ligne : sur le profil,
+  dans le fil du match et sur la carte des tirs du site.
+- **Site : face-à-face.** Nouvelle page qui compare deux joueurs l'un contre l'autre (bilan, Elo échangé, moyennes,
+  équipes, tactiques, tirs). On l'ouvre depuis la section « Adversaires » d'un profil, ou avec « Comparer avec… ».
 
 ### À savoir
 
-- **La 3.0 ne joue pas en ligne avec les 2.x** : tout le monde doit être à jour. La mise à jour se fait toute seule au prochain lancement par le
-  raccourci « Pet Soccer (mod) ».
+- **La 3.1 joue en ligne avec la 3.0.** La mise à jour se fait toute seule au prochain lancement par le raccourci
+  « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 

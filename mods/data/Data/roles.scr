@@ -36,6 +36,8 @@
 !Offside(i)              // 1 = hors-jeu doux : sans ballon, personne ne reste derriere l'avant-dernier adversaire
 !OffsideMargin(f)        // recul sous la ligne de hors-jeu (fraction de la longueur)
 !OffsideTolerance(f)     // au-dela de la ligne + tolerance, l'IA ne fait plus la passe a ce joueur
+!CrossDefence(i)         // 1 = IA : sur un centre adverse, deux defenseurs vont au point de chute tout de suite
+!CrossZone(f)            // ... si le ballon retombe a moins de cette profondeur de son but
 !LongPassStart(f)        // distance (unites du jeu, terrain ~5800 de long) a partir de laquelle une passe perd en precision
 !LongPassError(f)        // ecart du point d'arrivee = LongPassError x (distance - LongPassStart), tire entre 50 et 100 pourcent
 !LongPassMaxError(f)     // ecart maximal
@@ -283,6 +285,9 @@ DebugLog(0)
 Offside(1)
 OffsideMargin(0.02)
 OffsideTolerance(0.01)
+// Defense des centres de l'IA (AITeam.DefendCross) : la tete ne change pas, seuls les defenseurs reagissent plus vite
+CrossDefence(1)
+CrossZone(0.3)
 
 // Passes longues en jeu courant (pas les remises en jeu ni le gardien) : 1200 = environ un cinquieme du terrain
 LongPassStart(1200)

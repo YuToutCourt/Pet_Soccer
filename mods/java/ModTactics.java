@@ -156,6 +156,9 @@ class ModTactics {
    private static boolean m_bOffside = true;
    private static float m_fOffsideMargin = 0.02F; // recul sous la ligne (fraction de la longueur)
    private static float m_fOffsideTolerance = 0.01F; // au-delà de la ligne + tolérance, l'IA ne lui passe plus le ballon
+   // défense des centres de l'IA (AITeam.DefendCross) : passe lobée adverse qui retombe à moins de m_fCrossZone de notre but
+   static boolean m_bCrossDefence = true;
+   static float m_fCrossZone = 0.3F;
    // passes longues : au-delà de LongPassStart, le point visé dérive de LongPassError × l'excès (au plus LongPassMaxError)
    private static float m_fLongPassStart = 1200.0F;
    private static float m_fLongPassError = 0.25F;
@@ -264,6 +267,10 @@ class ModTactics {
             m_fOffsideMargin = key.GetFParam(0);
          } else if (key.Equals("OffsideTolerance")) {
             m_fOffsideTolerance = key.GetFParam(0);
+         } else if (key.Equals("CrossDefence")) {
+            m_bCrossDefence = key.GetIParam(0) != 0;
+         } else if (key.Equals("CrossZone")) {
+            m_fCrossZone = key.GetFParam(0);
          } else if (key.Equals("LongPassStart")) {
             m_fLongPassStart = key.GetFParam(0);
          } else if (key.Equals("LongPassError")) {
@@ -814,10 +821,11 @@ class ModTactics {
          return GetComposition(cTeam.m_nAnimalType);
       }
 
-      // [mod] méta : schéma imposé par MetaSchemes (matchs de tactique)
+      // [mod] méta : schéma imposé par MetaSchemes (matchs de tactique) ; une ligne de ToLine (avec « ; ») impose une
+      // tactique complète, placements compris (ex. celle d'un joueur en ligne, colonne tactic_raw de la base)
       String sMeta = ModMeta.Scheme(cTeam);
       if (sMeta != null) {
-         return MakeComposition(sMeta);
+         return sMeta.indexOf(';') >= 0 ? FromLine(sMeta) : MakeComposition(sMeta);
       }
 
       if (VariesScheme(cTeam)) {
@@ -1054,6 +1062,11 @@ class ModTactics {
    static boolean IsOffsideOn() {
       Load();
       return m_bOffside;
+   }
+
+   static boolean IsCrossDefenceOn() {
+      Load();
+      return m_bCrossDefence;
    }
 
    static float GetOffsideMargin() {

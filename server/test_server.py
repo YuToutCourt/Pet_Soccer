@@ -672,9 +672,9 @@ def team_stats(shots, goals, slot_roles=True, origin=False):
                     origin_role=(P.ORIGIN_ROLES[1] if n >= 4 else P.ORIGIN_ROLES[0]) if origin and n else None)
                for n in range(7)]
     return dict(shots=shots, possession=55, passes_ok=21, passes=28, recoveries=9, saves=2, supers=1, super_types=4,
-                max_deficit=0, goals=[dict(minute=10 + 20 * i, number=5, own_goal=False) for i in range(goals)],
+                max_deficit=0, goals=[dict(minute=10 + 20 * i, number=5, own_goal=False, head=i == 0) for i in range(goals)],
                 super_events=[dict(minute=33, type=2)],
-                shot_events=[dict(minute=10, number=5, depth=0.8, lateral=0.4, result="goal"),
+                shot_events=[dict(minute=10, number=5, depth=0.8, lateral=0.4, result="goal", head=True),
                        dict(minute=50, number=3, depth=0.6, lateral=0.7, result="saved")],
                 players=players, heatmap=[i % 256 for i in range(96)], ball_heatmap=[255 - i for i in range(96)])
 
@@ -760,6 +760,10 @@ def test_private(port):
     kinds = [e[0] for e in ev]
     check("fil du match : 4 buts, 2 supers, 4 tirs (%d événements)" % len(ev),
           kinds.count("goal") == 4 and kinds.count("super") == 2 and kinds.count("shot") == 4)
+    heads = db_all("SELECT kind, head FROM match_events WHERE match_id = %s AND kind IN ('goal', 'shot') ORDER BY seq", (m[0],))
+    check("têtes : 1 but et 1 tir de la tête par équipe qui marque, les autres du pied (%s)" % heads,
+          sum(1 for k, h in heads if k == "goal" and h) == 2 and sum(1 for k, h in heads if k == "shot" and h) == 2
+          and all(h is not None for k, h in heads))
     heat = db_one("SELECT heatmap, ball_heatmap, heat_depth, heat_lateral FROM match_players WHERE match_id = %s AND side = 0",
                   (m[0],))
     check("heatmaps 12 x 8 gardées", len(heat[0]) == 96 and heat[0][5] == 5 and heat[1][0] == 255 and heat[2:] == (12, 8))
@@ -837,6 +841,10 @@ def test_parse():
           s["match_id"] == 77 and s["golden_goal"] and s["teams"][0]["shots"] == 5 and len(s["teams"][0]["goals"]) == 2
           and s["teams"][1]["players"][6]["distance"] == 906 and s["teams"][1]["heatmap"] == teams[1]["heatmap"]
           and abs(s["teams"][0]["shot_events"][0]["depth"] - 0.8) < 0.01 and len(data) < 1400)
+    check("PKT_MATCH_STATS : têtes relues (but, tir) sans changer l'issue",
+          s["teams"][0]["goals"][0]["head"] and not s["teams"][0]["goals"][1]["head"]
+          and s["teams"][0]["shot_events"][0]["head"] and s["teams"][0]["shot_events"][0]["result"] == "goal"
+          and not s["teams"][0]["shot_events"][1]["head"] and s["teams"][0]["shot_events"][1]["result"] == "saved")
     try:
         P.read_match_stats(data[:-10])
         check("PKT_MATCH_STATS tronqué refusé", False)

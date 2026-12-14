@@ -18,6 +18,12 @@ diagnostic à part (tactics_progress.json, tactics_diag.jsonl). --reset vide tou
 site ne sépare pas les salons) : sauvegarder la série d'avant (pg_dump, build\\meta\\serie<n>.sql) avant.
     python mods\\meta\\meta_run.py --tactics 10-3,11-5 --per-combo 6
     python mods\\meta\\meta_run.py --tactics 10-3 --schemes-b ORIGINE      # la Tortue essaie tout contre le Dino d'origine
+
+Tactique complète (--raw NOM=ligne, plusieurs fois) : une ligne de ModTactics.ToLine (colonne tactic_raw de la base,
+placements compris) sous un nom court, utilisable dans --schemes-a / --schemes-b. --dir : dossier de travail à part
+(base, w<n>, avancement), pour ne pas toucher build\\meta (mods\\build.ps1 -Out <dir>\\base avant).
+    python mods\\meta\\meta_run.py --dir build\\cross --db <url> --tactics 11-3 --schemes-a DANIELEK --schemes-b ORIGINE ^
+        --raw "DANIELEK=PERSO;DEFENSEUR,DEFENSEUR,AILIER,MILIEU,PIVOT,PIVOT;188/308,175/613,748/855,450/473,898/388,870/493;-;-;-"
 """
 import argparse
 import itertools
@@ -50,6 +56,7 @@ SCHEMES = ["ORIGINE", "EQUILIBRE", "BETON", "CONTRE", "INDIVIDUEL", "ATTAQUE"]  
 
 lock = threading.Lock()
 stop = threading.Event()
+RAW = {}  # --raw : nom court -> ligne de tactique complète (MetaSchemes la lit avec ModTactics.FromLine)
 
 
 def log(msg):
@@ -147,7 +154,7 @@ def play(d, job, half, speed, timeout):
                         "MetaMatch(%d, 0, %d, 0, %d)" % (job["a"], job["b"], job["level"]),
                         "MetaHalf(%d)" % half, "MetaSpeed(%.2f)" % speed]
     if "sa" in job:
-        conf.append('MetaSchemes("%s", "%s")' % (job["sa"], job["sb"]))
+        conf.append('MetaSchemes("%s", "%s")' % (RAW.get(job["sa"], job["sa"]), RAW.get(job["sb"], job["sb"])))
     conf.append("")
     with open(os.path.join(d, "debugconf.scr"), "w", encoding="cp1252", newline="") as f:
         f.write("\r\n".join(conf))
@@ -301,11 +308,24 @@ def main():
     ap.add_argument("--schemes-a", default=",".join(SCHEMES), help="schémas de la première équipe de chaque paire")
     ap.add_argument("--schemes-b", default=",".join(SCHEMES), help="schémas de la seconde équipe")
     ap.add_argument("--per-combo", type=int, default=6, help="matchs par combinaison de schémas (côtés alternés)")
+    ap.add_argument("--raw", action="append", default=[],
+                    help="tactique complète NOM=ligne (ModTactics.ToLine), utilisable dans --schemes-a/-b")
+    ap.add_argument("--dir", default="", help="dossier de travail (base, w<n>, avancement) au lieu de build\\meta")
     ap.add_argument("--import-diag", action="store_true",
                     help="recharge build\\meta\\diag.jsonl dans la table match_possession, puis s'arrête")
     args = ap.parse_args()
 
-    global PROGRESS, DIAG
+    global PROGRESS, DIAG, META, BASE
+    if args.dir:
+        META = os.path.abspath(args.dir)
+        BASE = os.path.join(META, "base")
+        PROGRESS = os.path.join(META, "progress.json")
+        DIAG = os.path.join(META, "diag.jsonl")
+    for r in args.raw:
+        name, _, line = r.partition("=")
+        if not name or ";" not in line:
+            raise SystemExit("--raw attend NOM=ligne de tactique (avec des ;) : %s" % r)
+        RAW[name.strip().upper()] = line.strip()
     args.room = "META"
     if args.tactics:
         args.room = "META-TACTIC"
@@ -315,15 +335,15 @@ def main():
         schemes_a = [x.strip().upper() for x in args.schemes_a.split(",")]
         schemes_b = [x.strip().upper() for x in args.schemes_b.split(",")]
         for x in schemes_a + schemes_b:
-            if x not in SCHEMES:
-                raise SystemExit("schema inconnu : %s (connus : %s)" % (x, ", ".join(SCHEMES)))
+            if x not in SCHEMES and x not in RAW:
+                raise SystemExit("schema inconnu : %s (connus : %s)" % (x, ", ".join(SCHEMES + list(RAW))))
         for a, b in pairs:
             if a == b or not (0 <= a < TEAMS and 0 <= b < TEAMS):
                 raise SystemExit("paire invalide : %d-%d (deux equipes differentes, 0..13)" % (a, b))
 
     url = args.db or DEFAULT_URL()
     if not os.path.exists(os.path.join(BASE, "code.pak")):
-        raise SystemExit("build\\meta\\base manque : lancer d'abord mods\\build.ps1 -Out build\\meta\\base")
+        raise SystemExit("%s manque : lancer d'abord mods\\build.ps1 -Out %s" % (BASE, BASE))
     store = Store(url)  # crée les tables si besoin
     if args.import_diag:
         import_diag(store)

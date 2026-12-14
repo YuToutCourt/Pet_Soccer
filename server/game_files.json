@@ -10,7 +10,7 @@
   ],
   "current": {
     "Data/supers.scr": "54157ff9",
-    "Data/roles.scr": "53c91a65",
+    "Data/roles.scr": "a8aee877",
     "Data/difficulty.scr": "75268287",
     "Data/ai_params.scr": "9dc1844e",
     "Data/Animals_scr/AIFootballer.scr": "5a155c2b",
@@ -19,6 +19,9 @@
   "extra": {
     "Data/difficulty.scr": [
       "e6f9a4d0"
+    ],
+    "Data/roles.scr": [
+      "53c91a65"
     ]
   }
 }

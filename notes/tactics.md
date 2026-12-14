@@ -126,6 +126,26 @@
   Test du 2026-11-10 (match direct IA contre IA, 100 s) : aucune cible au-delà de la ligne ; un attaquant qui revient
   d'une action peut rester quelques secondes derrière, mais ne reçoit plus de passe.
 
+## Défense des centres de l'IA (`AITeam.DefendCross`, `CrossDefence` / `CrossZone` dans `roles.scr`, 2026-12-14)
+- Demande : le n° 1 en ligne (danielek, joueur 59) bat l'IA et les joueurs avec 2 pivots plantés au bord de la
+  surface (0,87-0,90) et un ailier large qui centre ; le pivot reprend de la tête (`A`, tir jusqu'à
+  `MaxShotByHeadDist` 1200 du but). L'utilisateur ne veut **pas** affaiblir la tête, seulement que l'IA défende mieux.
+- Jeu d'origine : sur un ballon libre, le joueur actif (le plus proche du point de chute, `FindNearest`) n'y part
+  qu'après `FreeBallInteria` (tiré entre 0,2 s et la valeur du niveau), et l'aide (`CheckHelpBallAttack`) seulement
+  une fois le ballon retombé.
+- Mod (équipes IA seulement, jeu en cours) : passe **lobée** (`Ball.m_bLastLobbed`) de l'adversaire, pas un tir, qui
+  retombe à moins de `CrossZone` (0,3) de notre but : le joueur actif et le deuxième plus proche du point de chute y
+  partent tout de suite. Le premier sous un ballon haut le dégage de la tête (`ActionReceiveBall`, inchangé).
+- Sans effet en ligne entre humains (les deux équipes sont dirigées) ; `CrossDefence(0)` revient au jeu d'origine.
+- Mesure : `meta_run.py --dir build\cross[2] --raw DANIELEK=<sa tactique> --tactics 11-3,11-5,11-0,11-10
+  --schemes-a DANIELEK --schemes-b ORIGINE` (bases `pet_soccer_cross` sans, `pet_soccer_cross2` avec). Trace
+  `[mod] stats : tete de ...` (défenseur le plus proche, gardien) dans `crash.log` à chaque tête tirée.
+- Résultats du 2026-12-14 (niveau 7, Robots avec la tactique de danielek contre Dino, Girafe, Ours, Tortue en ORIGINE,
+  24 matchs sans / 23 avec) : buts de la tête de l'équipe « danielek » 39 → 18 (1,6 → 0,8 par match), tirs de la
+  tête 86 → 52, conversion des têtes 45 % → 35 % ; bilan de l'IA en ORIGINE 10 V / 4 N / 10 D → 17 V / 3 N / 3 D.
+  Contrôle ORIGINE contre ORIGINE (18 + 18 matchs) : 4,89 buts par match des deux côtés, passes et récupérations
+  identiques : le jeu normal ne change pas. Pas encore validé en jeu par l'utilisateur.
+
 ## Déplacements sans ballon : démarquage, appels, une-deux, passe dans la course (`ModMovement`)
 Demande du 2026-11-11 (« passes en profondeur, se démarquer »). Choix de l'utilisateur : passe en profondeur **automatique
 sur S** (pas de nouvelle touche), pour **les deux équipes**, réglée **par le rôle**.

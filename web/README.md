@@ -1,7 +1,7 @@
 # Site Pet Soccer Online
 
 Présentation du mod, lien de téléchargement (dernière Release GitHub) et statistiques des matchs en ligne :
-classement Elo, matchs, détail d'un match, profil joueur, méta. Next.js 16 (App Router, Cache Components),
+classement Elo, matchs, détail d'un match, profil joueur, face-à-face entre deux joueurs, méta. Next.js 16 (App Router, Cache Components),
 Tailwind CSS 4, Recharts. Lit la base Postgres du serveur de jeu en **lecture seule**.
 
 ## En local
@@ -25,6 +25,10 @@ Service `web` de `docker-compose.yml` : image construite depuis ce dossier (`out
 ## Repères
 
 - `lib/queries.ts` : toutes les requêtes SQL ; `lib/game.ts` : équipes, joueurs, rangs, formats.
+- Face-à-face : `app/[lang]/h2h/[a]/[b]` (`getHeadToHead`), ouvert depuis la section « Adversaires » du profil
+  (`getOpponents`) ou « Comparer avec… » (`PlayerSearch compareWith`). Pas indexé (`robots: noindex`).
+- Têtes : `match_events.head` (NULL avant la 3.1) ; profil (« Buts de la tête »), fil du match, carte des tirs
+  (cercle blanc), face-à-face.
 - `lib/release.ts` : version, taille et téléchargements lus sur l'API GitHub (gardés 1 h en mémoire).
 - Chaque page affiche une coquille statique et ses données en streaming dans un `<Suspense>`, après `connection()`
   (obligatoire avec Cache Components).

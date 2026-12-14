@@ -10,10 +10,10 @@ import type { EventRow } from "@/lib/queries";
 import { useLang } from "@/lib/use-lang";
 
 const T = dict(
-  { map: "Carte des tirs", shown: "Issues affichées", hide: "Cacher", show: "Afficher" },
+  { map: "Carte des tirs", shown: "Issues affichées", hide: "Cacher", show: "Afficher", head: "de la tête" },
   {
-    en: { map: "Shot map", shown: "Outcomes shown", hide: "Hide", show: "Show" },
-    pl: { map: "Mapa strzałów", shown: "Widoczne wyniki strzałów", hide: "Ukryj", show: "Pokaż" },
+    en: { map: "Shot map", shown: "Outcomes shown", hide: "Hide", show: "Show", head: "header" },
+    pl: { map: "Mapa strzałów", shown: "Widoczne wyniki strzałów", hide: "Ukryj", show: "Pokaż", head: "główką" },
   },
 );
 
@@ -42,8 +42,8 @@ export function ShotPitch({ shots, animal, id }: { shots: EventRow[]; animal: nu
       <PitchFrame label={t.map} id={id}>
         <rect width={W} height={H} fill="rgba(0,0,0,0.2)" />
         {visible.map((s) => (
-          <circle key={s.seq} cx={s.pos_depth! * W} cy={s.pos_lateral! * H} r={s.result === "goal" ? 2.3 : 1.8} fill={SHOT_RESULTS[s.result ?? ""]?.color ?? "#fff"} stroke="#0b1a0f" strokeWidth="0.4">
-            <title>{`${s.minute}' ${footballerName(animal, s.number)} : ${labels[s.result ?? ""] ?? s.result}`}</title>
+          <circle key={s.seq} cx={s.pos_depth! * W} cy={s.pos_lateral! * H} r={s.result === "goal" ? 2.3 : 1.8} fill={SHOT_RESULTS[s.result ?? ""]?.color ?? "#fff"} stroke={s.head ? "#ffffff" : "#0b1a0f"} strokeWidth={s.head ? 0.7 : 0.4}>
+            <title>{`${s.minute}' ${footballerName(animal, s.number)} : ${labels[s.result ?? ""] ?? s.result}${s.head ? ` (${t.head})` : ""}`}</title>
           </circle>
         ))}
       </PitchFrame>
@@ -66,6 +66,12 @@ export function ShotPitch({ shots, animal, id }: { shots: EventRow[]; animal: nu
             </button>
           );
         })}
+        {shots.some((s) => s.head) && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 font-bold text-ink-dim">
+            <i className="inline-block size-2.5 rounded-full" style={{ boxShadow: "inset 0 0 0 1.5px #ffffff" }} />
+            {t.head} ({shots.filter((s) => s.head).length})
+          </span>
+        )}
       </div>
     </div>
   );

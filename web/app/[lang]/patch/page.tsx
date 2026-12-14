@@ -7,6 +7,7 @@ import { dict, INTL, type Lang } from "@/lib/i18n";
 import { pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { PatchV3, V3_META_DESC } from "./v3";
+import { PatchV31 } from "./v31";
 
 // Stats avant / après (mods/data/Data/team_stats.scr). Ordre : Force, Précision, Réflexe.
 type Stats = [number, number, number];
@@ -1140,7 +1141,10 @@ export default async function Page() {
   const t = T[lang];
   return (
     <div className="space-y-14">
-      <PatchV3 lang={lang} />
+      <PatchV31 lang={lang} />
+      <div className="border-t border-white/10 pt-10">
+        <PatchV3 lang={lang} />
+      </div>
       <div className="border-t border-white/10 pt-10">
         <PatchDec lang={lang} t={DEC[lang]} nov={t} title={t.title} />
       </div>

@@ -169,6 +169,8 @@ CREATE TABLE IF NOT EXISTS match_events (
     PRIMARY KEY (match_id, seq)
 );
 CREATE INDEX IF NOT EXISTS match_events_kind ON match_events (kind);
+-- but ou tir de la tête (protocol.GOAL_HEAD / SHOT_HEAD) ; NULL : match d'avant la 3.1, on ne sait pas
+ALTER TABLE match_events ADD COLUMN IF NOT EXISTS head boolean;
 
 -- Temps de balle détaillé d'une équipe (matchs méta seulement : ModMeta.DiagPossession, mods/meta/meta_run.py).
 -- Secondes de match, jeu en cours (état 0) seulement.

@@ -2,6 +2,7 @@
 
 // Recherche de joueur avec menu déroulant : les pseudos proposés arrivent pendant la frappe (/api/players).
 // Entrée sans suggestion choisie : le formulaire part vers /classement?q=… (qui ouvre le profil s'il n'y a qu'un joueur).
+// compareWith : mode « comparer avec… » du profil, le joueur choisi ouvre le face-à-face /h2h/<compareWith>/<choisi>.
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Search } from "lucide-react";
@@ -22,6 +23,8 @@ const T = dict(
     found: "Joueurs trouvés",
     unranked: "pas encore classé",
     matches: { one: "match", other: "matchs" } as PluralForms,
+    compare: "Comparer avec…",
+    compareLabel: "Face-à-face avec un autre joueur",
   },
   {
     en: {
@@ -33,6 +36,8 @@ const T = dict(
       found: "Players found",
       unranked: "not ranked yet",
       matches: { one: "match", other: "matches" } as PluralForms,
+      compare: "Compare with…",
+      compareLabel: "Head-to-head with another player",
     },
     pl: {
       placeholder: "Gracz…",
@@ -43,11 +48,13 @@ const T = dict(
       found: "Znalezieni gracze",
       unranked: "jeszcze bez rankingu",
       matches: { one: "mecz", few: "mecze", many: "meczów", other: "meczu" },
+      compare: "Porównaj z…",
+      compareLabel: "Bezpośrednie starcia z innym graczem",
     },
   },
 );
 
-export default function PlayerSearch({ variant = "header", defaultValue = "", rank = null, solo = false }: { variant?: "header" | "filter"; defaultValue?: string; rank?: string | null; solo?: boolean }) {
+export default function PlayerSearch({ variant = "header", defaultValue = "", rank = null, solo = false, compareWith }: { variant?: "header" | "filter"; defaultValue?: string; rank?: string | null; solo?: boolean; compareWith?: number }) {
   const router = useRouter();
   const lang = useLang();
   const t = T[lang];
@@ -67,7 +74,7 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
       fetch(`/api/players?q=${encodeURIComponent(text)}`, { signal: ctrl.signal })
         .then((r) => (r.ok ? r.json() : []))
         .then((rows: PlayerHit[]) => {
-          setHits(rows);
+          setHits(compareWith != null ? rows.filter((r) => r.id !== compareWith) : rows);
           setActive(-1);
         })
         .catch(() => {});
@@ -76,7 +83,7 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [q]);
+  }, [q, compareWith]);
 
   // clic ailleurs : le menu se ferme
   useEffect(() => {
@@ -94,7 +101,7 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
       setQ("");
       setHits([]);
     }
-    router.push(href(lang, `/player/${h.id}`));
+    router.push(href(lang, compareWith != null ? `/h2h/${compareWith}/${h.id}` : `/player/${h.id}`));
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -116,8 +123,15 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
   };
 
   const header = variant === "header";
+  const compare = compareWith != null;
+  // en mode comparaison, Entrée sans choix prend la première suggestion (pas de page de recherche)
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (!compare) return;
+    e.preventDefault();
+    if (hits.length) go(hits[active >= 0 ? active : 0]);
+  };
   return (
-    <form ref={box} action={href(lang, "/classement")} method="get" role="search" className={header ? "relative" : "relative flex flex-1 gap-2 sm:max-w-md"}>
+    <form ref={box} action={href(lang, "/classement")} method="get" role="search" onSubmit={onSubmit} className={header ? "relative" : "relative flex flex-1 gap-2 sm:max-w-md"}>
       {header && <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />}
       {rank && <input type="hidden" name="rang" value={rank} />}
       {solo && <input type="hidden" name="mode" value="solo" />}
@@ -138,15 +152,15 @@ export default function PlayerSearch({ variant = "header", defaultValue = "", ra
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={shown && active >= 0 ? `${listId}-${active}` : undefined}
-        placeholder={header ? t.placeholder : t.filterPlaceholder}
-        aria-label={header ? t.label : t.filterLabel}
+        placeholder={compare ? t.compare : header ? t.placeholder : t.filterPlaceholder}
+        aria-label={compare ? t.compareLabel : header ? t.label : t.filterLabel}
         className={
           header
             ? "h-9 w-36 rounded-full border border-line bg-black/30 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted transition-[width] focus:w-48 focus:border-gold-300 focus:outline-none sm:w-40 sm:focus:w-52"
             : "h-10 min-w-0 flex-1 rounded-full border border-line bg-black/30 px-4 text-sm placeholder:text-ink-muted focus:border-gold-300 focus:outline-none"
         }
       />
-      {!header && <button type="submit" className="btn-pill h-10 px-5 text-base">{t.filter}</button>}
+      {!header && !compare && <button type="submit" className="btn-pill h-10 px-5 text-base">{t.filter}</button>}
       {shown && (
         <ul
           id={listId}

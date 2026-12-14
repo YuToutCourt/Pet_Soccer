@@ -348,10 +348,10 @@ def make_state(ready=False, host=False, animal=0, clothes=0, tactic="", level=0,
 # latéral : octets), puis pour l'équipe de l'hôte et celle de l'invité :
 #   tirs (short), possession % (octet), passes réussies, passes, récupérations, arrêts, supers (shorts),
 #   types de supers (int, bit n = super n), plus gros retard (octet) ;
-#   buts : n (octet), puis n x (minute, joueur (signé, -1 inconnu), drapeaux (1 = csc)) ; pour un csc, le joueur
-#     est de l'autre équipe ;
+#   buts : n (octet), puis n x (minute, joueur (signé, -1 inconnu), drapeaux (GOAL_OWN = csc, GOAL_HEAD = de la
+#     tête)) ; pour un csc, le joueur est de l'autre équipe ;
 #   supers : n, puis n x (minute, type) ;
-#   tirs : n, puis n x (minute, joueur (signé), profondeur, latéral (0..255), issue SHOT_*) ;
+#   tirs : n, puis n x (minute, joueur (signé), profondeur, latéral (0..255), issue SHOT_* | SHOT_HEAD si de la tête) ;
 #   joueurs : n, puis n x (place dans la liste Team<Animal>Players (0 = gardien), place de la tactique (signé, -1 ;
 #     mod v13, jeu d'origine : SLOT_ORIGIN + place par points d'apparition, + SLOT_ORIGIN_ATT pour un attaquant),
 #     buts, tirs, passes, passes réussies, récupérations (octets), distance en m (short non signé),
@@ -361,6 +361,9 @@ def make_state(ready=False, host=False, animal=0, clothes=0, tactic="", level=0,
 MS_GOLDEN = 1
 SHOT_MISSED, SHOT_GOAL, SHOT_SAVED, SHOT_BLOCKED = range(4)
 SHOT_RESULTS = ("missed", "goal", "saved", "blocked")
+SHOT_HEAD = 0x80  # bit de l'issue d'un tir : tir de la tête (ModStats, depuis la 3.1 ; un ancien jeu ne le met jamais)
+GOAL_OWN = 1
+GOAL_HEAD = 2
 _MS_HEAD = struct.Struct(">iBBB")
 _MS_TEAM = struct.Struct(">hBhhhhhiB")
 _MS_PLAYER = struct.Struct(">BbBBBBBHBB")
@@ -407,7 +410,8 @@ def _read_stats(data):
         for _ in range(n):
             minute, number, gflags = struct.unpack_from(">BbB", data, off)
             off += 3
-            t["goals"].append(dict(minute=minute, number=number, own_goal=bool(gflags & 1)))
+            t["goals"].append(dict(minute=minute, number=number, own_goal=bool(gflags & GOAL_OWN),
+                                   head=bool(gflags & GOAL_HEAD)))
         n = data[off]
         off += 1
         if off + 2 * n > len(data):
@@ -420,8 +424,10 @@ def _read_stats(data):
         for _ in range(n):
             minute, number, depth, lateral, result = struct.unpack_from(">BbBBB", data, off)
             off += 5
+            head = bool(result & SHOT_HEAD)
+            result &= ~SHOT_HEAD & 0xFF
             t["shot_events"].append(dict(minute=minute, number=number, depth=depth / 255.0, lateral=lateral / 255.0,
-                                   result=SHOT_RESULTS[result] if result < len(SHOT_RESULTS) else "missed"))
+                                   result=SHOT_RESULTS[result] if result < len(SHOT_RESULTS) else "missed", head=head))
         n = data[off]
         off += 1
         t["players"] = []
@@ -453,14 +459,15 @@ def make_match_stats(match_id, teams, golden_goal=False, heat_size=(12, 8)):
                              t["supers"], t["super_types"], t["max_deficit"])
         out.append(len(t["goals"]))
         for g in t["goals"]:
-            out += struct.pack(">BbB", g["minute"], g["number"], 1 if g["own_goal"] else 0)
+            out += struct.pack(">BbB", g["minute"], g["number"],
+                               (GOAL_OWN if g["own_goal"] else 0) | (GOAL_HEAD if g.get("head") else 0))
         out.append(len(t["super_events"]))
         for s in t["super_events"]:
             out += bytes([s["minute"], s["type"]])
         out.append(len(t["shot_events"]))
         for s in t["shot_events"]:
             out += struct.pack(">BbBBB", s["minute"], s["number"], round(s["depth"] * 255), round(s["lateral"] * 255),
-                               SHOT_RESULTS.index(s["result"]))
+                               SHOT_RESULTS.index(s["result"]) | (SHOT_HEAD if s.get("head") else 0))
         out.append(len(t["players"]))
         for p in t["players"]:
             slot = p["slot"]

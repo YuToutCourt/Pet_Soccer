@@ -346,15 +346,15 @@ class Store:
             for g in t["goals"]:
                 # un csc est compté pour l'équipe qui en profite ; le joueur est de l'autre équipe
                 events.append((g["minute"], side, "own_goal" if g["own_goal"] else "goal",
-                               g["number"] if g["number"] >= 0 else None, None, None, None, None))
+                               g["number"] if g["number"] >= 0 else None, None, None, None, None, g.get("head", False)))
             for s in t["super_events"]:
-                events.append((s["minute"], side, "super", None, s["type"], None, None, None))
+                events.append((s["minute"], side, "super", None, s["type"], None, None, None, None))
             for s in t["shot_events"]:
                 events.append((s["minute"], side, "shot", s["number"] if s["number"] >= 0 else None, None,
-                               s["depth"], s["lateral"], s["result"]))
+                               s["depth"], s["lateral"], s["result"], s.get("head", False)))
             for e in events:
-                c.execute("INSERT INTO match_events (match_id, seq, minute, side, kind, number, super_type, pos_depth, pos_lateral, result)"
-                          " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", (match_id, seq) + e)
+                c.execute("INSERT INTO match_events (match_id, seq, minute, side, kind, number, super_type, pos_depth, pos_lateral,"
+                          " result, head) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", (match_id, seq) + e)
                 seq += 1
 
     def write_status(self, online, queued, rooms, live):

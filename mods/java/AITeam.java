@@ -243,6 +243,39 @@ public class AITeam extends Team {
       return this.FindNearestExclude(null);
    }
 
+   // [mod] défense des centres (CrossDefence / CrossZone dans roles.scr), équipes IA seulement : quand une passe lobée de
+   // l'adversaire retombe près de notre but, le joueur actif (le plus proche du point de chute) y va sans le temps de
+   // réaction d'un ballon libre (FreeBallInteria), et le deuxième plus proche y va aussi tout de suite au lieu
+   // d'attendre que le ballon soit retombé (CheckHelpBallAttack). Celui qui arrive le premier sous un ballon haut le
+   // dégage de la tête (ActionReceiveBall) ; la tête elle-même ne change pas.
+   private void DefendCross(AIFootBaller cActiveFB) {
+      Ball cBall = GameField.m_cBall;
+      if (super.m_bUserControled
+         || !AIMatch.IsMatchState(0)
+         || !ModTactics.IsCrossDefenceOn()
+         || this.IsPrevOwner()
+         || !cBall.m_bLastLobbed
+         || cBall.IsShooted()
+         || cBall.IsDestReached()
+         || ModTactics.Depth(super.m_nSide, GameField.GetDestPos()) > ModTactics.m_fCrossZone) {
+         return;
+      }
+
+      this.GoToCross(cActiveFB);
+      AIFootBaller cHelp = this.FindNearestExclude(cActiveFB);
+      if (cHelp != null && cHelp != this.m_cHelpBallAttacker) {
+         this.SetHelpBallAttacker(cHelp);
+      }
+
+      this.GoToCross(cHelp);
+   }
+
+   private void GoToCross(AIFootBaller cFB) {
+      if (cFB != null && !cFB.IsGoalKeeper() && !cFB.HasBall() && !cFB.Busy() && !(cFB.HasGoal(3) && cFB.GoalUnreached())) {
+         this.m_cAISystem.RequestEvent(cFB, 2, GameField.GetDestPos());
+      }
+   }
+
    void FixOrder() {
       this.UpdateOrderOnStart(super.m_nSide);
       int nSize = super.m_vFootBallers.size();
@@ -625,6 +658,8 @@ public class AITeam extends Team {
             if (cNearest != null && cActiveFB != cNearest && (cActiveFB == null || !cActiveFB.IsPassDest()) && super.m_cStrategy.CanBeChangeNearest(cNearest)) {
                cActiveFB = (AIFootBaller)this.SetActive(cNearest);
             }
+
+            this.DefendCross(cActiveFB); // [mod] centre adverse : deux défenseurs au point de chute tout de suite
 
             if (GameField.m_cBall.IsDestReached()) {
                if (cActiveFB != null && !cActiveFB.HasFocus()) {

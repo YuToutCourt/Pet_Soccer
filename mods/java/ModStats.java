@@ -105,6 +105,7 @@ class ModStats {
       float m_fLateral;
       int m_nResult = _SHOT_MISSED;
       boolean m_bSuper; // super tir : ne recharge pas la jauge SUPER
+      boolean m_bHead; // tir de la tête
    }
 
    static class Goal {
@@ -112,6 +113,7 @@ class ModStats {
       int m_nAnimal = -1; // équipe du buteur (pour son nom)
       int m_nNumber = -1; // place dans la liste des joueurs (GetListIndex)
       boolean m_bOwnGoal = false;
+      boolean m_bHead = false; // dernière frappe = une tête
    }
 
    static class Record {
@@ -133,6 +135,7 @@ class ModStats {
    private static Shot m_cSavedShot = null; // tir du dernier arrêt : redevient un but si l'arrêt est annulé
    private static float m_fKickDepth = 0.0F; // position de m_cLastKicker quand il a frappé (but sans tir compté)
    private static float m_fKickLateral = 0.5F;
+   private static boolean m_bKickHead = false; // la dernière frappe de m_cLastKicker était une tête
    private static float m_fLastSample = -1.0F;
    private static boolean m_bSampleGap = true; // jeu arrêté depuis le dernier relevé : la distance repart de là
 
@@ -211,6 +214,11 @@ class ModStats {
          s.m_fDepth = ModTactics.Clamp(ModTactics.Depth(cFB.m_nTeam, v), 0.0F, 1.0F);
          s.m_fLateral = ModTactics.LateralOf(v);
          s.m_bSuper = GameField.m_cBall.IsSuperShot();
+         // le gardien est prévenu après la frappe (DefenceRequest différé) : on reprend la tête notée à la frappe
+         s.m_bHead = m_cLastKicker == cFB && m_bKickHead;
+         if (s.m_bHead) {
+            LogHeader(cFB, s);
+         }
          TeamStats t = Get(cFB.m_cTeam);
          if (t.m_vShots.size() < _MAX_SHOTS) {
             t.m_vShots.addElement(s);
@@ -220,6 +228,27 @@ class ModStats {
       }
    }
 
+   // [mod] diagnostic des têtes (défense des centres) : défenseur de champ le plus proche du tireur et gardien
+   private static void LogHeader(AIFootBaller cFB, Shot s) {
+      AITeam cOpp = cFB.GetOppTeam();
+      float fNear = -1.0F;
+      float fGK = -1.0F;
+
+      for (int i = 0; i < cOpp.m_vFootBallers.size(); i++) {
+         AIFootBaller f = (AIFootBaller)cOpp.m_vFootBallers.elementAt(i);
+         float d = f.GetDistanceTo(cFB.GetPosition());
+         if (f.IsGoalKeeper()) {
+            fGK = d;
+         } else if (fNear < 0.0F || d < fNear) {
+            fNear = d;
+         }
+      }
+
+      GameObject.CrashLog("[mod] stats : tete de " + cFB.m_cTeam.m_sName + " n" + cFB.m_nNumberInTeam + " a "
+         + Math.round(s.m_fDepth * 100.0F) + "/" + Math.round(s.m_fLateral * 100.0F) + ", defenseur le plus proche "
+         + Math.round(fNear) + ", gardien " + Math.round(fGK) + "\n");
+   }
+
    // Ball.KickTo / KickToLob : dernier joueur à avoir frappé le ballon (le buteur en cas de but)
    static void OnKick(AIFootBaller cFB) {
       if (cFB != null && !GameField.m_cBall.IsReplaying()) {
@@ -227,6 +256,7 @@ class ModStats {
          Vector v = cFB.GetPosition();
          m_fKickDepth = ModTactics.Clamp(ModTactics.Depth(cFB.m_nTeam, v), 0.0F, 1.0F);
          m_fKickLateral = ModTactics.LateralOf(v);
+         m_bKickHead = cFB.m_bHeadShot; // encore vrai pendant la frappe (remis à faux après)
       }
    }
 
@@ -337,6 +367,7 @@ class ModStats {
          g.m_nAnimal = m_cLastKicker.m_nAnimalType;
          g.m_nNumber = GetListIndex(m_cLastKicker);
          g.m_bOwnGoal = m_cLastKicker.m_cTeam != cScoring;
+         g.m_bHead = m_bKickHead;
          if (!g.m_bOwnGoal) {
             GetPlayer(m_cLastKicker).m_nGoals++;
          }
@@ -356,6 +387,7 @@ class ModStats {
          s.m_fDepth = m_fKickDepth;
          s.m_fLateral = m_fKickLateral;
          s.m_nResult = _SHOT_GOAL;
+         s.m_bHead = m_bKickHead;
          TeamStats t = Get(cScoring);
          if (t.m_vShots.size() < _MAX_SHOTS) {
             t.m_vShots.addElement(s);
@@ -365,7 +397,7 @@ class ModStats {
       TeamStats o = Get(cMatch.GetTeam(1 - nTeam));
       o.m_nMaxDeficit = Math.max(o.m_nMaxDeficit, Get(cScoring).m_vGoals.size() - o.m_vGoals.size());
       GameObject.CrashLog("[mod] stats : but de " + cScoring.m_sName + " (" + GetPlayerName(g.m_nAnimal, g.m_nNumber)
-         + (m_cLastKicker != null ? ", n" + m_cLastKicker.m_nNumberInTeam : "") + (g.m_bOwnGoal ? ", csc" : "") + ") a la " + g.m_nMinute + "e\n");
+         + (m_cLastKicker != null ? ", n" + m_cLastKicker.m_nNumberInTeam : "") + (g.m_bOwnGoal ? ", csc" : "") + (g.m_bHead ? ", tete" : "") + ") a la " + g.m_nMinute + "e\n");
       m_cLastSave = null;
       m_cShotTeam = null;
       m_cPasser = null;
@@ -510,7 +542,7 @@ class ModStats {
             Goal g = (Goal)t.m_vGoals.elementAt(i);
             b.put((byte)Clip(g.m_nMinute, 255));
             b.put((byte)Math.max(-1, Math.min(127, g.m_nNumber)));
-            b.put((byte)(g.m_bOwnGoal ? 1 : 0));
+            b.put((byte)((g.m_bOwnGoal ? 1 : 0) | (g.m_bHead ? 2 : 0))); // protocol.GOAL_OWN / GOAL_HEAD
          }
 
          n = t.m_vSupers.size();
@@ -532,7 +564,7 @@ class ModStats {
             b.put((byte)Math.max(-1, Math.min(127, s.m_nNumber)));
             b.put((byte)Clip(Math.round(s.m_fDepth * 255.0F), 255));
             b.put((byte)Clip(Math.round(s.m_fLateral * 255.0F), 255));
-            b.put((byte)s.m_nResult);
+            b.put((byte)(s.m_nResult | (s.m_bHead ? 0x80 : 0))); // protocol.SHOT_HEAD
          }
 
          java.util.Vector vPlayers = StatsPlayers(cTeam);

@@ -7,13 +7,14 @@ import { Suspense } from "react";
 import BarList from "@/components/BarList";
 import EloChart from "@/components/charts/EloChart";
 import ResultDonut from "@/components/charts/ResultDonut";
-import { Delta, Empty, PageSkeleton, RankBadge, ResultTag, SectionTitle, SoloRank, StatTile, TeamLogo } from "@/components/ui";
+import PlayerSearch from "@/components/PlayerSearch";
+import { Delta, Empty, PageSkeleton, RankBadge, ResultTag, SectionTitle, SoloRank, StatTile, TeamLogo, WLBar } from "@/components/ui";
 import { GoalMap, ZoneTable } from "@/components/Pitch";
 import { fmtAgo, fmtDate, KINDS, nextTier, nowSec, pct, SCHEMES, STREAK_MIN, team, tierOf } from "@/lib/game";
 import { dict, href } from "@/lib/i18n";
 import { DESC, pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
-import { COMEBACK_MIN, findPlayerByName, getPlayer, getPlayerName, getPlayerShots, SHOT_D, SHOT_L } from "@/lib/queries";
+import { COMEBACK_MIN, findPlayerByName, getOpponents, getPlayer, getPlayerHeaders, getPlayerName, getPlayerShots, SHOT_D, SHOT_L } from "@/lib/queries";
 
 const T = dict(
   {
@@ -51,6 +52,12 @@ const T = dict(
     shotsSub: (total: number) => `${total} tirs, tous matchs en ligne confondus (il attaque vers la droite). Plus la zone est vive, plus il y tire ou y marque.`,
     heat: ["D'où il tire", "D'où il marque"],
     noShot: "Aucun tir enregistré.",
+    head: "Buts de la tête",
+    headTip: (n: number, known: number) => `${n} buts de la tête sur ${known} (enregistré depuis la 3.1)`,
+    opponents: "Adversaires",
+    opponentsSub: "Les joueurs qu'il a le plus affrontés, tous modes",
+    h2h: "Face-à-face",
+    noOpponent: "Aucun adversaire avec un compte.",
   },
   {
     en: {
@@ -87,6 +94,12 @@ const T = dict(
       shotsSub: (total) => `${total} shots across all online matches (attacking to the right). The brighter the area, the more shots or goals from there.`,
       heat: ["Where they shoot from", "Where they score from"],
       noShot: "No shots recorded.",
+      head: "Headed goals",
+      headTip: (n, known) => `${n} headed goals out of ${known} (recorded since 3.1)`,
+      opponents: "Opponents",
+      opponentsSub: "The players they have faced the most, all modes",
+      h2h: "Head-to-head",
+      noOpponent: "No opponent with an account.",
     },
     pl: {
       meta: "Profil",
@@ -122,6 +135,12 @@ const T = dict(
       shotsSub: (total) => `Strzały: ${total}, ze wszystkich meczów online (atak w prawo). Im jaśniejsza strefa, tym więcej strzałów lub goli z niej.`,
       heat: ["Skąd strzela", "Skąd strzela gole"],
       noShot: "Brak zapisanych strzałów.",
+      head: "Gole głową",
+      headTip: (n, known) => `Gole głową: ${n} z ${known} (zapisywane od 3.1)`,
+      opponents: "Rywale",
+      opponentsSub: "Gracze, z którymi grał najczęściej, wszystkie tryby",
+      h2h: "Bezpośrednie starcia",
+      noOpponent: "Brak rywali z kontem.",
     },
   },
 );
@@ -161,7 +180,7 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
   const data = await getPlayer(Number(raw));
   if (!data) notFound();
   const { p, matches, rankPos, totalPlayers, history, teams, schemes, averages, form, bestStreak, comebacks, forfeits } = data;
-  const shotMap = await getPlayerShots(p.id);
+  const [shotMap, opponents, headers] = await Promise.all([getPlayerShots(p.id), getOpponents(p.id), getPlayerHeaders(p.id)]);
   const shotTotal = shotMap.zones.reduce((a, z) => a + z.shots, 0);
   const tier = tierOf(p.elo, lang);
   const r = tier.rank;
@@ -266,6 +285,14 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
               <Avg label={t.avg[3]} v={pct(averages.passes_ok, averages.passes)} digits={0} unit=" %" />
               <Avg label={t.avg[4]} v={averages.recoveries} digits={1} />
               <Avg label={t.avg[5]} v={averages.max_goals} digits={0} />
+              {headers.known > 0 && (
+                <>
+                  <dt className="text-ink-muted" title={t.headTip(headers.head, headers.known)}>{t.head}</dt>
+                  <dd className="text-right font-extrabold tabular" title={t.headTip(headers.head, headers.known)}>
+                    {headers.head} <span className="text-xs text-ink-muted">({pct(headers.head, headers.known)} %)</span>
+                  </dd>
+                </>
+              )}
             </dl>
           )}
         </section>
@@ -306,6 +333,31 @@ async function Profile({ params }: { params: PageProps<"/[lang]/player/[key]">["
           )}
         </section>
       </div>
+
+      <section className="card p-5">
+        <SectionTitle sub={t.opponentsSub} right={<div className="w-56"><PlayerSearch variant="filter" compareWith={p.id} /></div>}>{t.opponents}</SectionTitle>
+        {opponents.length === 0 ? (
+          <Empty>{t.noOpponent}</Empty>
+        ) : (
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {opponents.map((o) => (
+              <li key={o.id}>
+                <Link
+                  href={href(lang, `/h2h/${p.id}/${o.id}`)}
+                  title={t.h2h}
+                  className="flex items-center gap-3 rounded-2xl border border-line bg-black/20 px-4 py-2.5 transition hover:border-gold-300"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-bold"><Tagged name={o.name} tag={o.tag} /></span>
+                    <span className="block text-xs text-ink-muted">{t.h2h} · {fmtAgo(o.last, now, lang)}</span>
+                  </span>
+                  <WLBar w={o.w} d={o.d} l={o.l} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="card p-5">
         <SectionTitle>{t.latest}</SectionTitle>

@@ -27,6 +27,7 @@ const T = dict(
     noFeed: "Aucun but ni super.",
     goal: "But",
     og: "csc",
+    header: "tête",
     scheme: "Schéma",
     unknownScheme: "tactique inconnue",
     sideNote: (name: string) => <>Les terrains ci-dessous sont vus du côté de <b className="text-ink">{name}</b> : son but est à gauche, elle attaque vers la droite.</>,
@@ -66,6 +67,7 @@ const T = dict(
       noFeed: "No goals or supers.",
       goal: "Goal",
       og: "o.g.",
+      header: "header",
       scheme: "Formation",
       unknownScheme: "unknown tactic",
       sideNote: (name) => <>The pitches below are seen from <b className="text-ink">{name}</b>&apos;s side: their goal is on the left, they attack to the right.</>,
@@ -104,6 +106,7 @@ const T = dict(
       noFeed: "Brak goli i superów.",
       goal: "Gol",
       og: "sam.",
+      header: "główką",
       scheme: "Ustawienie",
       unknownScheme: "nieznana taktyka",
       sideNote: (name) => <>Poniższe boiska pokazano od strony drużyny <b className="text-ink">{name}</b>: jej bramka jest po lewej, atakuje w prawo.</>,
@@ -225,7 +228,7 @@ async function MatchDetail({ params }: { params: PageProps<"/[lang]/match/[id]">
                     const superImg = e.kind === "super" && e.super_type != null
                       ? <Image src={`/img/supers/super_${e.super_type}.png`} alt={`Super ${e.super_type}`} width={48} height={19} className="inline-block" unoptimized />
                       : null;
-                    const label = e.kind === "goal" ? `⚽ ${e.who ?? t.goal}` : e.kind === "own_goal" ? `⚽ ${e.who} (${t.og})` : superImg ?? `⚡ Super ${e.super_type ?? ""}`;
+                    const label = e.kind === "goal" ? `⚽ ${e.who ?? t.goal}${e.head ? ` (${t.header})` : ""}` : e.kind === "own_goal" ? `⚽ ${e.who} (${t.og})` : superImg ?? `⚡ Super ${e.super_type ?? ""}`;
                     const goal = e.kind !== "super";
                     return (
                       <li key={e.seq} className="relative grid grid-cols-[1fr_3rem_1fr] items-center gap-2 text-sm">

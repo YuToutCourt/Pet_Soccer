@@ -117,6 +117,7 @@ export interface EventRow {
   pos_depth: number | null;
   pos_lateral: number | null;
   result: string | null;
+  head: boolean | null; // but ou tir de la tête ; null avant la 3.1 (pas enregistré)
 }
 
 // --- requêtes ---
@@ -895,4 +896,166 @@ export async function getLiveMatch(key: string): Promise<LiveRow | null> {
   } catch {
     return null;
   }
+}
+
+// --- Face-à-face entre deux joueurs (page /h2h/a/b) et adversaires d'un joueur (profil) ---
+
+export interface H2HPlayer {
+  id: number;
+  name: string;
+  tag: string | null;
+  elo: number;
+  peak: number;
+  games: number;
+  solo_elo: number | null;
+  solo_games: number;
+}
+
+/** Bilan et moyennes d'un joueur dans les matchs contre l'autre. */
+export interface H2HSide {
+  n: number; // tous les matchs, forfaits compris
+  w: number;
+  d: number;
+  l: number;
+  ranked: number;
+  rw: number;
+  rd: number;
+  rl: number;
+  elo: number; // Elo gagné (ou perdu) contre l'autre, en classé
+  goals: number; // buts marqués, tous les matchs
+  played: number; // matchs allés au bout avec statistiques (moyennes ci-dessous)
+  avg_goals: number | null;
+  shots: number | null;
+  possession: number | null;
+  passes_ok: number | null;
+  passes: number | null;
+  recoveries: number | null;
+  saves: number | null;
+  supers: number | null;
+  head_goals: number; // buts de la tête (matchs où la tête est enregistrée : depuis la 3.1)
+  head_known: number; // buts dont on sait s'ils sont de la tête
+  biggest: number | null; // plus large victoire (écart)
+  biggest_id: number | null;
+}
+
+export interface H2HCount { key: string; n: number; w: number; d: number }
+
+export async function getHeadToHead(a: number, b: number) {
+  const sql = db();
+  const players = await sql<H2HPlayer[]>`
+    SELECT id, name, tag, elo, peak, games, solo_elo, solo_games FROM players WHERE id IN (${a}, ${b})`;
+  const pa = players.find((p) => p.id === a);
+  const pb = players.find((p) => p.id === b);
+  if (!pa || !pb) return null;
+  // matchs entre les deux : les lignes match_players de chacun dans ces matchs
+  const pair = sql`
+    SELECT me.*, m.rated, m.outcome, m.played_at, o.goals AS opp_goals
+    FROM match_players me
+    JOIN match_players o ON o.match_id = me.match_id AND o.side <> me.side
+    JOIN matches m ON m.id = me.match_id
+    WHERE me.player_id = ${a} AND o.player_id = ${b}
+       OR me.player_id = ${b} AND o.player_id = ${a}`;
+  const [matches, sides, heads, teams, schemes] = await Promise.all([
+    sql<MatchRow[]>`${matchSelect()}
+      WHERE h.player_id = ${a} AND gu.player_id = ${b} OR h.player_id = ${b} AND gu.player_id = ${a}
+      ORDER BY m.played_at DESC LIMIT 60`,
+    sql<(Omit<H2HSide, "head_goals" | "head_known"> & { player_id: number })[]>`
+      SELECT x.player_id, count(*)::int AS n,
+             sum((x.result = 'W')::int)::int AS w, sum((x.result = 'D')::int)::int AS d, sum((x.result = 'L')::int)::int AS l,
+             count(*) FILTER (WHERE x.rated)::int AS ranked,
+             count(*) FILTER (WHERE x.rated AND x.result = 'W')::int AS rw,
+             count(*) FILTER (WHERE x.rated AND x.result = 'D')::int AS rd,
+             count(*) FILTER (WHERE x.rated AND x.result = 'L')::int AS rl,
+             coalesce(sum(x.delta) FILTER (WHERE x.rated), 0)::int AS elo,
+             coalesce(sum(x.goals), 0)::int AS goals,
+             count(*) FILTER (WHERE x.outcome = 'played' AND x.shots IS NOT NULL)::int AS played,
+             avg(x.goals) FILTER (WHERE x.outcome = 'played' AND x.shots IS NOT NULL)::float8 AS avg_goals,
+             avg(x.shots) FILTER (WHERE x.outcome = 'played')::float8 AS shots,
+             avg(x.possession) FILTER (WHERE x.outcome = 'played')::float8 AS possession,
+             sum(x.passes_ok) FILTER (WHERE x.outcome = 'played')::int AS passes_ok,
+             sum(x.passes) FILTER (WHERE x.outcome = 'played')::int AS passes,
+             avg(x.recoveries) FILTER (WHERE x.outcome = 'played')::float8 AS recoveries,
+             avg(x.saves) FILTER (WHERE x.outcome = 'played')::float8 AS saves,
+             avg(x.supers) FILTER (WHERE x.outcome = 'played')::float8 AS supers,
+             max(x.goals - x.opp_goals) FILTER (WHERE x.outcome = 'played' AND x.goals > x.opp_goals)::int AS biggest,
+             (array_agg(x.match_id ORDER BY x.goals - x.opp_goals DESC, x.played_at DESC)
+                FILTER (WHERE x.outcome = 'played' AND x.goals > x.opp_goals))[1] AS biggest_id
+      FROM (${pair}) x GROUP BY x.player_id`,
+    sql<{ player_id: number; head_goals: number; head_known: number }[]>`
+      SELECT x.player_id, count(*) FILTER (WHERE e.head)::int AS head_goals, count(e.head)::int AS head_known
+      FROM (${pair}) x JOIN match_events e ON e.match_id = x.match_id AND e.side = x.side AND e.kind = 'goal'
+      GROUP BY x.player_id`,
+    sql<(H2HCount & { player_id: number })[]>`
+      SELECT x.player_id, x.animal::text AS key, count(*)::int AS n,
+             sum((x.result = 'W')::int)::int AS w, sum((x.result = 'D')::int)::int AS d
+      FROM (${pair}) x WHERE x.animal IS NOT NULL AND x.outcome = 'played'
+      GROUP BY x.player_id, x.animal ORDER BY n DESC`,
+    sql<(H2HCount & { player_id: number })[]>`
+      SELECT x.player_id, x.scheme AS key, count(*)::int AS n,
+             sum((x.result = 'W')::int)::int AS w, sum((x.result = 'D')::int)::int AS d
+      FROM (${pair}) x WHERE x.scheme IS NOT NULL AND x.outcome = 'played'
+      GROUP BY x.player_id, x.scheme ORDER BY n DESC`,
+  ]);
+  const empty: H2HSide = {
+    n: 0, w: 0, d: 0, l: 0, ranked: 0, rw: 0, rd: 0, rl: 0, elo: 0, goals: 0, played: 0, avg_goals: null, shots: null,
+    possession: null, passes_ok: null, passes: null, recoveries: null, saves: null, supers: null, head_goals: 0,
+    head_known: 0, biggest: null, biggest_id: null,
+  };
+  const side = (id: number): H2HSide => {
+    const s = sides.find((r) => r.player_id === id);
+    const h = heads.find((r) => r.player_id === id);
+    return { ...empty, ...s, head_goals: h?.head_goals ?? 0, head_known: h?.head_known ?? 0 };
+  };
+  // tirs de chacun contre l'autre (cartes)
+  const shotsOf = (me: number, opp: number) =>
+    shotMap(sql`AND m.outcome = 'played'
+      AND EXISTS (SELECT 1 FROM match_players s WHERE s.match_id = e.match_id AND s.side = e.side AND s.player_id = ${me})
+      AND EXISTS (SELECT 1 FROM match_players o WHERE o.match_id = e.match_id AND o.side <> e.side AND o.player_id = ${opp})`);
+  const [shotsA, shotsB] = await Promise.all([shotsOf(a, b), shotsOf(b, a)]);
+  const pick = (rows: (H2HCount & { player_id: number })[], id: number): H2HCount[] =>
+    rows.filter((r) => r.player_id === id).map(({ key, n, w, d }) => ({ key, n, w, d }));
+  return {
+    a: pa, b: pb, matches,
+    sideA: side(a), sideB: side(b),
+    teamsA: pick(teams, a), teamsB: pick(teams, b),
+    schemesA: pick(schemes, a), schemesB: pick(schemes, b),
+    shotsA, shotsB,
+  };
+}
+
+export interface OpponentRow {
+  id: number;
+  name: string;
+  tag: string | null;
+  n: number;
+  w: number;
+  d: number;
+  l: number;
+  last: number;
+}
+
+/** Adversaires d'un joueur (avec un compte), du plus affronté au moins affronté. */
+export async function getOpponents(id: number, limit = 8): Promise<OpponentRow[]> {
+  const sql = db();
+  return sql<OpponentRow[]>`
+    SELECT o.player_id AS id, p.name, p.tag, count(*)::int AS n,
+           sum((me.result = 'W')::int)::int AS w, sum((me.result = 'D')::int)::int AS d, sum((me.result = 'L')::int)::int AS l,
+           extract(epoch FROM max(m.played_at))::float8 AS last
+    FROM match_players me
+    JOIN match_players o ON o.match_id = me.match_id AND o.side <> me.side
+    JOIN matches m ON m.id = me.match_id
+    JOIN players p ON p.id = o.player_id
+    WHERE me.player_id = ${id} AND o.player_id IS NOT NULL AND o.player_id <> ${id}
+    GROUP BY o.player_id, p.name, p.tag
+    ORDER BY n DESC, last DESC LIMIT ${limit}`;
+}
+
+/** Buts de la tête d'un joueur (profil) : parmi les buts dont on sait s'ils sont de la tête (depuis la 3.1). */
+export async function getPlayerHeaders(id: number): Promise<{ head: number; known: number }> {
+  const sql = db();
+  const [r] = await sql<{ head: number; known: number }[]>`
+    SELECT count(*) FILTER (WHERE e.head)::int AS head, count(e.head)::int AS known
+    FROM match_events e JOIN match_players mp ON mp.match_id = e.match_id AND mp.side = e.side
+    WHERE mp.player_id = ${id} AND e.kind = 'goal'`;
+  return r;
 }

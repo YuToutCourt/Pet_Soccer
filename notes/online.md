@@ -458,7 +458,7 @@ Tout match en ligne (partie classée, ligue entre amis, salon privé) est enregi
 | `matches` | type (`ranked`, `private`, `league`), classé ou non, issue (`played`, `forfeit` + côté), score, stade, durée de mi-temps, but en or, durée réelle |
 | `match_players` | un côté (0 = hôte) : compte, nom, équipe, tenue, résultat W/D/L, Elo avant/après, **tactique** (schéma, 6 rôles, placements des 4 situations, ligne brute), stats d'équipe, heatmaps |
 | `match_footballers` | les 7 joueurs : place dans `Team<Animal>Players` (0 = gardien), place et rôle dans la tactique, buts, csc, tirs, passes, récupérations, distance, position moyenne |
-| `match_events` | fil du match : buts, csc, supers (minute, type), tirs (minute, tireur, position, issue) |
+| `match_events` | fil du match : buts, csc, supers (minute, type), tirs (minute, tireur, position, issue) ; `head` = but ou tir de la tête (3.1 : drapeau `GOAL_HEAD` des buts, bit `SHOT_HEAD` 0x80 de l'issue d'un tir ; NULL avant). Un serveur d'avant la 3.1 lirait un tir de la tête comme « à côté » : mettre le serveur à jour avant les jeux |
 | `live_matches` | matchs en cours pour la page « En direct » du site (mod v13, `PKT_MATCH_LIVE` toutes les 10 s depuis le jeu de l'hôte), réécrite toutes les 3 s ; un match fini y reste 5 min avec son numéro dans `matches` |
 | `leagues`, `server_status` | ligues en ligne ; état du serveur (joueurs connectés, en file, matchs en cours), réécrit toutes les 10 s |
 
