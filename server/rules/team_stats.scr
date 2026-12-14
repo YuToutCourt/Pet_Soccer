@@ -102,12 +102,12 @@ Team("Elephant",   114,     88,       83)    // +19    le plus fort, lent, pire 
 
 // Reflexe du gardien (3.0, 1re estimation a mesurer en serie 4) : range a l'envers de la largeur du modele
 //      Animal       Gardien   largeur / hauteur du modele
-Keeper("Giraffe",     70)   //  90 / 147
-Keeper("Dino",        78)   // 100 / 105
-Keeper("Gorilla",     85)   // 110 / 72.5
-Keeper("Bull",        85)   // 101 / 85
+Keeper("Giraffe",     82)   //  90 / 147   (70 -> 82 le 2026-12-14, trop de buts en ligne)
+Keeper("Dino",        86)   // 100 / 105   (78 -> 86 le 2026-12-14)
+Keeper("Gorilla",     90)   // 110 / 72.5  (85 -> 90 le 2026-12-14)
+Keeper("Bull",        90)   // 101 / 85    (85 -> 90 le 2026-12-14)
 Keeper("Bear",        94)   // 59.5 / 100
-Keeper("Panda",       88)   // 59.5 / 100
+Keeper("Panda",       94)   // 59.5 / 100  (88 -> 94 le 2026-12-14, comme l Ours)
 Keeper("Lion",       100)   //  62 / 88
 Keeper("Chicken",     97)   //  60 / 76   (103 -> 97 le 2026-12-14)
 Keeper("Panther",    100)   //  60 / 74
@@ -117,4 +117,4 @@ Keeper("Turtle",     119)   //  51 / 77.4
 Keeper("Shark",      117)   //  48 / 84
 Keeper("Robo",       125)   //  45 / 57
 Keeper("Penguin",    121)   //  52 / 66   (3.0)
-Keeper("Elephant",    72)   // 108 / 92   (3.0 ; 65 -> 72 le 2026-12-14)
+Keeper("Elephant",    82)   // 108 / 92   (3.0 ; 65 -> 72 -> 82 le 2026-12-14)

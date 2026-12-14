@@ -36,7 +36,7 @@ export const TEAM_STATS: Record<number, TeamStats> = {
 };
 /** Réflexe du gardien (Keeper(...) dans team_stats.scr, depuis la 3.0). 90 = neutre. */
 export const KEEPER_STATS: Record<number, number> = {
-  0: 94, 1: 85, 2: 97, 3: 78, 4: 103, 5: 70, 6: 85, 7: 100, 8: 100, 9: 117, 10: 119, 11: 125, 12: 88, 13: 101, 14: 121, 15: 72,
+  0: 94, 1: 90, 2: 97, 3: 86, 4: 103, 5: 82, 6: 90, 7: 100, 8: 100, 9: 117, 10: 119, 11: 125, 12: 94, 13: 101, 14: 121, 15: 82,
 };
 export const TEAM_STAT_LABELS: Record<Lang, [string, string, string]> = {
   fr: ["Force", "Précision", "Réflexe"],
