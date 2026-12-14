@@ -145,3 +145,12 @@ def test_meta(lang):
 def test_meta_empty_all_kinds():
     e = embeds.meta(BARE, "fr", [dict(animal=1, n=2, w=1, d=0)], None)
     assert e.description == T["fr"]["meta_empty"]
+
+
+def test_cup_match_named_in_every_language():
+    """Match de tournoi (3.0) : le type est traduit, pas affiché tel quel (« cup »)."""
+    for lang, word in (("fr", "Tournoi"), ("en", "Tournament"), ("pl", "Turniej")):
+        m = dict(copy.deepcopy(MATCH), kind="cup")
+        text = text_of(embeds.match(LOOK, lang, m))
+        assert word in text and "cup" not in text.split()
+    assert embeds.meta(BARE, "en", META, "cup").description.startswith("Team score in tournament")

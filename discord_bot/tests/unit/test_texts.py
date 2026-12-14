@@ -26,7 +26,7 @@ def test_lang_of_discord_locale():
 
 
 def test_teams_and_footballers():
-    assert sorted(texts.TEAMS) == list(range(14))
+    assert sorted(texts.TEAMS) == list(range(16))  # Pingouin et Éléphant depuis la 3.0
     assert texts.team_name(12) == "Real Pandrid" and texts.team_name(99) == "?"
     assert texts.team_color(7) == 0xE74C3C and texts.team_color(None) == 0x5865F2
     assert texts.footballer(7, 0) == "Pupet" and texts.footballer(7, 9) == "?" and texts.footballer(None, 1) == "?"
