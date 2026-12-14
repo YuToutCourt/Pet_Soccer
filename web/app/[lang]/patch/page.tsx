@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Crosshair, Equal, Hand, Maximize2, Shield, Swords, 
 import { SectionTitle, TeamLogo } from "@/components/ui";
 import { team, TEAM_STATS } from "@/lib/game";
 import { dict, INTL, type Lang } from "@/lib/i18n";
+import { pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { PatchV3, V3_META_DESC } from "./v3";
 
@@ -661,7 +662,7 @@ type Texts = (typeof T)["fr"];
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  return { title: T[lang].metaTitle, description: V3_META_DESC[lang] };
+  return pageMeta(lang, "/patch", { title: T[lang].metaTitle, description: V3_META_DESC[lang] });
 }
 
 const decimal = (lang: Lang, n: number) => n.toLocaleString(INTL[lang], { maximumFractionDigits: 1 });

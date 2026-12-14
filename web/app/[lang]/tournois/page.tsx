@@ -9,6 +9,7 @@ import { Empty, PageSkeleton } from "@/components/ui";
 import { fmtAgo, nowSec } from "@/lib/game";
 import { count, dict, href, type PluralForms } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
+import { DESC, pageMeta } from "@/lib/seo";
 import { getCups } from "@/lib/queries";
 
 const T = dict(
@@ -38,7 +39,8 @@ const T = dict(
 );
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: CT[await getLang()].title };
+  const lang = await getLang();
+  return pageMeta(lang, "/tournois", { title: CT[lang].title, description: DESC[lang].tournois });
 }
 
 export default async function Page() {

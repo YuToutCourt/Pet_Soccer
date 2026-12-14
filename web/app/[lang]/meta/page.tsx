@@ -10,6 +10,7 @@ import Link from "next/link";
 import { GoalMap, ZoneTable } from "@/components/Pitch";
 import { footballerName, parseKind, pct, ROLES, SCHEMES, score, SUPERS, team } from "@/lib/game";
 import { count, dict, href, type PluralForms } from "@/lib/i18n";
+import { DESC, pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { getMeta, getShotMap, SHOT_D, SHOT_L, SUPER_GOAL_S } from "@/lib/queries";
 
@@ -116,7 +117,8 @@ const T = dict(
 );
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: T[await getLang()].title };
+  const lang = await getLang();
+  return pageMeta(lang, "/meta", { title: T[lang].title, description: DESC[lang].meta });
 }
 
 export default async function Page({ searchParams }: PageProps<"/[lang]/meta">) {

@@ -9,6 +9,7 @@ import { Empty, PageSkeleton, RankBadge, SoloRank, TeamLogo, TeamTag, WLBar } fr
 import PlayerSearch from "@/components/PlayerSearch";
 import { fmtAgo, nowSec, rankName, RANKS, score, STREAK_MIN, tierOf, type Rank } from "@/lib/game";
 import { count, dict, href as langHref, type Lang, type PluralForms } from "@/lib/i18n";
+import { DESC, pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { getLeaderboard, getRankCounts, type LeaderRow } from "@/lib/queries";
 
@@ -95,7 +96,8 @@ function isSolo(sp: Record<string, string | string[] | undefined>) {
 
 // titre fixe : lire searchParams ici empêcherait le prérendu de la page (Cache Components)
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: T[await getLang()].title };
+  const lang = await getLang();
+  return pageMeta(lang, "/classement", { title: T[lang].title, description: DESC[lang].classement });
 }
 
 export default async function Page({ searchParams }: PageProps<"/[lang]/classement">) {

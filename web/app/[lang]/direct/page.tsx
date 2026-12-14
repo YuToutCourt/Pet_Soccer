@@ -6,6 +6,7 @@ import AutoRefresh from "@/components/AutoRefresh";
 import { LiveCard } from "@/components/Live";
 import { Empty, PageSkeleton } from "@/components/ui";
 import { dict, href } from "@/lib/i18n";
+import { DESC, pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { getLiveMatches } from "@/lib/queries";
 
@@ -42,7 +43,8 @@ const T = dict(
 );
 
 export async function generateMetadata(): Promise<Metadata> {
-  return { title: T[await getLang()].title };
+  const lang = await getLang();
+  return pageMeta(lang, "/direct", { title: T[lang].title, description: DESC[lang].direct });
 }
 
 export default async function Page() {

@@ -10,6 +10,7 @@ import { actionColor, actionText, liveActions, LiveBadge } from "@/components/Li
 import { Empty, PageSkeleton, RankBadge, SectionTitle, TeamLogo } from "@/components/ui";
 import { fmtAgo, fmtName, KINDS, nowSec, team } from "@/lib/game";
 import { count, dict, href, type Lang, type PluralForms } from "@/lib/i18n";
+import { pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
 import { getLiveMatch } from "@/lib/queries";
 
@@ -87,8 +88,11 @@ const T = dict(
   },
 );
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: T[await getLang()].meta };
+export async function generateMetadata({ params }: PageProps<"/[lang]/direct/[key]">): Promise<Metadata> {
+  const lang = await getLang();
+  const { key } = await params;
+  // match éphémère : pas d'intérêt à l'indexer
+  return { ...pageMeta(lang, `/direct/${key}`, { title: T[lang].meta }), robots: { index: false, follow: true } };
 }
 
 export default function Page({ params }: PageProps<"/[lang]/direct/[key]">) {
