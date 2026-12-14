@@ -35,4 +35,4 @@ Sans `DISCORD_GUILD_ID`, les commandes sont globales et peuvent mettre jusqu'à 
 
 ## Textes
 
-Les équipes, rangs et textes du jeu sont recopiés de `web/lib/game.ts` dans `texts.py` : si tu modifies l'un des deux, modifie aussi l'autre.
+Les équipes, rangs et textes du jeu sont recopiés de `web/lib/game.ts` dans `texts.py` : si tu modifies l'un des deux, modifie aussi l'autre. Les tests (`python -m pytest tests/unit`, voir [notes/testing.md](../notes/testing.md)) vérifient qu'ils sont identiques.
