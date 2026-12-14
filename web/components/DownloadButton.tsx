@@ -1,64 +1,89 @@
-import { Download, Monitor, Terminal } from "lucide-react";
 import { connection } from "next/server";
 import { fmtDay } from "@/lib/game";
 import { count, dict, type Lang, type PluralForms } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { fmtSize, getRelease, RELEASES_URL } from "@/lib/release";
-import { LINUX_FILE_URL, SETUP_URL } from "@/lib/download";
+import { LINUX_FILE_URL } from "@/lib/download";
 
 const T = dict(
   {
-    download: "Télécharger le mod",
+    windows: "Windows",
+    linux: "Linux",
+    windowsHint: "Installateur du mod (il faut avoir le jeu)",
+    linuxHint: "Script install.sh : trouve ou télécharge le jeu, applique le mod, lance avec Proton ou wine",
+    linuxRun: "Linux : lance bash install.sh dans un terminal",
     version: (v: string) => `Version ${v}`,
     of: (d: string) => `du ${d}`,
     downloads: { one: "téléchargement", other: "téléchargements" } as PluralForms,
     latest: "Dernière version sur GitHub",
     notes: "notes de version",
-    others: "Installateur complet :",
-    windows: "Windows",
-    linux: "Linux",
-    linuxHint: "Le script télécharge le jeu puis applique le mod",
   },
   {
     en: {
-      download: "Download the mod",
+      windows: "Windows",
+      linux: "Linux",
+      windowsHint: "Mod installer (you need the game)",
+      linuxHint: "install.sh script: finds or downloads the game, applies the mod, runs it with Proton or wine",
+      linuxRun: "Linux: run bash install.sh in a terminal",
       version: (v) => `Version ${v}`,
       of: (d) => `from ${d}`,
       downloads: { one: "download", other: "downloads" } as PluralForms,
       latest: "Latest version on GitHub",
       notes: "release notes",
-      others: "Full installer:",
-      windows: "Windows",
-      linux: "Linux",
-      linuxHint: "The script downloads the game and applies the mod",
     },
     pl: {
-      download: "Pobierz moda",
+      windows: "Windows",
+      linux: "Linux",
+      windowsHint: "Instalator moda (potrzebna jest gra)",
+      linuxHint: "Skrypt install.sh: znajdzie lub pobierze grę, zainstaluje moda, uruchomi przez Proton lub wine",
+      linuxRun: "Linux: uruchom bash install.sh w terminalu",
       version: (v) => `Wersja ${v}`,
       of: (d) => `z ${d}`,
       downloads: { one: "pobranie", few: "pobrania", many: "pobrań", other: "pobrania" },
       latest: "Najnowsza wersja na GitHubie",
       notes: "informacje o wydaniu",
-      others: "Pełny instalator:",
-      windows: "Windows",
-      linux: "Linux",
-      linuxHint: "Skrypt pobierze grę i zainstaluje moda",
     },
   },
 );
 
+const OS_LOGO = { windows: "/img/windows_logo.png", linux: "/img/linux_logo.webp" } as const;
+
+/** Une pilule dorée par système : logo + nom. */
+function OsButton({ os, href, label, hint }: { os: keyof typeof OS_LOGO; href: string; label: string; hint: string }) {
+  return (
+    <a href={href} title={hint} className="btn-pill h-16 px-8 text-2xl">
+      <img
+        src={OS_LOGO[os]}
+        alt=""
+        width={28}
+        height={28}
+        className="relative size-7 object-contain drop-shadow-[0_1px_0_rgba(255,255,255,0.45)]"
+      />
+      {label}
+    </a>
+  );
+}
+
+function Buttons({ lang, windowsUrl }: { lang: Lang; windowsUrl: string }) {
+  const t = T[lang];
+  return (
+    <div className="flex flex-wrap gap-3">
+      <OsButton os="windows" href={windowsUrl} label={t.windows} hint={t.windowsHint} />
+      <OsButton os="linux" href={LINUX_FILE_URL} label={t.linux} hint={t.linuxHint} />
+    </div>
+  );
+}
+
 export function DownloadButtonFallback({ lang }: { lang: Lang }) {
   return (
     <div className="flex flex-col items-start gap-2">
-      <a href={RELEASES_URL} className="btn-pill h-16 px-9 text-2xl">
-        <Download className="size-6" strokeWidth={3} aria-hidden /> {T[lang].download}
-      </a>
+      <Buttons lang={lang} windowsUrl={RELEASES_URL} />
       <span className="h-4" />
     </div>
   );
 }
 
-/** Gros bouton de téléchargement : dernière Release GitHub (version, date, taille, téléchargements). */
+/** Téléchargement : Windows (installeur du VPS, sinon dernière Release GitHub) ou Linux (install.sh). */
 export default async function DownloadButton() {
   await connection();
   const lang = await getLang();
@@ -72,9 +97,7 @@ export default async function DownloadButton() {
   ].filter(Boolean);
   return (
     <div className="flex flex-col items-start gap-2">
-      <a href={r.downloadUrl} className="btn-pill h-16 px-9 text-2xl">
-        <Download className="size-6" strokeWidth={3} aria-hidden /> {t.download}
-      </a>
+      <Buttons lang={lang} windowsUrl={r.downloadUrl} />
       <span className="text-xs font-semibold text-ink-dim">
         {details.length ? details.join(" · ") : t.latest}
         {" · "}
@@ -82,22 +105,7 @@ export default async function DownloadButton() {
           {t.notes}
         </a>
       </span>
-      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-ink-dim">
-        <span>{t.others}</span>
-        <a
-          href={SETUP_URL}
-          className="inline-flex items-center gap-1 underline decoration-line-strong underline-offset-2 hover:text-gold-300"
-        >
-          <Monitor className="size-4" strokeWidth={3} aria-hidden /> {t.windows}
-        </a>
-        <a
-          href={LINUX_FILE_URL}
-          title={t.linuxHint}
-          className="inline-flex items-center gap-1 underline decoration-line-strong underline-offset-2 hover:text-gold-300"
-        >
-          <Terminal className="size-4" strokeWidth={3} aria-hidden /> {t.linux}
-        </a>
-      </div>
+      <span className="text-xs font-semibold text-ink-dim">{t.linuxRun}</span>
     </div>
   );
 }

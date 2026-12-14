@@ -240,7 +240,7 @@ download() {  # download <url> <destination>
             | awk 'tolower($1)=="content-length:"{v=$2} END{print v+0}')
 
     if [ "$TTY" != 1 ]; then
-        note "téléchargement du mod…"
+        note "téléchargement…"
         curl -fL -sS -o "$dest" "$url" || return 1
         ok "mod téléchargé ($(human "$(stat -c%s "$dest" 2>/dev/null || echo 0)"))"
         return 0
@@ -629,6 +629,13 @@ for n in z.namelist():
 PY
 }
 
+# outils utilisés pour appliquer le mod : vérifiés avant de toucher au jeu
+missing=""
+for tool in python3 zip unzip; do
+    command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"
+done
+[ -z "$missing" ] || die "programmes manquants :$missing (exemple : sudo dnf install$missing, ou sudo apt install$missing)"
+
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -673,7 +680,10 @@ if [ ! -f "$BACKUP/code.pak" ]; then
     cp -a "$GAME/code.pak" "$GAME/code_inf.pak" "$BACKUP/"
     note "originaux gardés dans mod_backup/"
 fi
-: > "$LIST"
+# fichiers posés par une version précédente du mod : ce ne sont pas des originaux,
+# ils ne doivent pas finir dans mod_backup (même règle que $known dans install.ps1)
+KNOWN="$WORK/known.txt"
+if [ -f "$LIST" ]; then cp "$LIST" "$KNOWN"; else : > "$KNOWN"; fi
 
 # --- 5. classes dans code.pak ----------------------------------------------------
 cp -a "$BACKUP/code.pak" "$GAME/code.pak"
@@ -696,7 +706,7 @@ section "Classes" "$n_cls ajoutées  $(glyph dot)  code.pak $(unzip -Z1 "$GAME/c
 # gardés dans mod_backup (sinon --uninstall les supprimerait au lieu de les rendre).
 while IFS= read -r rel; do
     t="$GAME/$rel"; s="$BACKUP/$rel"
-    if [ -e "$t" ] && [ ! -e "$s" ]; then
+    if [ -e "$t" ] && [ ! -e "$s" ] && ! grep -Fxq -- "$rel" "$KNOWN"; then
         mkdir -p "$(dirname "$s")"
         cp -a "$t" "$s"
     fi
@@ -705,7 +715,8 @@ done < <(cd "$PKG/data" && find . -type f -printf '%P\n')
 # data/ contient Data/ et dinput.dll : on le pose à la racine du jeu
 cp -a "$PKG/data/." "$GAME/"
 n_data=$(cd "$PKG/data" && find . -type f | wc -l)
-(cd "$PKG/data" && find . -type f -printf '%P\n') >> "$LIST"
+# la liste garde aussi les fichiers des versions précédentes, pour que --uninstall les retire
+{ cat "$KNOWN"; (cd "$PKG/data" && find . -type f -printf '%P\n'); } | awk 'NF' | LC_ALL=C sort -u > "$LIST"
 
 section "Données" "$n_data fichiers  $(glyph dot)  originaux écrasés sauvegardés"
 
