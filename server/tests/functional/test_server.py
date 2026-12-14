@@ -232,7 +232,7 @@ def test_ranked(port):
     check("chacun voit le nom et l'Elo de l'autre", info_a["peer_name"] == b.shown and info_a["peer_elo"] == 400)
     check("on n'entre pas dans une partie classée avec son code",
           c.ask(P.PKT_JOIN, P.put_string(info_a["code"]))["join_error"] == P.JOIN_UNKNOWN)
-    check("compte à rebours de 90 s avant le départ forcé du match",
+    check("compte à rebours de 90 s avant le départ forcé du match (%s, %s)" % (info_a["countdown"], info_b["countdown"]),
           85 <= info_a["countdown"] <= 90 and 85 <= info_b["countdown"] <= 90)
     host, guest = (a, b) if info_a["role"] == P.ROLE_HOST else (b, a)
     # (quitter le salon avant le match : test_dodge)

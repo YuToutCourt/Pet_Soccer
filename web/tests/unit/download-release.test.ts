@@ -28,7 +28,15 @@ async function putSetup(bytes = 1234) {
   await fs.writeFile(path.join(dir, "downloads", "PetSoccerOnline-Setup.exe"), Buffer.alloc(bytes));
 }
 
-const settle = () => new Promise((r) => setTimeout(r, 50));
+/** Lignes du journal des téléchargements, une fois qu'il y en a n (les écritures se font en tâche de fond). */
+async function logLines(n: number): Promise<Record<string, string>[]> {
+  let lines: string[] = [];
+  await vi.waitFor(async () => {
+    lines = (await fs.readFile(path.join(dir, "data", "downloads.log"), "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
+    expect(lines).toHaveLength(n);
+  }, { timeout: 5000, interval: 25 });
+  return lines.map((l) => JSON.parse(l));
+}
 
 describe("installeur et compteur", () => {
   it("pas d'exe : null", async () => {
@@ -55,11 +63,10 @@ describe("installeur et compteur", () => {
     await putSetup();
     const { countDownload, getSetup } = await import("@/lib/download");
     for (let i = 0; i < 20; i++) countDownload({ ip: `10.0.0.${i}`, ua: "test", lang: "fr", referer: "" });
-    await settle();
-    expect((await getSetup())!.downloads).toBe(20);
-    const log = (await fs.readFile(path.join(dir, "data", "downloads.log"), "utf8")).trim().split("\n");
-    expect(log).toHaveLength(20);
-    expect(JSON.parse(log[0])).toMatchObject({ ip: "10.0.0.0", ua: "test", lang: "fr" });
+    // écritures en tâche de fond : on attend qu'elles soient toutes faites (une machine de CI peut être lente)
+    await vi.waitFor(async () => expect((await getSetup())!.downloads).toBe(20), { timeout: 5000, interval: 50 });
+    const log = await logLines(20);
+    expect(log[0]).toMatchObject({ ip: "10.0.0.0", ua: "test", lang: "fr" });
   });
 
   it("compteur illisible : repart de 0", async () => {
@@ -161,11 +168,10 @@ describe("route /api/download", () => {
     expect(res.headers.get("location")).toBe("/downloads/PetSoccerOnline-Setup.exe");
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect((await HEAD()).headers.get("location")).toBe("/downloads/PetSoccerOnline-Setup.exe");
-    await settle();
-    const [line] = (await fs.readFile(path.join(dir, "data", "downloads.log"), "utf8")).trim().split("\n");
-    expect(JSON.parse(line)).toMatchObject({ ip: "203.0.113.7", lang: "pl-PL", ua: "Firefox" });
+    const [line] = await logLines(1);
+    expect(line).toMatchObject({ ip: "203.0.113.7", lang: "pl-PL", ua: "Firefox" });
     const { getSetup } = await import("@/lib/download");
-    expect((await getSetup())!.downloads).toBe(1);
+    await vi.waitFor(async () => expect((await getSetup())!.downloads).toBe(1), { timeout: 5000, interval: 25 });
   });
 
   it("IP par X-Real-IP, sinon « ? »", async () => {
@@ -173,9 +179,7 @@ describe("route /api/download", () => {
     const { GET } = await import("@/app/api/download/route");
     await GET(new Request("http://site/api/download", { headers: { "x-real-ip": "198.51.100.2" } }));
     await GET(new Request("http://site/api/download"));
-    await settle();
-    const lines = (await fs.readFile(path.join(dir, "data", "downloads.log"), "utf8")).trim().split("\n").map((l) => JSON.parse(l));
-    expect(lines.map((l) => l.ip)).toEqual(["198.51.100.2", "?"]);
+    expect((await logLines(2)).map((l) => l.ip)).toEqual(["198.51.100.2", "?"]);
   });
 });
 
