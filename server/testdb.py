@@ -3,7 +3,7 @@
     python server\\testdb.py          # vide la base de test (la crée si besoin) et affiche son adresse
 
 Adresse : variable TEST_DATABASE_URL, sinon la base pet_soccer_test du Postgres de docker-compose.yml lancé sur ce
-PC (docker compose up -d postgres). Utilisé par test_server.py, test_store.py et mods\\online-test.ps1.
+PC (docker compose up -d postgres). Utilisé par les tests de server/tests et discord_bot/tests, et par mods\\online-test.ps1.
 """
 import os
 import sys

@@ -1,32 +1,33 @@
 """Test de la logique de la ligue en ligne (league.py), sans réseau.
 
-    python server\\test_league.py
+    cd server && python -m pytest tests/unit/test_league.py
 
 1. Une ligue à un humain doit donner, entier pour entier, la ligue solo du jeu (mods/java/ModLeague.java compilé
-   avec tools/jdk8, piloté par server/java/LeagueCheck.java). Sauté si le JDK n'est pas là.
+   avec tools/jdk8, ou le JDK trouvé dans JAVA_HOME ou le PATH, piloté par server/java/LeagueCheck.java). Sauté si
+   aucun JDK n'est là.
 2. Des milliers de ligues au hasard, de 0 à 14 humains, journées fermées par délai ou non : chaque équipe
    rencontre les autres une fois, les playoffs vont au bout, la sauvegarde se relit.
-Affiche « OK » pour chaque point vérifié et sort avec le code 1 au premier échec.
 """
 import json
 import os
 import random
 import shutil
 import subprocess
-import sys
 import tempfile
+
+import pytest
 
 import league as L
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+SERVER = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HERE = SERVER  # server/ : server/java/LeagueCheck.java
+ROOT = os.path.dirname(SERVER)
 JDK = os.path.join(ROOT, "tools", "jdk8", "bin")
 RATINGS = [91.5, 88.0, 93.25, 86.0, 90.0, 89.5, 92.0, 87.25, 90.75, 88.5, 94.0, 85.5, 91.0, 89.0, 90.5, 87.75]
 
 
 def fail(text):
-    print("ÉCHEC : " + text)
-    sys.exit(1)
+    pytest.fail(text)
 
 
 def ok(text):
@@ -34,18 +35,31 @@ def ok(text):
 
 
 def check(cond, text):
-    if not cond:
-        fail(text)
+    assert cond, text
+
+
+def find_jdk():
+    """(javac, java) : tools/jdk8 du dépôt s'il est là, sinon JAVA_HOME, sinon le PATH. None sans JDK."""
+    exe = ".exe" if os.name == "nt" else ""
+    dirs = [JDK]
+    if os.environ.get("JAVA_HOME"):
+        dirs.append(os.path.join(os.environ["JAVA_HOME"], "bin"))
+    for d in dirs:
+        javac, java = os.path.join(d, "javac" + exe), os.path.join(d, "java" + exe)
+        if os.path.exists(javac) and os.path.exists(java):
+            return javac, java
+    javac, java = shutil.which("javac"), shutil.which("java")
+    return (javac, java) if javac and java else None
 
 
 # ---------------------------------------------------------------- 1. même ligue que le jeu
 
 def java_runs(cases):
     """Lance LeagueCheck pour chaque cas ; renvoie la liste des sauvegardes (listes d'entiers) par cas, ou None."""
-    javac = os.path.join(JDK, "javac.exe" if os.name == "nt" else "javac")
-    java = os.path.join(JDK, "java.exe" if os.name == "nt" else "java")
-    if not os.path.exists(javac):
+    jdk = find_jdk()
+    if jdk is None:
         return None
+    javac, java = jdk
     out_dir = tempfile.mkdtemp(prefix="league_check_")
     try:
         subprocess.run([javac, "-nowarn", "-encoding", "UTF-8", "-d", out_dir,
@@ -93,8 +107,7 @@ def test_same_as_game():
                       rnd.choice([0.0, 2.0, 3.5]), rnd.randrange(n), ratings))
     java = java_runs(cases)
     if java is None:
-        print("--  JDK absent (tools\\jdk8) : comparaison avec ModLeague.java sautée")
-        return
+        pytest.skip("JDK absent (tools/jdk8, JAVA_HOME ou PATH) : comparaison avec ModLeague.java sautée")
     steps = 0
     for case, expected in zip(cases, java):
         got = python_run(*case)
@@ -294,16 +307,3 @@ def test_forfeit():
         close_day([(dan, "Dan")])
     check(lgs.by_player.get(4) is lg, "la ligue finit, Dan y est encore")
     ok("forfait déclaré par le créateur ; « passer » ne compte pas ; sauvegarde")
-
-
-def main():
-    test_forfeit()
-    test_waits_for_humans()
-    test_same_as_game()
-    test_random_leagues()
-    test_resume_mid_way()
-    print("Tout est bon.")
-
-
-if __name__ == "__main__":
-    main()

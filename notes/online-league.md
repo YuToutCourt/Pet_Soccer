@@ -39,7 +39,7 @@ rejoint, on choisit son équipe, on lance, on suit classement et tableau, on **j
 | `server\leagues.py` | Les ligues : commandes des joueurs, délais, ce que voit chacun, base SQLite (table `leagues`, une ligne JSON par ligue). |
 | `server\rooms.py` | `Lobby.league_play` : salon classé entre deux joueurs d'une ligue ; `settle` passe le score à la ligue. |
 | `server\protocol.py` | `PKT_LEAGUE` (24), `PKT_LEAGUE_INFO` (35), drapeau `INFO_LEAGUE` (4) du `PKT_INFO`. |
-| `server\test_league.py` | La logique seule (voir « Tests »). |
+| `server\tests\unit\test_league.py` | La logique seule (voir « Tests »). |
 | `server\java\LeagueCheck.java` | Pilote `ModLeague.java` pour comparer les deux. |
 
 ### Une journée
@@ -259,11 +259,11 @@ powershell -ExecutionPolicy Bypass -File mods\online-test.ps1 -League -Bot -Half
 ## Tests
 
 ```powershell
-python server\test_league.py   # logique : même ligue que ModLeague.java, 3000 ligues au hasard, reprise
-python server\test_server.py   # serveur par le réseau : 124 points, dont un scénario de ligue complet
+python -m pytest server\tests\unit\test_league.py          # logique : même ligue que ModLeague.java, 3000 ligues au hasard, reprise
+python -m pytest server\tests\functional\test_server.py   # serveur par le réseau, dont un scénario de ligue complet
 ```
 
-- `test_league.py` compile `ModLeague.java` + `LeagueCheck.java` avec `tools\jdk8` (sauté sans le JDK) et compare.
+- `test_league.py` compile `ModLeague.java` + `LeagueCheck.java` avec `tools\jdk8`, `JAVA_HOME` ou le `javac` du PATH (sauté sans JDK) et compare.
   Puis 3000 ligues de 2 à 14 équipes, de 0 à 14 humains, journées fermées au hasard, abandons : toutes vont au
   bout, chaque équipe rencontre les autres une fois, le tableau donne un champion, l'état se relit à l'identique.
 - `test_server.py`, « ligue en ligne » : création, entrée par le code, équipe prise, départ, délai dépassé,
@@ -285,4 +285,4 @@ déclaré par le créateur.
 - Seule la présence compte, pas le résultat : l'ami qui attend un absent (« jouer » cliqué) n'est pas compté absent.
 - Créateur absent : déclaré forfait comme les autres, un joueur restant devient créateur. Plus aucun joueur : la
   ligue est fermée (comme avec « quitter »).
-- Tests : `server\test_league.py` (`test_forfeit`, sans réseau) ; `test_server.py` vérifie le refus à un non-créateur.
+- Tests : `server\tests\unit\test_league.py` (`test_forfeit`, sans réseau) ; `test_server.py` vérifie le refus à un non-créateur.

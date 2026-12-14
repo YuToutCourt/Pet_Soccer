@@ -1,175 +1,31 @@
-"""Test du serveur sans le jeu : lance server.py sur un port libre et joue le rôle de plusieurs jeux.
+"""Test fonctionnel du serveur sans le jeu : lance server.py pour de vrai sur un port libre et joue le rôle de
+plusieurs jeux par le protocole réel (UDP, protocol.py).
 
-    python server\\test_server.py
+    cd server && python -m pytest tests/functional
 
-Il faut le Postgres de docker-compose.yml (docker compose up -d postgres) : les tests vident et remplissent la base
-pet_soccer_test (testdb.py, ou la variable TEST_DATABASE_URL), jamais celle des vrais joueurs.
+Il faut une base Postgres de test (TEST_DATABASE_URL, sinon pet_soccer_test du Postgres de docker-compose.yml) :
+elle est vidée au début, jamais celle des vrais joueurs (testdb.py).
 
-Affiche « OK » pour chaque point vérifié et sort avec le code 1 au premier échec.
+Chaque test lance son serveur avec les options de son marqueur server_args (fixture port, conftest.py). Les tests
+partagent la base et s'appuient sur les comptes et les matchs des précédents : ils se lancent ensemble, dans l'ordre
+du fichier (ancien script server/test_server.py).
 """
 import hashlib
-import json
-import os
-import random
-import socket
 import struct
-import subprocess
-import sys
 import time
-import types
 
 import psycopg
+import pytest
 
-import game_files
 import protocol as P
-import team_rules
 import rooms
 import store
-import testdb
+from helpers import CRCS, MOD_VERSION, TACTIC_A, Game, check, team_stats
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-MOD_VERSION = 4
-# empreintes des fichiers de règles d'un jeu honnête : celles que le serveur accepte (game_files.json)
-with open(game_files.JSON_FILE, encoding="utf-8") as f:
-    _current = json.load(f)["current"]
-CRCS = [int(_current[name], 16) for name in game_files.FILES]
-
-
-class Game:
-    """Un faux jeu : une socket UDP et un identifiant."""
-
-    def __init__(self, port, client_id, name, mod_version=MOD_VERSION, token=None, local=P.NO_ADDR, crcs=None):
-        self.server = ("127.0.0.1", port)
-        self.crcs = list(CRCS if crcs is None else crcs)  # empreintes des fichiers de règles (anti-triche)
-        self.local = local  # adresse que le jeu annonce pour son réseau local
-        self.client_id = client_id
-        self.name = name
-        self.mod_version = mod_version
-        self.token = token or "jeton%027d" % client_id  # le compte du joueur
-        self.seq = 0
-        self.secret = 0  # secret de session, donné par le serveur
-        self.new_socket()
-
-    @property
-    def shown(self):
-        """Nom montré aux autres : « pseudo#tag », tag = début de l'empreinte du jeton (store.Store._free_tag)."""
-        return "%s#%s" % (self.name, hashlib.sha256(self.token.encode("ascii")).hexdigest()[:store.TAG_MIN])
-
-    def new_socket(self):
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind(("127.0.0.1", 0))
-        self.sock.settimeout(1.0)
-
-    def recv(self, wanted):
-        """Prochain paquet du type demandé (les autres sont ignorés), ou None après 1 s."""
-        end = time.time() + 1.0
-        while time.time() < end:
-            try:
-                data, _ = self.sock.recvfrom(4096)
-            except (socket.timeout, ConnectionResetError):
-                return None
-            if P.read_head(data) == wanted:
-                return data
-        return None
-
-    def info(self, data):
-        """PKT_INFO décodé (le secret de session qu'il porte est gardé). Un refus (autre version, jeu inconnu) n'a
-        que son état."""
-        status = data[P.HEAD_SIZE + 4]
-        if status != P.STATUS_OK:
-            return dict(seq=struct.unpack_from(">i", data, P.HEAD_SIZE)[0], status=status, size=len(data))
-        info = P.read_info(data)
-        self.secret = info["secret"]
-        return info
-
-    def ask(self, ptype, body=b""):
-        """Envoie un paquet de salon et renvoie la réponse du serveur (PKT_INFO décodé)."""
-        self.seq += 1
-        self.sock.sendto(P.make_lobby(ptype, self.client_id, self.seq, body, self.secret), self.server)
-        while True:
-            data = self.recv(P.PKT_INFO)
-            if data is None:
-                return None
-            info = self.info(data)
-            if info["seq"] == self.seq:
-                return info
-
-    def hello(self, proto=P.LOBBY_PROTO):
-        self.seq += 1
-        self.sock.sendto(P.make_hello(self.client_id, self.seq, self.name, self.mod_version, self.token, proto, self.local,
-                                      self.secret, self.crcs), self.server)
-        data = self.recv(P.PKT_INFO)
-        return self.info(data) if data else None
-
-    def report(self, match_id, phase, score_host=0, score_guest=0, flags=0):
-        """Annonce où en est le match (PKT_MATCH) et renvoie la réponse du serveur."""
-        return self.ask(P.PKT_MATCH, P.make_match(match_id, phase, score_host, score_guest, flags))
-
-    def top(self):
-        self.seq += 1
-        self.sock.sendto(P.make_lobby(P.PKT_TOP, self.client_id, self.seq, secret=self.secret), self.server)
-        data = self.recv(P.PKT_RANKS)
-        return P.read_ranks(data) if data else None
-
-    def match(self, ptype, body):
-        self.sock.sendto(struct.pack(">IB", P.MAGIC, ptype) + body, self.server)
-
-    def league(self, cmd, known=0, **kw):
-        """Commande de ligue (PKT_LEAGUE) ; renvoie la réponse décodée (PKT_LEAGUE_INFO)."""
-        self.seq += 1
-        self.sock.sendto(P.make_league(self.client_id, self.seq, cmd, known, secret=self.secret, **kw), self.server)
-        while True:
-            data = self.recv(P.PKT_LEAGUE_INFO)
-            if data is None:
-                return None
-            info = P.read_league_info(data)
-            if info["seq"] == self.seq:
-                return info
-
-    def cup(self, cmd, **kw):
-        """Commande de tournoi (PKT_CUP) ; renvoie la réponse décodée (PKT_CUP_INFO)."""
-        self.seq += 1
-        self.sock.sendto(P.make_cup(self.client_id, self.seq, cmd, secret=self.secret, **kw), self.server)
-        while True:
-            data = self.recv(P.PKT_CUP_INFO)
-            if data is None:
-                return None
-            info = P.read_cup_info(data)
-            if info["seq"] == self.seq:
-                return info
-
-
-checks = 0
-
-
-def check(what, ok):
-    global checks
-    checks += 1
-    print(("OK    " if ok else "ECHEC ") + what)
-    if not ok:
-        raise SystemExit(1)
-
-
-def free_port():
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    return port
-
-
-def start_server(port, *args):
-    # tous les faux jeux viennent de 127.0.0.1 : sans limites par adresse IP, sauf pour les tests qui les essaient
-    proc = subprocess.Popen([sys.executable, os.path.join(HERE, "server.py"), "--host", "127.0.0.1", "--port", str(port),
-                             "--db", DB_URL, "--ip-rate", "0", "--ip-hello", "0", "--ip-sessions", "1000"]
-                            + list(args), stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
-    probe = Game(port, 999, "sonde", token="x")  # jeton refusé : la sonde n'a pas de compte
-    for _ in range(30):
-        if probe.hello() is not None:
-            return proc
-        time.sleep(0.1)
-    proc.kill()
-    raise SystemExit("le serveur ne répond pas")
+LEAGUE_ARGS = ["--league-code", "LIGA", "--league-minute", "0.05", "--league-grace", "0.1"]
+DB_URL = None  # base de test, donnée par la fixture functional_db (conftest.py)
+RULES_FILE = None  # fichier de stats propre à test_rules (il le change en cours de route), idem
+TEST_STATS = None  # son contenu d'origine (rules/team_stats.scr)
 
 
 def test_rooms(port):
@@ -265,6 +121,7 @@ def test_rooms(port):
     check("le code du salon fermé n'existe plus", b.ask(P.PKT_JOIN, P.put_string(code))["join_error"] == P.JOIN_UNKNOWN)
 
 
+@pytest.mark.server_args("--timeout", "2", "--code", "test")
 def test_timeout(port):
     a, b = Game(port, 11, "Alice"), Game(port, 12, "Bob")
     a.hello()
@@ -289,6 +146,7 @@ def test_timeout(port):
     check("le jeu fermé est oublié", c.ask(P.PKT_STATE, b"")["status"] == P.STATUS_UNKNOWN)
 
 
+@pytest.mark.server_args("--stale", "1.5")
 def test_stale(port):
     a, b, c = Game(port, 31, "Alice"), Game(port, 32, "Bob"), Game(port, 33, "Bob revenu")
     for g in (a, b, c):
@@ -305,6 +163,7 @@ def test_stale(port):
     check("l'hôte voit le nouvel invité", a.ask(P.PKT_STATE, b"")["peer_name"] == c.shown)
 
 
+@pytest.mark.server_args("--lag", "150", "--loss", "50")
 def test_lag(port):
     a, b = Game(port, 21, "Alice"), Game(port, 22, "Bob")
     a.hello()
@@ -351,80 +210,6 @@ def play(host, guest, match_id):
     host.recv(P.PKT_INPUT)
     host.match(P.PKT_SNAP, b"etat")
     guest.recv(P.PKT_SNAP)
-
-
-def test_dodge(port):
-    """Serveur lancé avec --ranked-wait 3 --ranked-grace 1.5 : compte à rebours et dodges."""
-    def same_room(x, y):
-        x.ask(P.PKT_QUEUE)
-        info = y.ask(P.PKT_QUEUE)
-        return info["code"] != "" and x.ask(P.PKT_STATE, b"")["code"] == info["code"]
-
-    dodger, other, third = Game(port, 1201, "Dodo"), Game(port, 1202, "Eve"), Game(port, 1203, "Fred")
-    for g in (dodger, other, third):
-        g.hello()
-    check("hors salon : pas de compte à rebours", dodger.ask(P.PKT_STATE, b"")["countdown"] == P.NO_COUNTDOWN)
-    check("salon classé formé", same_room(dodger, other))
-    info = dodger.ask(P.PKT_STATE, b"")
-    check("compte à rebours de 3 s (--ranked-wait 3)", 1 <= info["countdown"] <= 3)
-    info = dodger.ask(P.PKT_LEAVE)
-    check("dodge : celui qui part perd 5 Elo", info["code"] == "" and info["elo"] == 395 and info["games"] == 0
-          and info["notice"][1:] == (P.NOTICE_DODGED, -5, 1))
-    first_notice = info["notice"][0]
-    info = other.ask(P.PKT_STATE, b"")
-    check("... l'autre ne perd rien, il est prévenu et le salon ferme",
-          info["code"] == "" and info["elo"] == 400 and info["notice"][1] == P.NOTICE_PEER_DODGED
-          and info["notice"][0] == first_notice)
-    time.sleep(0.5)
-    info = other.ask(P.PKT_QUEUE)
-    check("... et il garde son temps d'attente dans la file (écart accepté %d > 100)" % info["queue_range"],
-          info["queued"] and info["queue_range"] > 100)
-    other.ask(P.PKT_LEAVE)
-
-    check("ils se retrouvent", same_room(dodger, other))
-    info = dodger.ask(P.PKT_LEAVE)
-    check("deuxième dodge d'affilée : 10 Elo", info["elo"] == 385 and info["notice"][1:] == (P.NOTICE_DODGED, -10, 2)
-          and info["notice"][0] != first_notice)
-    check("... et un troisième : 15", same_room(dodger, other) and dodger.ask(P.PKT_LEAVE)["notice"][1:] == (P.NOTICE_DODGED, -15, 3))
-
-    check("salon classé pour un match", same_room(dodger, other))
-    host, guest = (dodger, other) if dodger.ask(P.PKT_STATE, b"")["role"] == P.ROLE_HOST else (other, dodger)
-    play(host, guest, 1301)
-    check("match lancé : plus de compte à rebours", host.ask(P.PKT_STATE, b"")["countdown"] == P.NO_COUNTDOWN)
-    host.report(1301, P.MATCH_FINISHED, 1, 1)
-    guest.report(1301, P.MATCH_FINISHED, 1, 1)
-    elo = dodger.ask(P.PKT_LEAVE)["elo"]
-    check("quitter après le match : pas un dodge", dodger.ask(P.PKT_STATE, b"")["elo"] == elo)
-    check("de nouveau ensemble", same_room(dodger, other))
-    info = dodger.ask(P.PKT_LEAVE)
-    check("un match classé joué remet la série à zéro : 5 Elo", info["notice"][1:] == (P.NOTICE_DODGED, -5, 1)
-          and info["elo"] == elo - 5)
-    check("dodges enregistrés dans la base (4)", db_one(
-        "SELECT count(*), sum(delta), max(streak) FROM dodges d JOIN players p ON p.id = d.player_id WHERE p.name = 'Dodo'")
-          == (4, -35, 3))
-
-    # Le compte à rebours passe : Eve est prête, Fred ne se met jamais prêt
-    eve = other.ask(P.PKT_STATE, b"")["elo"]
-    check("salon classé entre Eve et Fred", same_room(other, third))
-    other.ask(P.PKT_STATE, P.make_state(ready=True, animal=3))
-    third.ask(P.PKT_STATE, P.make_state(ready=False, animal=5))
-    time.sleep(3.2)
-    info = third.ask(P.PKT_STATE, b"")
-    check("compte à rebours fini : 0, le salon attend encore que l'hôte lance", info["countdown"] == 0 and info["code"] != "")
-    time.sleep(2.8)
-    info = third.ask(P.PKT_STATE, b"")
-    check("match toujours pas lancé après le délai de grâce : salon fermé, dodge de Fred qui n'était pas prêt",
-          info["code"] == "" and info["elo"] == 395 and info["notice"][1:] == (P.NOTICE_DODGED, -5, 1))
-    info = other.ask(P.PKT_STATE, b"")
-    check("... pas d'Eve, qui l'était", info["code"] == "" and info["elo"] == eve and info["notice"][1] == P.NOTICE_PEER_DODGED)
-
-    check("salon classé entre Eve et Fred, tous deux prêts", same_room(other, third))
-    for g in (other, third):
-        g.ask(P.PKT_STATE, P.make_state(ready=True, animal=3))
-    time.sleep(6.0)  # le serveur regarde les salons une fois par seconde : fermé entre 4,5 et 5,5 s
-    info = third.ask(P.PKT_STATE, b"")
-    check("deux joueurs prêts mais match pas lancé (souci technique) : salon fermé sans dodge",
-          info["code"] == "" and info["elo"] == 395 and other.ask(P.PKT_STATE, b"")["elo"] == eve)
 
 
 def test_ranked(port):
@@ -520,6 +305,82 @@ def test_ranked(port):
 SAVED = {}
 
 
+@pytest.mark.server_args("--ranked-wait", "3", "--ranked-grace", "1.5")
+def test_dodge(port):
+    """Serveur lancé avec --ranked-wait 3 --ranked-grace 1.5 : compte à rebours et dodges."""
+    def same_room(x, y):
+        x.ask(P.PKT_QUEUE)
+        info = y.ask(P.PKT_QUEUE)
+        return info["code"] != "" and x.ask(P.PKT_STATE, b"")["code"] == info["code"]
+
+    dodger, other, third = Game(port, 1201, "Dodo"), Game(port, 1202, "Eve"), Game(port, 1203, "Fred")
+    for g in (dodger, other, third):
+        g.hello()
+    check("hors salon : pas de compte à rebours", dodger.ask(P.PKT_STATE, b"")["countdown"] == P.NO_COUNTDOWN)
+    check("salon classé formé", same_room(dodger, other))
+    info = dodger.ask(P.PKT_STATE, b"")
+    check("compte à rebours de 3 s (--ranked-wait 3)", 1 <= info["countdown"] <= 3)
+    info = dodger.ask(P.PKT_LEAVE)
+    check("dodge : celui qui part perd 5 Elo", info["code"] == "" and info["elo"] == 395 and info["games"] == 0
+          and info["notice"][1:] == (P.NOTICE_DODGED, -5, 1))
+    first_notice = info["notice"][0]
+    info = other.ask(P.PKT_STATE, b"")
+    check("... l'autre ne perd rien, il est prévenu et le salon ferme",
+          info["code"] == "" and info["elo"] == 400 and info["notice"][1] == P.NOTICE_PEER_DODGED
+          and info["notice"][0] == first_notice)
+    time.sleep(0.5)
+    info = other.ask(P.PKT_QUEUE)
+    check("... et il garde son temps d'attente dans la file (écart accepté %d > 100)" % info["queue_range"],
+          info["queued"] and info["queue_range"] > 100)
+    other.ask(P.PKT_LEAVE)
+
+    check("ils se retrouvent", same_room(dodger, other))
+    info = dodger.ask(P.PKT_LEAVE)
+    check("deuxième dodge d'affilée : 10 Elo", info["elo"] == 385 and info["notice"][1:] == (P.NOTICE_DODGED, -10, 2)
+          and info["notice"][0] != first_notice)
+    check("... et un troisième : 15", same_room(dodger, other) and dodger.ask(P.PKT_LEAVE)["notice"][1:] == (P.NOTICE_DODGED, -15, 3))
+
+    check("salon classé pour un match", same_room(dodger, other))
+    host, guest = (dodger, other) if dodger.ask(P.PKT_STATE, b"")["role"] == P.ROLE_HOST else (other, dodger)
+    play(host, guest, 1301)
+    check("match lancé : plus de compte à rebours", host.ask(P.PKT_STATE, b"")["countdown"] == P.NO_COUNTDOWN)
+    host.report(1301, P.MATCH_FINISHED, 1, 1)
+    guest.report(1301, P.MATCH_FINISHED, 1, 1)
+    elo = dodger.ask(P.PKT_LEAVE)["elo"]
+    check("quitter après le match : pas un dodge", dodger.ask(P.PKT_STATE, b"")["elo"] == elo)
+    check("de nouveau ensemble", same_room(dodger, other))
+    info = dodger.ask(P.PKT_LEAVE)
+    check("un match classé joué remet la série à zéro : 5 Elo", info["notice"][1:] == (P.NOTICE_DODGED, -5, 1)
+          and info["elo"] == elo - 5)
+    check("dodges enregistrés dans la base (4)", db_one(
+        "SELECT count(*), sum(delta), max(streak) FROM dodges d JOIN players p ON p.id = d.player_id WHERE p.name = 'Dodo'")
+          == (4, -35, 3))
+
+    # Le compte à rebours passe : Eve est prête, Fred ne se met jamais prêt
+    eve = other.ask(P.PKT_STATE, b"")["elo"]
+    check("salon classé entre Eve et Fred", same_room(other, third))
+    other.ask(P.PKT_STATE, P.make_state(ready=True, animal=3))
+    third.ask(P.PKT_STATE, P.make_state(ready=False, animal=5))
+    time.sleep(3.2)
+    info = third.ask(P.PKT_STATE, b"")
+    check("compte à rebours fini : 0, le salon attend encore que l'hôte lance", info["countdown"] == 0 and info["code"] != "")
+    time.sleep(2.8)
+    info = third.ask(P.PKT_STATE, b"")
+    check("match toujours pas lancé après le délai de grâce : salon fermé, dodge de Fred qui n'était pas prêt",
+          info["code"] == "" and info["elo"] == 395 and info["notice"][1:] == (P.NOTICE_DODGED, -5, 1))
+    info = other.ask(P.PKT_STATE, b"")
+    check("... pas d'Eve, qui l'était", info["code"] == "" and info["elo"] == eve and info["notice"][1] == P.NOTICE_PEER_DODGED)
+
+    check("salon classé entre Eve et Fred, tous deux prêts", same_room(other, third))
+    for g in (other, third):
+        g.ask(P.PKT_STATE, P.make_state(ready=True, animal=3))
+    time.sleep(6.0)  # le serveur regarde les salons une fois par seconde : fermé entre 4,5 et 5,5 s
+    info = third.ask(P.PKT_STATE, b"")
+    check("deux joueurs prêts mais match pas lancé (souci technique) : salon fermé sans dodge",
+          info["code"] == "" and info["elo"] == 395 and other.ask(P.PKT_STATE, b"")["elo"] == eve)
+
+
+@pytest.mark.server_args("--lost", "1", "--claim", "2", "--timeout", "3")
 def test_ranked_lost(port):
     """Serveur lancé avec --lost 1 --claim 2 --timeout 3."""
     host, guest = pair(port, 51, 52)
@@ -561,6 +422,7 @@ def test_ranked_lost(port):
           info["result"]["match"] == 603 and info["result"]["how"] == P.HOW_PEER_FORFEIT and info["code"] == "")
 
 
+@pytest.mark.server_args("--takeover", "1")
 def test_takeover(port):
     """Serveur lancé avec --takeover 1."""
     host, guest = pair(port, 61, 62)
@@ -669,25 +531,6 @@ def test_tags(port):
 
 
 # ------------------------------------------------------------------ matchs enregistrés : salon privé, tactiques, statistiques
-
-TACTIC_A = "BETON;LIBERO,STOPPEUR,DEFENSEUR,DEFENSEUR,MILIEU,PIVOT;200/230,180/500,200/780,440/390,410/500,440/610;-;-;-"
-
-
-def team_stats(shots, goals, slot_roles=True, origin=False):
-    """Statistiques d'une équipe, comme les enverrait le jeu de l'hôte (protocol.read_match_stats). origin : jeu
-    d'origine (mod v13), les joueurs 4 à 6 attaquants pour le moteur, les autres défenseurs."""
-    players = [dict(number=n, slot=(n - 1 if slot_roles or origin else -1) if n else -1, goals=1 if n == 5 and goals else 0,
-                    shots=2 if n == 5 else 0, passes=4, passes_ok=3, recoveries=1, distance=900 + n,
-                    depth=0.1 if n == 0 else 0.5, lateral=0.5,
-                    origin_role=(P.ORIGIN_ROLES[1] if n >= 4 else P.ORIGIN_ROLES[0]) if origin and n else None)
-               for n in range(7)]
-    return dict(shots=shots, possession=55, passes_ok=21, passes=28, recoveries=9, saves=2, supers=1, super_types=4,
-                max_deficit=0, goals=[dict(minute=10 + 20 * i, number=5, own_goal=False, head=i == 0) for i in range(goals)],
-                super_events=[dict(minute=33, type=2)],
-                shot_events=[dict(minute=10, number=5, depth=0.8, lateral=0.4, result="goal", head=True),
-                       dict(minute=50, number=3, depth=0.6, lateral=0.7, result="saved")],
-                players=players, heatmap=[i % 256 for i in range(96)], ball_heatmap=[255 - i for i in range(96)])
-
 
 def send_stats(game, match_id, teams, golden=False):
     t = teams
@@ -827,47 +670,6 @@ def test_private(port):
           len(ranked) >= 8 and all(r[1] - r[0] == r[2] for r in ranked))
 
 
-def test_parse():
-    """Lecture des paquets et des tactiques, sans serveur."""
-    st = P.read_state(P.make_state(True, True, 13, 2, TACTIC_A, level=17, half=300, match_id=123456, teams=(13, 2, 4, 1)))
-    check("PKT_STATE relu", st == dict(ready=True, host=True, animal=13, clothes=2, tactic=TACTIC_A, level=17, half=300,
-                                        match_id=123456, teams=(13, 2, 4, 1)))
-    try:
-        P.read_state(P.make_state(tactic="ABC")[:-2])
-        check("PKT_STATE tronqué refusé", False)
-    except ValueError:
-        check("PKT_STATE tronqué refusé", True)
-    t = store.parse_tactic(TACTIC_A)
-    check("tactique découpée", t["scheme"] == "BETON" and len(t["roles"]) == 6 and t["layouts"]["play"][2] == [0.2, 0.78]
-          and t["layouts"]["throw"] is None)
-    check("tactique d'origine : pas de rôles", store.parse_tactic("ORIGINE") == dict(
-        scheme="ORIGINE", roles=None, layouts=dict(play=None, kickoff=None, throw=None, goalkick=None)))
-    check("tactique vide : rien", store.parse_tactic("") is None)
-    teams = [team_stats(5, 2), team_stats(1, 0)]
-    body = P.make_match_stats(77, teams, True)
-    data = P.make_lobby(P.PKT_MATCH_STATS, 1, 1, body)
-    s = P.read_match_stats(data)
-    check("PKT_MATCH_STATS relu (%d octets)" % len(data),
-          s["match_id"] == 77 and s["golden_goal"] and s["teams"][0]["shots"] == 5 and len(s["teams"][0]["goals"]) == 2
-          and s["teams"][1]["players"][6]["distance"] == 906 and s["teams"][1]["heatmap"] == teams[1]["heatmap"]
-          and abs(s["teams"][0]["shot_events"][0]["depth"] - 0.8) < 0.01 and len(data) < 1400)
-    check("PKT_MATCH_STATS : têtes relues (but, tir) sans changer l'issue",
-          s["teams"][0]["goals"][0]["head"] and not s["teams"][0]["goals"][1]["head"]
-          and s["teams"][0]["shot_events"][0]["head"] and s["teams"][0]["shot_events"][0]["result"] == "goal"
-          and not s["teams"][0]["shot_events"][1]["head"] and s["teams"][0]["shot_events"][1]["result"] == "saved")
-    try:
-        P.read_match_stats(data[:-10])
-        check("PKT_MATCH_STATS tronqué refusé", False)
-    except (ValueError, struct.error):
-        check("PKT_MATCH_STATS tronqué refusé", True)
-    teams = [team_stats(5, 2, origin=True), team_stats(1, 0)]
-    live = P.read_match_live(P.make_lobby(P.PKT_MATCH_LIVE, 1, 1, P.make_match_live(78, teams, 47, 1)))
-    check("PKT_MATCH_LIVE relu : statistiques, minute, mi-temps, rôles du jeu d'origine",
-          live["match_id"] == 78 and live["minute"] == 47 and live["half"] == 1
-          and [p["slot"] for p in live["teams"][0]["players"]] == [-1, 0, 1, 2, 3, 4, 5]
-          and [p["origin_role"] for p in live["teams"][0]["players"]][1:] == ["ORIGINE_DEF"] * 3 + ["ORIGINE_ATT"] * 3)
-
-
 # ------------------------------------------------------------------ ligue en ligne
 
 LEAGUE_SETTINGS = dict(qualifiers=4, reset=False, points_win=3, points_draw=1, form=2.0, goals_per_minute=0.2,
@@ -908,6 +710,7 @@ def league_sync(game, known=0):
     return game.league(P.LG_SYNC, known)["league"]
 
 
+@pytest.mark.server_args(*LEAGUE_ARGS)
 def test_league(port):
     a, b, c = Game(port, 81, "Alice"), Game(port, 82, "Bob"), Game(port, 83, "Chloé")
     nobody = Game(port, 84, "Sans compte", token="court")
@@ -1066,6 +869,7 @@ def test_league(port):
     LEAGUE_SAVED["version"] = league_sync(a)["version"]
 
 
+@pytest.mark.server_args(*LEAGUE_ARGS)
 def test_league_persist(port):
     a = Game(port, 91, "Alice", token="jeton%027d" % 81)
     a.hello()
@@ -1109,6 +913,7 @@ def cup_room_match(games, key, match_id, gh, gg):
     return info
 
 
+@pytest.mark.server_args(*CUP_ARGS)
 def test_cup(port):
     games = [Game(port, 121 + i, name) for i, name in enumerate(("Alice", "Bob", "Chloé", "David"))]
     extra = Game(port, 125, "Eve")
@@ -1178,6 +983,7 @@ def test_cup(port):
     CUP_SAVED["version"] = c["version"]
 
 
+@pytest.mark.server_args(*CUP_ARGS)
 def test_cup_persist(port):
     a = Game(port, 131, "Alice", token="jeton%027d" % 121)
     a.hello()
@@ -1190,87 +996,6 @@ def test_cup_persist(port):
     b.hello()
     c = cup_sync(b)
     check("Bob le voit encore, Alice partie", c is not None and c["members"][0]["flags"] & P.LGM_LEFT)
-
-
-# ------------------------------------------------------------------ sans réseau : file d'attente par Elo, adresses
-
-def fake_session(lobby, n, elo, addr=None, version=MOD_VERSION):
-    player = types.SimpleNamespace(id=n, elo=elo, games=0, name="j%d" % n)
-    return lobby.hello(n, addr or ("127.0.0.1", 1000 + n), "j%d" % n, version, lobby.now, player, "jeton",
-                       ("192.168.1.%d" % n, 5000))
-
-
-def quiet_lobby(**options):
-    return rooms.Lobby(queue_stale=1e9, timeout=1e9, rng=random.Random(1), **options)
-
-
-def test_queue_elo():
-    """Lobby seul, avec une horloge à la main : écart accepté 100 Elo, + 10 par seconde d'attente."""
-    lobby = quiet_lobby(queue_range=100.0, queue_grow=10.0)
-    low, high, far = fake_session(lobby, 1, 1000), fake_session(lobby, 2, 1250), fake_session(lobby, 3, 2600)
-    lobby.enqueue(low, 0.0)
-    lobby.enqueue(high, 0.0)
-    check("250 Elo d'écart : pas de partie tout de suite", low.room is None and high.room is None)
-    check("l'écart accepté part de 100", lobby.accepted_gap(low, 0.0) == 100)
-    lobby.enqueue(low, 14.0)
-    check("... ni après 14 s (écart accepté 240)", low.room is None and lobby.accepted_gap(low, 14.0) == 240)
-    lobby.enqueue(far, 14.5)
-    lobby.enqueue(low, 15.0)
-    check("après 15 s l'écart accepté atteint 250 : la partie est créée",
-          low.room is not None and low.room is high.room and low.room.ranked and far.room is None)
-    near = fake_session(lobby, 4, 2650)
-    lobby.enqueue(near, 20.0)
-    check("un joueur d'Elo proche est pris tout de suite", near.room is not None and near.room is far.room)
-
-    lobby = quiet_lobby(queue_range=100.0, queue_grow=10.0)
-    first, a, b = fake_session(lobby, 1, 1000), fake_session(lobby, 2, 1090), fake_session(lobby, 3, 1010)
-    lobby.queue = [first, a, b]  # tous dans la file au même instant, avant que le serveur ne cherche
-    lobby.pair(0.0)
-    check("entre plusieurs adversaires possibles, le plus proche en Elo", first.room is b.room is not None and a.room is None)
-
-    lobby = quiet_lobby(queue_range=100.0, queue_grow=10.0)
-    weak, strong = fake_session(lobby, 1, 600), fake_session(lobby, 2, 3000)
-    lobby.enqueue(weak, 0.0)
-    lobby.enqueue(strong, 229.0)
-    check("2400 Elo d'écart : toujours rien après 229 s", weak.room is None)
-    lobby.enqueue(strong, 230.0)
-    check("... mais l'écart accepté n'a pas de limite : partie créée à 230 s, même si l'autre vient d'arriver",
-          weak.room is not None and weak.room is strong.room)
-
-    lobby = quiet_lobby()
-    old = fake_session(lobby, 1, 1000, version=MOD_VERSION - 1)
-    new = fake_session(lobby, 2, 1000)
-    lobby.enqueue(old, 0.0)
-    lobby.enqueue(new, 0.0)
-    check("deux versions du mod ne sont pas réunies, même à Elo égal", old.room is None and new.room is None)
-    lobby.leave(old)
-    lobby.enqueue(old, 50.0)
-    check("sortir de la file puis y revenir remet l'attente à zéro", lobby.accepted_gap(old, 50.0) == 100)
-
-
-def test_link_scope():
-    """Liaison directe : l'adresse de l'autre n'est donnée que si elle mène quelque part."""
-    def linked(addr_a, addr_b, **options):
-        lobby = quiet_lobby(**options)
-        a, b = fake_session(lobby, 1, 1000, addr_a), fake_session(lobby, 2, 1000, addr_b)
-        lobby.create(a)
-        lobby.join(b, a.room.code, 0.0)
-        return lobby.link(a), lobby.link(b), a, b
-
-    la, lb, a, b = linked(("82.10.20.30", 4000), ("91.5.6.7", 5000))
-    check("deux joueurs par Internet : chacun reçoit l'adresse publique de l'autre, pas son adresse locale",
-          la == (a.room.key, b.addr, P.NO_ADDR) and lb == (a.room.key, a.addr, P.NO_ADDR) and a.room.key != 0)
-    la, lb, a, b = linked(("82.10.20.30", 4000), ("82.10.20.30", 5000))
-    check("deux joueurs derrière la même box : l'adresse locale en plus", la == (a.room.key, b.addr, b.local_addr))
-    la, lb, a, b = linked(("127.0.0.1", 4000), ("91.5.6.7", 5000))
-    check("un joueur sur le PC du serveur, l'autre par Internet : relais seul",
-          la == lb == (0, P.NO_ADDR, P.NO_ADDR))
-    la, lb, a, b = linked(("192.168.1.10", 4000), ("91.5.6.7", 5000))
-    check("un joueur sur le réseau du serveur, l'autre par Internet : relais seul", la == (0, P.NO_ADDR, P.NO_ADDR))
-    la, lb, a, b = linked(("192.168.1.10", 4000), ("192.168.1.11", 5000))
-    check("deux joueurs sur le réseau du serveur : liaison directe", la == (a.room.key, b.addr, P.NO_ADDR))
-    la, lb, a, b = linked(("82.10.20.30", 4000), ("91.5.6.7", 5000), direct=False)
-    check("--no-direct : aucune adresse donnée", la == lb == (0, P.NO_ADDR, P.NO_ADDR))
 
 
 # ------------------------------------------------------------------ sécurité : secret de session, amplification, limites
@@ -1329,6 +1054,7 @@ def test_security(port):
           len(biggest) <= P.LOBBY_MIN_SIZE)
 
 
+@pytest.mark.server_args("--ip-sessions", "4", "--ip-rate", "20")
 def test_limits(port):
     """Serveur lancé avec --ip-sessions 4 --ip-rate 20 --ip-hello 1 ; la sonde de start_server compte pour un jeu."""
     g = Game(port, 401, "Alice")
@@ -1355,6 +1081,7 @@ def test_limits(port):
     check("le refus n'est jamais plus gros que la demande", all(len(d) <= P.LOBBY_MIN_SIZE for d in replies if d))
 
 
+@pytest.mark.server_args("--ip-hello", "1")
 def test_hello_rate(port):
     """Serveur lancé avec --ip-hello 1 : un nouveau jeu par seconde et par adresse IP, dix d'un coup."""
     games = [Game(port, 500 + i, "J%d" % i) for i in range(20)]
@@ -1379,6 +1106,7 @@ def spectate(game, code, ready=0):
     return game.ask(P.PKT_SPECTATE, P.make_spectate(code, ready))
 
 
+@pytest.mark.server_args("--max-spectators", "2")
 def test_spectators(port):
     """Serveur lancé avec --max-spectators 2."""
     host, guest = pair(port, 701, 702, "Hugo", "Gina")
@@ -1458,47 +1186,6 @@ def test_spectators(port):
           s2.ask(P.PKT_STATE, b"")["role"] == P.ROLE_SPECTATOR)
     guest.ask(P.PKT_LEAVE)
     check("salon classé fermé : le spectateur n'a plus de rôle", s2.ask(P.PKT_STATE, b"")["role"] == P.ROLE_NONE)
-
-
-def test_spectator_silence():
-    """Lobby seul : un spectateur oublié après un silence libère sa place."""
-    lobby = quiet_lobby()
-    host, guest, spec = fake_session(lobby, 1, 1000), fake_session(lobby, 2, 1000), fake_session(lobby, 3, 1000)
-    lobby.enqueue(host, 0.0)
-    lobby.enqueue(guest, 0.0)
-    room = host.room
-    check("salon classé créé par la file", room is not None and room.ranked and guest.room is room)
-    check("spectateur entré", lobby.spectate(spec, room.code) == P.JOIN_OK and room.spectators == [spec])
-    lobby.drop(spec, "silence")
-    check("spectateur oublié : sa place est libre", room.spectators == [] and spec.watching is None)
-    spec2 = fake_session(lobby, 4, 1000)
-    lobby.spectate(spec2, room.code)
-    lobby.leave(host, "quitte")
-    check("salon fermé par l'hôte : spectateur libéré", spec2.watching is None and room.code not in lobby.rooms)
-
-
-print("--- lecture des paquets")
-test_parse()
-print("--- spectateurs : silence")
-test_spectator_silence()
-print("--- file d'attente par Elo")
-test_queue_elo()
-print("--- liaison directe : adresses")
-test_link_scope()
-
-LEAGUE_ARGS = ["--league-code", "LIGA", "--league-minute", "0.05", "--league-grace", "0.1"]
-def test_game_files():
-    """La liste des fichiers de règles est la même dans le jeu et le serveur, et game_files.json est à jour."""
-    java = open(os.path.join(os.path.dirname(HERE), "mods", "java", "ModLobby.java"), encoding="utf-8").read()
-    start = java.index("_RULE_FILES = new String[]{")
-    listed = [x.replace("\\\\", "/") for x in java[start:java.index("};", start)].split('"')[1::2]]
-    check("ModLobby._RULE_FILES et game_files.FILES : mêmes fichiers, même ordre",
-          [x.lower() for x in listed] == [x.lower() for x in game_files.FILES])
-    current = game_files.compute()
-    check("game_files.json à jour avec mods\\data (sinon : python server\\game_files.py)",
-          [current[name] for name in game_files.FILES] == CRCS)
-    check("CRC sans les \\r : fins de ligne Windows ou Unix, même empreinte",
-          game_files.crc(b"Team(1)\r\nX(2)\r\n") == game_files.crc(b"Team(1)\nX(2)\n"))
 
 
 def test_modified(port):
@@ -1591,51 +1278,7 @@ def write_stats(text):
         f.write(text)
 
 
-def test_team_rules_file():
-    """Le fichier de stats du serveur : 16 équipes, mêmes noms que le jeu, lu comme lui."""
-    java = open(os.path.join(os.path.dirname(HERE), "mods", "java", "EAnimals.java"), encoding="utf-8").read()
-    start = java.index("m_sNames = new String[]{")
-    names = java[start:java.index("};", start)].split('"')[1::2]
-    check("team_rules.ANIMALS = EAnimals.m_sNames", names == team_rules.ANIMALS)
-    with open(team_rules.DEFAULT_FILE, "rb") as f:
-        served = f.read()
-    with open(game_files.source("Data/team_stats.scr"), "rb") as f:
-        check("server\\rules\\team_stats.scr = mods\\data (sinon : python server\\game_files.py)", f.read() == served)
-    rules = team_rules.parse(served.decode("cp1252"))
-    # le parseur du jeu abandonne le fichier au premier mot-clé sans déclaration « !Mot(...) » (2.9.2 : FeintChance)
-    text = served.decode("cp1252")
-    declared = {l[1:].split("(")[0].strip().lower() for l in text.splitlines() if l.startswith("!")}
-    used = {l.split("(")[0].strip().lower() for l in (x.split("//", 1)[0].strip() for x in text.splitlines())
-            if l and not l.startswith("!")}
-    check("team_stats.scr : chaque mot-clé est déclaré par une ligne « ! » (sinon le jeu n'en lit pas la suite)",
-          used <= declared)
-    check("stats du mod lues : 16 équipes, Tigre 95/85/105, Effects(1.0, 2.6, 0.7), KeeperMinReach 0, FeintChance 60",
-          len(rules["teams"]) == 16 and rules["teams"]["Tiger"] == (95, 85, 105) and rules["effects"] == (1.0, 2.6, 0.7)
-          and rules["keeper_min_reach"] == 0.0 and rules["feint_chance"] == 60.0)
-    check("gardiens (3.0) : KeeperNotice(0.1, 3), KeeperDistance(400, 1500, 0.5), KeeperDive(1), Robot 125, Girafe 82",
-          rules["keeper_notice"] == (0.1, 3.0) and rules["keeper_distance"] == (400.0, 1500.0, 0.5)
-          and rules["keeper_dive"] == 1.0
-          and rules["keepers"]["Robo"] == 125 and rules["keepers"]["Giraffe"] == 82 and len(rules["keepers"]) == 16)
-    no_dist = "\n".join(l for l in served.decode("cp1252").splitlines() if not l.startswith("KeeperDistance"))
-    check("sans ligne KeeperDistance : 400, 400, 0,5 (jeu d'avant)",
-          team_rules.parse(no_dist)["keeper_distance"] == (400.0, 400.0, 0.5))
-    no_dive = "\n".join(l for l in served.decode("cp1252").splitlines() if not l.startswith("KeeperDive"))
-    check("sans ligne KeeperDive : 0 (jeu d'avant)", team_rules.parse(no_dive)["keeper_dive"] == 0.0)
-    no_feint = "\n".join(l for l in served.decode("cp1252").splitlines() if not l.startswith("FeintChance"))
-    check("sans ligne FeintChance : 60 par défaut", team_rules.parse(no_feint)["feint_chance"] == 60.0)
-    for bad, why in (('Team("Bear", 90, 90)', "deux stats"), ('Team("Ours", 90, 90, 90)', "équipe inconnue"),
-                     ('Team("Bear", 900, 90, 90)', "stat hors bornes"), ("FeintChance(150)", "FeintChance au-delà de 100"),
-                     ("KeeperDistance(1500, 400, 0.5)", "KeeperDistance loin < proche"),
-                     ("KeeperDistance(400, 1500)", "KeeperDistance à deux valeurs"),
-                     ("KeeperDive(9)", "KeeperDive au-delà de 5")):
-        try:
-            team_rules.parse(served.decode("cp1252") + "\n" + bad + "\n")
-            ok = False
-        except team_rules.RulesError:
-            ok = True
-        check("fichier refusé : %s" % why, ok)
-
-
+@pytest.mark.server_args("--team-stats", "{rules_file}", "--rules-check", "0.2")
 def test_rules(port):
     """Stats d'équipe imposées par le serveur (--team-stats RULES_FILE, relu toutes les 0,2 s : --rules-check)."""
     g = Game(port, 21, "Hote")
@@ -1684,6 +1327,7 @@ def test_rules(port):
     write_stats(TEST_STATS)
 
 
+@pytest.mark.server_args("--no-file-check")
 def test_no_file_check(port):
     """Serveur lancé avec --no-file-check : essais d'équilibrage, fichiers modifiés acceptés."""
     crcs = list(CRCS)
@@ -1692,6 +1336,7 @@ def test_no_file_check(port):
     check("--no-file-check : supers.scr modifié accepté", info and info["status"] == P.STATUS_OK)
 
 
+@pytest.mark.server_args("--min-mod-version", str(MOD_VERSION))
 def test_min_version(port):
     """Serveur lancé avec --min-mod-version : un jeu plus ancien est refusé dès son bonjour, avec le statut que tous
     les jeux comprennent (« Mod pas à jour »), au lieu d'attendre sans fin dans la file de la partie rapide."""
@@ -1699,50 +1344,3 @@ def test_min_version(port):
     check("--min-mod-version : jeu plus ancien refusé, mod pas à jour", old and old["status"] == P.STATUS_BAD_PROTO)
     cur = Game(port, 18, "AJour").hello()
     check("--min-mod-version : jeu à jour accepté", cur and cur["status"] == P.STATUS_OK)
-
-
-print("--- empreintes des fichiers de règles")
-test_game_files()
-print("--- stats d'équipe du serveur : fichier")
-test_team_rules_file()
-# fichier de stats propre aux tests de test_rules (il le change en cours de route)
-RULES_FILE = os.path.join(HERE, "..", "build", "test_team_stats.scr")
-os.makedirs(os.path.dirname(RULES_FILE), exist_ok=True)
-with open(team_rules.DEFAULT_FILE, encoding="cp1252") as f:
-    TEST_STATS = f.read()
-write_stats(TEST_STATS)
-DB_URL = testdb.fresh_test_db()  # la base de test, vidée : jamais celle des vrais joueurs
-for name, test, args in (("salons", test_rooms, []), ("silence", test_timeout, ["--timeout", "2", "--code", "test"]),
-                         ("invité muet", test_stale, ["--stale", "1.5"]),
-                         ("mauvaise connexion", test_lag, ["--lag", "150", "--loss", "50"]),
-                         ("partie classée", test_ranked, []),
-                         ("partie classée : compte à rebours et dodges", test_dodge,
-                          ["--ranked-wait", "3", "--ranked-grace", "1.5"]),
-                         ("classé : joueur disparu", test_ranked_lost, ["--lost", "1", "--claim", "2", "--timeout", "3"]),
-                         ("classé : jeu relancé", test_takeover, ["--takeover", "1"]),
-                         ("comptes gardés", test_persist, []),
-                         ("pseudo#tag unique", test_tags, []),
-                         ("Elo solo pour le site", test_solo, []),
-                         ("salon privé enregistré", test_private, []),
-                         ("spectateurs", test_spectators, ["--max-spectators", "2"]),
-                         ("ligue en ligne", test_league, LEAGUE_ARGS),
-                         ("ligue gardée", test_league_persist, LEAGUE_ARGS),
-                         ("tournoi en ligne", test_cup, CUP_ARGS),
-                         ("tournoi gardé", test_cup_persist, CUP_ARGS),
-                         ("sécurité : secret de session, amplification", test_security, []),
-                         ("anti-triche : fichiers de règles modifiés", test_modified, []),
-                         ("anti-triche coupé (--no-file-check)", test_no_file_check, ["--no-file-check"]),
-                         ("mod pas à jour (--min-mod-version)", test_min_version, ["--min-mod-version", str(MOD_VERSION)]),
-                         ("stats d'équipe imposées par le serveur", test_rules,
-                          ["--team-stats", RULES_FILE, "--rules-check", "0.2"]),
-                         ("sécurité : jeux par adresse IP, débit", test_limits, ["--ip-sessions", "4", "--ip-rate", "20"]),
-                         ("sécurité : nouveaux comptes par adresse IP", test_hello_rate, ["--ip-hello", "1"])):
-    print("--- " + name)
-    port = free_port()
-    server = start_server(port, *args)
-    try:
-        test(port)
-    finally:
-        server.kill()
-        server.wait()
-print("%d vérifications réussies" % checks)
