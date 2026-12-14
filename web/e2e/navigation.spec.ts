@@ -47,11 +47,20 @@ test("changer de langue garde la page et ses paramètres", async ({ page }) => {
 test("menu principal : chaque page, la page en cours marquée", async ({ page }) => {
   await page.goto("/fr");
   const nav = page.getByRole("navigation", { name: "Navigation principale" });
-  for (const [label, path] of [["Classement", "/fr/classement"], ["En direct", "/fr/direct"], ["Matchs", "/fr/matches"], ["Ligues", "/fr/ligues"]]) {
+  for (const [label, path] of [["Classement", "/fr/classement"], ["En direct", "/fr/direct"], ["Matchs", "/fr/matches"]]) {
     await nav.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
   }
+  // 3.0 : ligues et tournois rangés dans le menu « Compétitions », qui prend le nom de la page en cours
+  await nav.getByRole("button", { name: "Compétitions" }).click();
+  await nav.getByRole("link", { name: /^Ligues/ }).click();
+  await expect(page).toHaveURL(/\/fr\/ligues$/);
+  await nav.getByRole("button", { name: "Ligues" }).click();
+  await expect(nav.getByRole("link", { name: /^Ligues/ })).toHaveAttribute("aria-current", "page");
+  await nav.getByRole("link", { name: /^Tournois/ }).click();
+  await expect(page).toHaveURL(/\/fr\/tournois$/);
+  await expect(nav.getByRole("button", { name: "Tournois" })).toBeVisible();
   await nav.getByRole("button", { name: "Stats" }).click();
   await nav.getByRole("link", { name: /^Records/ }).click();
   await expect(page).toHaveURL(/\/fr\/records$/);

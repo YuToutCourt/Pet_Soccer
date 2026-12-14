@@ -17,6 +17,8 @@ const PAGES: { path: string; title: Record<Lang, string | null> }[] = [
   { path: "/records", title: { fr: "Records", en: "Records", pl: "Rekordy" } },
   { path: "/ligues", title: { fr: "Ligues", en: "Leagues", pl: "Ligi" } },
   { path: "/ligues/1", title: { fr: "Ligue n° 1", en: "League #1", pl: "Liga nr 1" } },
+  { path: "/tournois", title: { fr: "Tournois", en: "Tournaments", pl: "Turnieje" } },
+  { path: "/meta/14", title: { fr: "Pingu Saint-Germain", en: "Pingu Saint-Germain", pl: "Pingu Saint-Germain" } },
   { path: "/direct", title: { fr: "En direct", en: "Live", pl: "Na żywo" } },
   { path: "/patch", title: { fr: "Notes de patch", en: "Patch notes", pl: "Informacje o patchu" } },
 ];

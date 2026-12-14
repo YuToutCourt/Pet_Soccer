@@ -1,7 +1,8 @@
 // Tests e2e du site dans un vrai navigateur, sur le build de production (voir notes/testing.md) :
 //   npm run build && npm run test:e2e
-// La base E2E_DATABASE_URL est remplie par e2e/seed.py (server/seed_demo.py + deux ligues) avant les tests, puis
+// La base E2E_DATABASE_URL est remplie par e2e/seed.py (server/seed_demo.py, avec ses tournois, + deux ligues) avant les tests, puis
 // e2e/seed.py --live y fait tourner de faux matchs en direct pendant les tests (e2e/global-setup.ts).
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_DATABASE_URL } from "./e2e/env";
 
@@ -31,7 +32,8 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/fr`,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
-    env: { PORT: String(PORT), HOSTNAME: "127.0.0.1", DATABASE_URL: E2E_DATABASE_URL },
+    // INSTALLER_DIR : mods/installer du dépôt, comme le volume ./mods/installer de docker-compose.yml (/install.sh)
+    env: { PORT: String(PORT), HOSTNAME: "127.0.0.1", DATABASE_URL: E2E_DATABASE_URL, INSTALLER_DIR: path.join(__dirname, "..", "mods", "installer") },
     stdout: "pipe",
   },
 });

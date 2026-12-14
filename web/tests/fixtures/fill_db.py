@@ -8,6 +8,7 @@ Code de sortie 3 : Postgres injoignable (les tests sont alors sautés, ou échou
 """
 import json
 import os
+import random
 import sys
 import time
 
@@ -17,8 +18,10 @@ sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "server"))
 import psycopg  # noqa: E402
 
 import league as L  # noqa: E402
+import protocol as P  # noqa: E402
 import store  # noqa: E402
 import testdb  # noqa: E402
+from cups import Cups  # noqa: E402
 from leagues import Leagues, Member, OnlineLeague  # noqa: E402
 
 TACTIC = "BETON;LIBERO,STOPPEUR,DEFENSEUR,DEFENSEUR,MILIEU,PIVOT;-;-;-;-"
@@ -67,6 +70,57 @@ def play_league(lg, rnd_scores, stop_after=None):
         if not lg.pending_keys():
             lg.close_step(())
     return played
+
+
+def cups_url(url):
+    """Base à part pour les tournois : leurs matchs changeraient tous les totaux de la base principale."""
+    # adresse postgresql://… gardée telle quelle (le site la lit avec postgres.js), seul le nom de la base change
+    base, _, query = url.partition("?")
+    head, _, name = base.rpartition("/")
+    return "%s/%s_cups%s" % (head, name, "?" + query if query else "")
+
+
+def fill_cups(url, now):
+    """Tournois (3.0), par le code du serveur (cups.py) : un fini à 4 (finale nulle rejouée), un en inscription, un
+    fermé avant le départ (pas affiché)."""
+    testdb.fresh_test_db(url)
+    st = store.Store(url)
+    yu, bob, chloe, yu2 = (st.login(token(n), name) for n, name in ((1, "yu"), (2, "Bob_%"), (4, "Chloé"), (3, "Yu")))
+    lonely = st.login(token(5), "Jamais classé")
+    cups = Cups(st.db, rng=random.Random(5), size=4, clock=lambda: now)
+    cup_players = {p.id: (p, n) for p, n in ((yu, "yu"), (bob, "Bob_%"), (chloe, "Chloé"), (yu2, "Yu"))}
+    cups.command(yu, "yu", P.CP_CREATE, dict(delay=0, half=4), now - 2 * 86400)
+    done = cups.by_player[yu.id]
+    for pid, (p, n) in cup_players.items():
+        if pid != yu.id:
+            cups.command(p, n, P.CP_JOIN, dict(code=done.code), now - 2 * 86400)
+    cups.command(yu, "yu", P.CP_START, {}, now - 2 * 86400)
+    cup_scores = iter([(2, 0), (1, 1), (0, 3), (2, 2), (1, 0), (4, 1), (1, 1), (2, 1)])
+    cup_games = []  # (clé, numéro du match en base) dans l'ordre joué
+    t = now - 40 * HOUR
+    while not done.cup.over:
+        for k in done.cup.pending():
+            m = done.cup.matches[k]
+            while True:
+                gh, gg = next(cup_scores)
+                (pa, na), (pb, nb) = cup_players[done.members[m.a].player_id], cup_players[done.members[m.b].player_id]
+                mid, _ = st.record_match([side(pa, na, 14), side(pb, nb, 15)], (gh, gg), (gh, gg), kind="cup",
+                                         rated=False, league=(done.id, k), half_seconds=240)
+                t += HOUR
+                with psycopg.connect(url, autocommit=True) as conn:
+                    conn.execute("UPDATE matches SET played_at = to_timestamp(%s) WHERE id = %s", (t, mid))
+                cup_games.append((k, mid))
+                if cups.match_result(done.id, k, gh, gg):
+                    break
+    cups.close(done, now - 86400)
+    cups.command(lonely, "Jamais classé", P.CP_CREATE, dict(delay=30, half=5), now - 600)
+    cups.command(chloe, "Chloé", P.CP_CREATE, dict(delay=0, half=4), now - 300)
+    cups.close(cups.by_player[chloe.id], now - 200)
+
+    out = dict(url=url, code=done.code, champion=done.members[done.cup.champion].player_id, keys=len(done.cup.matches),
+               games={k: mid for k, mid in cup_games}, replayed=len(cup_games) - len(done.cup.matches))
+    st.close()
+    return out
 
 
 def main():
@@ -163,6 +217,7 @@ def main():
         matches=matches,
         league=dict(ranking=finished_lg.ranking(), champion=finished_lg.champion, teams=finished_lg.teams,
                     played=[k for k, _, _ in league_played]),
+        cup=fill_cups(cups_url(url), now),
     )))
     st.close()
 

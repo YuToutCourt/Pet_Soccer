@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   divisionLines, DIVISIONS, fmtAgo, fmtDate, fmtDay, fmtDelta, fmtName, footballerName, FOOTBALLERS, KIND_KEYS, KINDS,
   nextTier, parseKind, pct, RANK_NAMES, rankName, rankOf, RANKS, ROLES, SCHEMES, score, SHOT_LABELS, SHOT_RESULTS, SUPERS,
-  team, TEAM_STAT_LABELS, TEAM_STATS, TEAMS, tierOf,
+  KEEPER_STAT_LABEL, KEEPER_STATS, team, TEAM_STAT_LABELS, TEAM_STATS, TEAMS, tierOf,
 } from "@/lib/game";
 import { LANGS } from "@/lib/i18n";
 
 describe("équipes", () => {
-  it("14 équipes, chacune avec stats, logo et 7 joueurs", () => {
-    expect(Object.keys(TEAMS).map(Number)).toEqual([...Array(14).keys()]);
-    for (let i = 0; i < 14; i++) {
+  it("16 équipes (Pingouin et Éléphant depuis la 3.0), chacune avec stats, gardien, logo et 7 joueurs", () => {
+    expect(Object.keys(TEAMS).map(Number)).toEqual([...Array(16).keys()]);
+    for (let i = 0; i < 16; i++) {
+      expect(KEEPER_STATS[i]).toBeGreaterThan(0);
       expect(TEAMS[i].logo).toMatch(/^T_Logo_\w+\.png$/);
       expect(TEAMS[i].color).toMatch(/^#[0-9A-F]{6}$/i);
       expect(TEAM_STATS[i]).toHaveLength(3);
@@ -52,7 +53,7 @@ describe("vocabulaire dans les trois langues", () => {
     expect(RANKS.map((r) => r.name).sort()).toEqual(Object.keys(RANK_NAMES.fr).sort());
   });
 
-  it.each([["ranked", "ranked"], ["league", "league"], ["private", "private"], ["solo", null], [3, null], [null, null]])(
+  it.each([["ranked", "ranked"], ["league", "league"], ["private", "private"], ["cup", "cup"], ["solo", null], [3, null], [null, null]])(
     "parseKind(%j) = %j",
     (v, out) => {
       expect(parseKind(v)).toBe(out);
@@ -147,14 +148,21 @@ describe("formats", () => {
 });
 
 describe("accord avec le jeu", () => {
-  it("TEAM_STATS = mods/data/Data/team_stats.scr (stats en vigueur)", async () => {
+  it("TEAM_STATS et KEEPER_STATS = mods/data/Data/team_stats.scr (stats en vigueur)", async () => {
     const { readFileSync } = await import("node:fs");
     const path = await import("node:path");
     const src = readFileSync(path.join(import.meta.dirname, "..", "..", "..", "mods", "data", "Data", "team_stats.scr"), "latin1");
-    const order = ["Bear", "Bull", "Chicken", "Dino", "Frog", "Giraffe", "Gorilla", "Lion", "Panther", "Shark", "Turtle", "Robo", "Panda", "Tiger"];
+    const order = ["Bear", "Bull", "Chicken", "Dino", "Frog", "Giraffe", "Gorilla", "Lion", "Panther", "Shark", "Turtle", "Robo", "Panda", "Tiger", "Penguin", "Elephant"];
     const file: Record<string, number[]> = {};
     for (const m of src.matchAll(/^Team\("(\w+)",\s*(\d+),\s*(\d+),\s*(\d+)\)/gm)) file[m[1]] = [+m[2], +m[3], +m[4]];
     expect(Object.keys(file).sort()).toEqual([...order].sort());
     expect(order.map((a) => file[a])).toEqual(order.map((_, i) => TEAM_STATS[i]));
+    const keepers: Record<string, number> = {};
+    for (const m of src.matchAll(/^Keeper\("(\w+)",\s*(\d+)\)/gm)) keepers[m[1]] = +m[2];
+    expect(order.map((a) => keepers[a])).toEqual(order.map((_, i) => KEEPER_STATS[i]));
+  });
+
+  it("libellé de la stat Gardien dans chaque langue", () => {
+    expect(KEEPER_STAT_LABEL).toEqual({ fr: "Gardien", en: "Keeper", pl: "Bramkarz" });
   });
 });

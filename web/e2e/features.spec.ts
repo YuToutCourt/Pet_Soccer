@@ -1,5 +1,5 @@
 // Les fonctionnalités du site sur la base de démonstration (e2e/seed.py) : recherche, classement, matchs, profil,
-// méta, records, ligues, direct, page introuvable et API.
+// méta, records, ligues, tournois, direct, téléchargement (Windows / Linux), page introuvable et API.
 import { expect, test, type Page } from "@playwright/test";
 
 async function firstLink(page: Page, pattern: RegExp) {
@@ -141,6 +141,66 @@ test.describe("ligues", () => {
   });
 });
 
+test.describe("tournois (3.0)", () => {
+  // server/seed_demo.py : tournoi 1 fini, 2 en cours dans le tableau, 3 en inscription (codes tirés au hasard)
+  test("liste : les trois tournois, avec leur état", async ({ page }) => {
+    await page.goto("/fr/tournois");
+    for (const id of [1, 2, 3]) await expect(page.locator(`main a[href="/fr/tournois/${id}"]`)).toBeVisible();
+    await expect(page.locator('main a[href="/fr/tournois/1"]')).toContainText("Terminé");
+    await expect(page.locator('main a[href="/fr/tournois/1"]')).toContainText("Champion");
+    await expect(page.locator('main a[href="/fr/tournois/3"]')).toContainText("Inscriptions 9 / 16");
+  });
+
+  test("tournoi fini : champion, tableau, poules et calendrier liés aux matchs", async ({ page }) => {
+    await page.goto("/fr/tournois/1");
+    await expect(page).toHaveTitle(/^Tournoi [A-Z]{4} · Pet Soccer Online$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/^Tournoi [A-Z]{4}$/);
+    await expect(page.locator("main")).toContainText("Champion");
+    await expect(page.locator("main")).toContainText("Finale");
+    await expect(page.locator("main table").first()).toBeVisible();
+    await expect.poll(() => page.locator('main a[href^="/fr/match/"]').count()).toBeGreaterThan(10);
+    await page.locator('main a[href^="/fr/match/"]').first().click();
+    await expect(page).toHaveURL(/\/fr\/match\/\d+$/);
+  });
+
+  test("tournoi en cours, en anglais ; en inscription, en polonais", async ({ page }) => {
+    await page.goto("/en/tournois/2");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/^Tournament [A-Z]{4}$/);
+    await expect(page.locator("main")).toContainText(/Quarter-finals|Semi-finals|Final/);
+    await page.goto("/pl/tournois/3");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/^Turniej [A-Z]{4}$/);
+    await expect(page.locator("main")).toContainText("9 / 16");
+  });
+
+  test("les matchs de tournoi se filtrent dans la liste des matchs", async ({ page }) => {
+    await page.goto("/fr/matches?kind=cup");
+    await expect.poll(() => page.locator('main a[href^="/fr/match/"]').count()).toBeGreaterThan(0);
+    await expect(page.locator("main")).toContainText("Tournoi");
+  });
+});
+
+test.describe("téléchargement (3.0)", () => {
+  test("accueil : un bouton Windows et un bouton Linux", async ({ page }) => {
+    await page.goto("/fr");
+    const windows = page.locator("main a.btn-pill", { hasText: "Windows" });
+    const linux = page.locator("main a.btn-pill", { hasText: "Linux" });
+    await expect(windows).toBeVisible();
+    await expect(linux).toBeVisible();
+    // sans installeur sur le serveur : la dernière Release GitHub (ou /api/download)
+    expect(await windows.getAttribute("href")).toMatch(/^(\/api\/download|https:\/\/github\.com\/YuToutCourt\/Pet_Soccer\/releases)/);
+    await expect(linux).toHaveAttribute("href", "/install.sh");
+    await expect(linux).toHaveAttribute("title", /install\.sh/);
+    await expect(page.locator("main")).toContainText("Linux : lance bash install.sh dans un terminal");
+  });
+
+  test("le bouton Linux télécharge install.sh", async ({ page }) => {
+    await page.goto("/en");
+    const download = page.waitForEvent("download");
+    await page.locator("main a.btn-pill", { hasText: "Linux" }).click();
+    expect((await download).suggestedFilename()).toBe("install.sh");
+  });
+});
+
 test.describe("direct", () => {
   test("matchs en cours, puis la page d'un match", async ({ page }) => {
     await page.goto("/fr/direct");
@@ -155,14 +215,16 @@ test.describe("direct", () => {
 test("notes de patch dans les trois langues", async ({ page }) => {
   for (const [lang, title] of [["fr", "Notes de patch"], ["en", "Patch notes"], ["pl", "Informacje o patchu"]]) {
     await page.goto(`/${lang}/patch`);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(title);
+    await expect(page).toHaveTitle(`${title} · Pet Soccer Online`);
+    // 3.0 : la page s'ouvre sur la version, « Pet Soccer Online 3.0 »
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Pet Soccer Online 3.0");
   }
 });
 
 test.describe("introuvable", () => {
   for (const [lang, title] of [["fr", "Hors-jeu !"], ["en", "Offside!"], ["pl", "Spalony!"]]) {
     test(`match, joueur, équipe, ligue, direct inconnus (${lang})`, async ({ page }) => {
-      for (const path of ["/match/999999", "/player/999999", "/player/personne-ici", "/meta/99", "/ligues/99"]) {
+      for (const path of ["/match/999999", "/player/999999", "/player/personne-ici", "/meta/99", "/ligues/99", "/tournois/99"]) {
         await page.goto(`/${lang}${path}`);
         await expect(page.getByRole("heading", { level: 1, name: title }), path).toBeVisible();
         await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
@@ -194,6 +256,16 @@ test.describe("API", () => {
 
   test("/api/status : serveur de jeu en ligne (e2e/seed.py --live)", async ({ request }) => {
     expect(await (await request.get("/api/status")).json()).toEqual({ online: 9, queued: 1, live_matches: 3 });
+  });
+
+  test("/install.sh : le patcheur Linux du dépôt (mods/installer)", async ({ request }) => {
+    const res = await request.get("/install.sh");
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toBe("application/x-sh; charset=utf-8");
+    expect(res.headers()["content-disposition"]).toBe('attachment; filename="install.sh"');
+    expect(res.headers()["cache-control"]).toBe("no-store");
+    expect(await res.text()).toMatch(/^#!\/usr\/bin\/env bash\n# Pet Soccer/);
+    expect((await request.head("/install.sh")).status()).toBe(200);
   });
 
   test("/api/download : sans installeur, vers les Releases GitHub", async ({ request }) => {

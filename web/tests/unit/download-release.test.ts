@@ -178,3 +178,56 @@ describe("route /api/download", () => {
     expect(lines.map((l) => l.ip)).toEqual(["198.51.100.2", "?"]);
   });
 });
+
+describe("Linux : install.sh (3.0)", () => {
+  // connection() n'a de sens que dans une requête servie par Next : ici, la route est appelée directement
+  beforeEach(() => {
+    vi.doMock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), connection: async () => {} }));
+  });
+  afterEach(() => {
+    vi.doUnmock("next/server");
+  });
+
+  it("adresses : le patcheur servi par le site, l'archive du jeu dans downloads/", async () => {
+    const d = await import("@/lib/download");
+    expect(d.LINUX_NAME).toBe("install.sh");
+    expect(d.LINUX_FILE_URL).toBe("/install.sh");
+    expect(d.GAME_FILE_URL).toBe(`/downloads/${d.GAME_NAME}`);
+  });
+
+  it("route /install.sh : le fichier de mods/installer, relu à chaque requête", async () => {
+    vi.stubEnv("INSTALLER_DIR", dir);
+    await fs.writeFile(path.join(dir, "install.sh"), "#!/usr/bin/env bash\necho v1\n");
+    const { GET, HEAD } = await import("@/app/install.sh/route");
+    let res = await GET();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/x-sh; charset=utf-8");
+    expect(res.headers.get("content-disposition")).toBe('attachment; filename="install.sh"');
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.text()).toBe("#!/usr/bin/env bash\necho v1\n");
+    const head = await HEAD();
+    expect(head.status).toBe(200);
+    expect(head.headers.get("content-length")).toBe("28");
+    // un git pull change le fichier : la route sert la nouvelle version sans rebuild
+    await fs.writeFile(path.join(dir, "install.sh"), "echo v2\n");
+    res = await GET();
+    expect(await res.text()).toBe("echo v2\n");
+  });
+
+  it("route /install.sh : 404 lisible sans dossier monté", async () => {
+    vi.stubEnv("INSTALLER_DIR", path.join(dir, "absent"));
+    const { GET, HEAD } = await import("@/app/install.sh/route");
+    const res = await GET();
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("install.sh n'est pas disponible");
+    expect((await HEAD()).status).toBe(404);
+  });
+
+  it("le dépôt contient bien le install.sh servi en production", async () => {
+    vi.stubEnv("INSTALLER_DIR", path.join(import.meta.dirname, "..", "..", "..", "mods", "installer"));
+    const { GET } = await import("@/app/install.sh/route");
+    const res = await GET();
+    expect(res.status).toBe(200);
+    expect(await res.text()).toMatch(/^#!\/usr\/bin\/env bash\n/);
+  });
+});

@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import league as L  # noqa: E402
 
-RATINGS = [91.5, 88.0, 93.25, 86.0, 90.0, 89.5, 92.0, 87.25, 90.75, 88.5, 94.0, 85.5, 91.0, 89.0]
+RATINGS = [91.5, 88.0, 93.25, 86.0, 90.0, 89.5, 92.0, 87.25, 90.75, 88.5, 94.0, 85.5, 91.0, 89.0, 90.5, 87.75]  # 16 équipes (3.0)
 
 
 def snapshot(lg):
@@ -24,12 +24,12 @@ def main():
     rnd = random.Random(2026)
     out = []
     for _ in range(count):
-        n = rnd.choice([14, 13, 9, 6, 4, 3, 2])
+        n = rnd.choice([16, 14, 13, 9, 6, 4, 3, 2])
         lg = L.League(L.JavaRandom(rnd.randrange(1 << 40)))
         lg.qualifiers = rnd.choice([2, 4, 8, 16])
         lg.reset = rnd.random() < 0.5
         lg.points_win, lg.points_draw = rnd.choice([(3, 1), (2, 1)])
-        animals = rnd.sample(range(14), n)
+        animals = rnd.sample(range(16), n)
         lg.start(animals, [rnd.choice(RATINGS) for _ in range(n)], 2.0, rnd.sample(range(n), rnd.randrange(0, n + 1)))
         stop = rnd.randrange(0, 200)
         for step in range(2000):

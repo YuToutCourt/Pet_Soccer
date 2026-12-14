@@ -17,6 +17,8 @@ export interface Fixture {
   players: Record<"yu" | "bob" | "yu2" | "chloe" | "lonely", FixturePlayer>;
   matches: Record<"first" | "draw" | "big_win" | "forfeit" | "private" | "comeback" | "league", number>;
   league: { ranking: number[]; champion: number; teams: number[]; played: number[] };
+  /** Base à part des tournois ; tournoi fini (numéro 1) : clé du match -> numéro du dernier match joué pour cette clé. */
+  cup: { url: string; code: string; champion: number; keys: number; games: Record<string, number>; replayed: number };
 }
 
 declare module "vitest" {
