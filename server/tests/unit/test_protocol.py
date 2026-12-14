@@ -240,8 +240,8 @@ def test_match_stats_unknown_shot_result_is_missed():
     data = P.make_lobby(P.PKT_MATCH_STATS, 1, 1, bytes(body))
     stats = P.read_match_stats(data)
     assert [s["result"] for s in stats["teams"][0]["shot_events"]] == ["goal", "saved"]
-    # issue SHOT_* inconnue (jeu plus récent) : lue comme un tir manqué
-    off = bytes(data).index(bytes([10, 5, round(0.8 * 255), round(0.4 * 255), P.SHOT_GOAL]))
+    # issue SHOT_* inconnue (jeu plus récent) : lue comme un tir manqué ; le 1er tir est de la tête (bit SHOT_HEAD, 3.1)
+    off = bytes(data).index(bytes([10, 5, round(0.8 * 255), round(0.4 * 255), P.SHOT_GOAL | P.SHOT_HEAD]))
     patched = bytearray(data)
     patched[off + 4] = 9
     assert P.read_match_stats(bytes(patched))["teams"][0]["shot_events"][0]["result"] == "missed"

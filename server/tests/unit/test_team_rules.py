@@ -39,10 +39,10 @@ def test_team_rules_file():
     check("stats du mod lues : 16 équipes, Tigre 95/85/105, Effects(1.0, 2.6, 0.7), KeeperMinReach 0, FeintChance 60",
           len(rules["teams"]) == 16 and rules["teams"]["Tiger"] == (95, 85, 105) and rules["effects"] == (1.0, 2.6, 0.7)
           and rules["keeper_min_reach"] == 0.0 and rules["feint_chance"] == 60.0)
-    check("gardiens (3.0) : KeeperNotice(0.1, 3), KeeperDistance(400, 1500, 0.5), KeeperDive(1), Robot 125, Girafe 70",
+    check("gardiens (3.1) : KeeperNotice(0.1, 3), KeeperDistance(400, 1500, 0.5), KeeperDive(1), Robot 125, Girafe 82",
           rules["keeper_notice"] == (0.1, 3.0) and rules["keeper_distance"] == (400.0, 1500.0, 0.5)
           and rules["keeper_dive"] == 1.0
-          and rules["keepers"]["Robo"] == 125 and rules["keepers"]["Giraffe"] == 70 and len(rules["keepers"]) == 16)
+          and rules["keepers"]["Robo"] == 125 and rules["keepers"]["Giraffe"] == 82 and len(rules["keepers"]) == 16)
     no_dist = "\n".join(l for l in served.decode("cp1252").splitlines() if not l.startswith("KeeperDistance"))
     check("sans ligne KeeperDistance : 400, 400, 0,5 (jeu d'avant)",
           team_rules.parse(no_dist)["keeper_distance"] == (400.0, 400.0, 0.5))

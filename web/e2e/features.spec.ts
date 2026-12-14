@@ -81,7 +81,7 @@ test.describe("matchs", () => {
     await page.goto("/en/matches");
     await page.locator('main a[href^="/en/match/"]').first().click();
     await expect(page).toHaveURL(/\/en\/match\/\d+$/);
-    await expect(page).toHaveTitle("Match · Pet Soccer Online");
+    await expect(page).toHaveTitle(/^Match #\d+ · Pet Soccer Online$/);
     await expect(page.locator("main")).toContainText(/\d+\s*[-–]\s*\d+/);
     // les joueurs mènent à leur profil
     await expect(page.locator('main a[href^="/en/player/"]').first()).toBeVisible();

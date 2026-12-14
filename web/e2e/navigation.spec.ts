@@ -35,6 +35,7 @@ test("la langue choisie est retenue pour les liens sans langue", async ({ page }
 
 test("changer de langue garde la page et ses paramètres", async ({ page }) => {
   await page.goto("/fr/matches?kind=ranked");
+  await page.waitForLoadState("networkidle"); // le menu ne s'ouvre qu'une fois la page hydratée
   await page.getByRole("button", { name: "Langue : Français" }).click();
   await page.getByRole("link", { name: "English" }).click();
   await expect(page).toHaveURL(/\/en\/matches\?kind=ranked$/);
