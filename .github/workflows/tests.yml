@@ -312,4 +312,30 @@ jobs:
 
       - run: pip install -r ../server/requirements-dev.txt
 
-      - run: python -m pytest
+      - run: python -m pytest tests/test_check_texts.py
+
+  mods-linux-installer:
+    name: Mod · installateur Linux (install.sh)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mods
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements-dev.txt
+
+      - run: pip install -r ../server/requirements-dev.txt
+
+      # bash, zip, unzip et shellcheck sont déjà sur les machines ubuntu de GitHub
+      - name: ShellCheck (erreurs)
+        run: shellcheck --severity=error installer/install.sh
+
+      - name: install.sh sur un faux dossier du jeu
+        run: python -m pytest tests/test_install_sh.py

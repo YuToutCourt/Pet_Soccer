@@ -5,10 +5,10 @@ un job à part : un échec n'en cache pas un autre.
 
 | Service | Unitaires | Intégration (Postgres) | Fonctionnels / navigateur |
 |---|---|---|---|
-| Serveur de jeu (`server/`) | `tests/unit` : protocole, salons, ligues (comparées à `ModLeague.java`), règles d'équipe, fichiers du jeu, Elo, limites par IP | `tests/integration` : `store.py` et `seed_demo.py` sur une vraie base | `tests/functional` : `server.py` lancé, faux jeux qui parlent le vrai protocole (salons, partie rapide, Elo, forfaits, ligue en ligne, anti-triche, redémarrage) |
+| Serveur de jeu (`server/`) | `tests/unit` : protocole, salons, ligues (comparées à `ModLeague.java`), tournois (`cup.py`, `cups.py`), règles d'équipe (16 équipes, gardiens), fichiers du jeu, Elo, limites par IP | `tests/integration` : `store.py` et `seed_demo.py` (tournois compris) sur une vraie base | `tests/functional` : `server.py` lancé, faux jeux qui parlent le vrai protocole (salons, partie rapide, Elo, forfaits, ligue et tournoi en ligne, anti-triche, redémarrage) |
 | Bot Discord (`discord_bot/`) | `tests/unit` : textes des trois langues, embeds, commandes et résultats postés, sans jeton ni Discord | `tests/integration` : `data.py` sur une base remplie par `server/store.py` | |
-| Site (`web/`) | `tests/unit` (Vitest) : `lib/` (i18n, jeu, ligues, téléchargement, version), `proxy.ts`, `/api/download` | `tests/integration` (Vitest) : toutes les requêtes de `lib/queries.ts`, `/api/players`, `/api/status` | `e2e` (Playwright) : toutes les pages en `/fr`, `/en`, `/pl` sur le build de production et la base de démonstration |
-| Mod (`mods/`) | `tests` : `check_texts.py` (textes des trois langues, polices, clés utilisées par le Java et les menus) | | |
+| Site (`web/`) | `tests/unit` (Vitest) : `lib/` (i18n, jeu, ligues, tournois, téléchargement, version), `proxy.ts`, `/api/download`, `/install.sh` | `tests/integration` (Vitest) : toutes les requêtes de `lib/queries.ts` (tournois sur une base à part), `/api/players`, `/api/status` | `e2e` (Playwright) : toutes les pages en `/fr`, `/en`, `/pl` sur le build de production et la base de démonstration |
+| Mod (`mods/`) | `tests` : `check_texts.py` (textes des trois langues, polices, clés utilisées par le Java et les menus) ; `install.sh` sur un faux dossier du jeu | | |
 
 ## Base de test
 
@@ -67,16 +67,26 @@ npm run build && npm run test:e2e     # navigateur, sur le serveur standalone du
 npm run lint && npm run typecheck
 ```
 
-Les e2e remplissent `E2E_DATABASE_URL` avec `e2e/seed.py` (`server/seed_demo.py`, plus une ligue finie et une ligue
-en cours), puis font tourner de faux matchs en direct pendant les tests (`e2e/seed.py --live`). Rapport :
+Les tests d'intégration écrivent aussi une seconde base, celle de la base de test suivie de `_cups`
+(`pet_soccer_test_cups`) : les tournois, à part pour que leurs matchs ne changent pas les totaux vérifiés ailleurs.
+
+Les e2e remplissent `E2E_DATABASE_URL` avec `e2e/seed.py` (`server/seed_demo.py`, avec ses trois tournois, plus une
+ligue finie et une ligue en cours), puis font tourner de faux matchs en direct pendant les tests (`e2e/seed.py --live`). Rapport :
 `npx playwright show-report`. `E2E_NO_SEED=1` garde la base telle quelle (relancer plus vite).
 
 ## Mod
 
 ```sh
 cd mods
-python -m pytest
+python -m pytest                          # tout
+python -m pytest tests/test_install_sh.py  # l'installateur Linux seul (bash, python3, zip et unzip)
 ```
+
+`test_install_sh.py` lance `installer/install.sh` tel quel avec `--game` et `--zip` sur un faux dossier du jeu
+(`PetSoccer.exe`, `code.pak`, `Data/`, `jre/`) et un faux paquet du mod aux chemins Windows : installation, classes
+ajoutées à `code.pak`, `code_inf.pak` recalculé, originaux gardés, langue, version, `play.sh`, raccourci, mise à jour
+depuis une ancienne version, puis `--uninstall` qui rend le dossier exactement comme avant. `HOME` et
+`XDG_DATA_HOME` pointent vers un dossier temporaire ; rien n'est téléchargé.
 
 `check_texts.py` attend des textes en CRLF, ce que donne une extraction sous Windows ; le test les remet en CRLF dans
 un dossier temporaire avant le contrôle, pour tourner aussi sous Linux.
@@ -85,9 +95,10 @@ Non testé en CI, faute de pouvoir le faire sous Linux sans le jeu :
 
 - la compilation du mod complet (`mods/build.ps1`) : il faut `code.pak` et le JRE du jeu (non versionnés), et
   PowerShell ; seule `ModLeague.java` est compilée, par `test_league.py` ;
-- l'installeur (`mods/installer/test_installer.py`) : il lance `install.ps1` avec Windows PowerShell sur une copie
+- l'installeur Windows (`mods/installer/test_installer.py`) : il lance `install.ps1` avec Windows PowerShell sur une copie
   de `game_pristine` et le paquet `build/PetSoccerMod.zip` ;
-- `mods/online-test.ps1` : deux vrais jeux qui se connectent au serveur.
+- `mods/online-test.ps1` : deux vrais jeux qui se connectent au serveur ;
+- dans `install.sh`, le téléchargement du jeu et du mod (réseau, GitHub) et le lancement par Proton ou wine.
 
 ## Vérification du code
 
@@ -102,7 +113,7 @@ ruff check --select F server/tests discord_bot/tests mods/tests web/tests web/e2
 | Workflow | Jobs |
 |---|---|
 | Qualité (`quality.yml`) | ruff ; ESLint, TypeScript et build de production du site |
-| Tests (`tests.yml`) | serveur (unitaires avec JDK 8, intégration, fonctionnels), bot (unitaires, intégration), site (unitaires, intégration, Playwright avec rapport en artefact si échec), mod |
+| Tests (`tests.yml`) | serveur (unitaires avec JDK 8, intégration, fonctionnels), bot (unitaires, intégration), site (unitaires, intégration, Playwright avec rapport en artefact si échec), mod (textes), installateur Linux (ShellCheck, `install.sh` sur un faux jeu) |
 | Sécurité (`security.yml`) | CodeQL (Python, TypeScript, workflows), `npm audit` et `pip-audit` ; chaque lundi en plus |
 | Images Docker (`docker.yml`) | build des trois images (sans les tests dedans), puis la pile `docker compose` : le site répond et voit le statut écrit par le serveur de jeu |
 | Conflits (`merge-conflicts.yml`) | étiquette « merge conflict » sur les pull requests à rebaser |
