@@ -32,7 +32,7 @@ const T = dict(
       {
         title: "Modes de jeu",
         items: [
-          "Ligue : 14 équipes puis playoffs à double élimination",
+          "Ligue : 16 équipes puis playoffs à double élimination",
           "Survie : enchaîne les manches, l'IA monte au niveau 10 et au-delà",
           "Les modes d'origine restent là",
         ],
@@ -60,7 +60,7 @@ const T = dict(
       "Un match en cours",
       "En ligne : salons et partie rapide",
       "Tactique : rôles et placements",
-      "Ligue : 14 équipes puis playoffs",
+      "Ligue : 16 équipes puis playoffs",
       "Profil : bilan et derniers matchs",
       "Menu principal avec ton rang",
     ],
@@ -97,7 +97,7 @@ const T = dict(
         {
           title: "Game modes",
           items: [
-            "League: 14 teams, then double-elimination playoffs",
+            "League: 16 teams, then double-elimination playoffs",
             "Survival: round after round, the AI climbs to level 10 and beyond",
             "The original modes are still there",
           ],
@@ -125,7 +125,7 @@ const T = dict(
         "A match in progress",
         "Online: rooms and quick match",
         "Tactics: roles and positions",
-        "League: 14 teams, then playoffs",
+        "League: 16 teams, then playoffs",
         "Profile: record and latest matches",
         "Main menu showing your rank",
       ],
@@ -161,7 +161,7 @@ const T = dict(
         {
           title: "Tryby gry",
           items: [
-            "Liga: 14 drużyn, potem play-offy z podwójną eliminacją",
+            "Liga: 16 drużyn, potem play-offy z podwójną eliminacją",
             "Przetrwanie: runda za rundą, SI rośnie do poziomu 10 i wyżej",
             "Oryginalne tryby nadal są dostępne",
           ],
@@ -189,7 +189,7 @@ const T = dict(
         "Trwający mecz",
         "Online: pokoje i szybka gra",
         "Taktyka: role i ustawienie",
-        "Liga: 14 drużyn, potem play-offy",
+        "Liga: 16 drużyn, potem play-offy",
         "Profil: bilans i ostatnie mecze",
         "Menu główne z twoją rangą",
       ],

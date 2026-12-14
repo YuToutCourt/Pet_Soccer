@@ -53,4 +53,10 @@
   celle du serveur (`server/rules/team_stats.scr`, envoyée à la fin de `PKT_RULES`), changeable sans nouvelle version. Inchangés : contre le gardien, `FeintChance_GK(100)` rend la feinte « réussie » dans `CalcFeint`, mais le gardien ne se fait jamais feinter en jeu (constat de l'utilisateur, 2026-12-11 : il prend le ballon autrement) ; super Feinte : chance 0 = jamais reprise par un joueur de champ (`ActionTakeBall`), le gardien peut la prendre ; joueur gelé : chance 0, sa feinte rate toujours.
   Les lignes `FeintChance_level` / `FeintChance_AI_level` ne servent plus.
 - Log : `[mod] difficulte niveau N` à chaque début de match.
+- Au-delà de 10 (Classé seulement, Elo > 1800, 2026-12-14) : `Param_max(valeur)` dans `difficulty.scr`. Un réglage
+  plafonné continue au rythme du niveau 9 → 10 (par niveau = 200 Elo) jusqu'à son plafond (`ModDifficulty.OverValue`,
+  appelé par `Strategy.FixDifficultyLevelF` après `FixDifficultyLevel(10)` ; `SetOver` pour Marking / MarkDistance).
+  Sans `_max`, le réglage reste au niveau 10 (feintes, gardiens : identiques pour les deux équipes en Classé).
+  Plafonds : pressing 0,05 (niveau 11), ballon libre 0,05 (11), après perte 0,1 (12), passes 2,4 (13), placement 40 (12),
+  tir 0,4 (11), distance de marquage 70 (12). Le niveau max (`GetMaxLevelF`) = le dernier plafond atteint = 13 (2400 Elo).
 - Codes : `LB8`, `LB9`, `LB0` (= 10). En match : niveau appliqué immédiatement. Au menu : règle Expert / Maître / Légende.

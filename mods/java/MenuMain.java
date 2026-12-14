@@ -390,6 +390,12 @@ public class MenuMain extends SoccerUserInterface {
          this.CallMethodIn("TacticsTest", 1.0F);
       }
 
+      // [mod] test de l'écran de choix d'équipe sans souris : ChooseTeamTest(animal) dans debugconf.scr
+      m_nChooseTeamTest = MenuChooseTeam.GetDebugTest();
+      if (m_nChooseTeamTest >= 0) {
+         this.CallMethodIn("ChooseTeamTest", 1.0F);
+      }
+
       // [mod] test de l'écran Contrôles sans souris : ControlsTest(1) dans debugconf.scr (voir notes/tactics.md)
       if (ModSwitch.GetDebugTest()) {
          this.CallMethodIn("ControlsTest", 1.0F);
@@ -406,6 +412,22 @@ public class MenuMain extends SoccerUserInterface {
          m_bOnlineTestDone = true;
          this.CallMethodIn("OnlineTest", 1.0F);
       }
+   }
+
+   private static int m_nChooseTeamTest = -1;
+
+   // [mod] ouvre le choix d'équipe d'un amical sur l'équipe de ChooseTeamTest
+   void ChooseTeamTest() {
+      this.DisableCallMethod("StartDemo");
+      CoreLogic.m_bMultiplayer = false;
+      CoreLogic.m_bChampionships = false;
+      CoreLogic.m_bSurvival = false;
+      CoreLogic.m_bLeague = false;
+      MenuBackground.SetPlayerType(0);
+      MenuChooseTeam cUI = (MenuChooseTeam)((SoccerMainMenuModule)this.GetModule()).GetUI(SoccerMainMenuModule._UI_CHOOSE_TEAM);
+      cUI.Reset();
+      cUI.ChooseAnimal(m_nChooseTeamTest);
+      ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_CHOOSE_TEAM);
    }
 
    // [mod] ouvre l'écran Contrôles (ControlsTest)

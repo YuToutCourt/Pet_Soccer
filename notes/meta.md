@@ -16,6 +16,12 @@ Options : `--workers 6` (jeux en même temps), `--per-pair 10`, `--levels 7,8` (
 (secondes de jeu, = `RankedHalf(4)`), `--speed 3`, `--limit n` (essai), `--db <url>` (sinon `pet-soccer` du
 Postgres local, port 54320). Ctrl+C ferme les jeux ; relancer sans `--reset` reprend.
 
+## Comptes des équipes et Elo (depuis la série 4, 2026-12-12)
+
+Chaque équipe a son compte (`TEAM_ACCOUNTS` de `meta_run.py`, jeton fixe `metateam000000nn`) et les matchs sont
+enregistrés classés : l'Elo bouge comme en partie classée et les équipes sont sur `/classement` du site.
+`--reset` vide aussi les comptes. Les séries 1 à 3 et la série de tactiques n'avaient pas d'Elo.
+
 ## Ce que fait le jeu (`ModMeta`)
 
 - `debugconf.scr` : `MetaMatch(A, tenue, B, tenue, niveau)`, `MetaHalf(s)`, `MetaSpeed(f)`. Au premier passage au
@@ -111,3 +117,48 @@ touche » moins le temps des supers ; le ballon libre fait environ 70 % du temps
 - Ils profitent à l'équipe forte : Tortue 0,90 pt contre le Dino en ORIGINE, 0,05 à 0,63 contre ses autres schémas
   (INDIVIDUEL le plus dur, ATTAQUE 7,5 buts marqués par match). Le schéma de la Tortue change peu (0,30 à 0,55 pt,
   dans le bruit à ~20 matchs).
+
+## Série 5 (2026-12-13, niveaux 5/6/7)
+
+Gardiens remontés et `KeeperDistance(400, 1500, 0.5)` (notes/team-stats.md). Depuis la série 5, en match de méta,
+les tirs de l'IA prennent le retard du gardien de leur niveau (`GKNoticeTime_level` de difficulty.scr : 0,22 / 0,17 /
+0,13 s aux niveaux 5 / 6 / 7, `AIFootBaller.GoalKeeperNotice`), comme un humain qui tire contre l'IA ; avant, tous
+les niveaux avaient le minimum de `KeeperNotice` (0,1 s). Les deux équipes d'un match ont le même niveau. 10 matchs
+par paire : 4 au niveau 5, 4 au 6, 2 au 7. Série 4 (488 matchs, niveaux 7/8) sauvée dans `build\meta\serie4.sql`.
+
+Résultats (1200 matchs, fini le 2026-12-13 à 15:26 ; script d'analyse dans le scratchpad, données en base locale) :
+- Le niveau change peu la conversion : 13,5 % des tirs marquent au niveau 5, 12,8 % au 6, 12,9 % au 7 (21 227 /
+  19 795 / 9 197 tirs). Les buts par match baissent plus nettement (5,99 / 5,27 / 4,95) parce que l'IA 5 tire plus
+  (44 tirs par match contre 41 et 38) : le retard de 0,22 s contre 0,13 s pèse peu.
+- Buts encaissés par tir : Girafe 6,4 %, Dino 9,5 %, Taureau 10,4 %, Éléphant 10,9 % … Pingouin 16,6 %, Robot
+  17,3 %. Rapport Robot/Girafe 2,7 (2,95 en série 4) alors que le Robot a ×0,1 et la Girafe ×1,6 : la taille du
+  gardien compte bien plus que son retard.
+- Classement aux points : Girafe 62 % (Elo 602) loin devant, puis Taureau 52 %, Gorille 51 %, Tortue 51 % ; derniers
+  Poulet 39 %, Panda 38 %, Robot 38 %.
+- Par distance : 25 % de buts à 400-800 unités, 20 % à 800-1200, 9 % à 1200-2000, puis 13 % au-delà de 2000
+  (27 000 tirs, la majorité). Ce rebond loin du but se voit aussi en ligne : position à vérifier (point de départ du
+  tir ou autre ?) avant de s'en servir.
+
+## Série 6 (2026-12-13, arrêtée à 456/1200)
+`KeeperDive(1)` (plongeon/saut × 1 + (Gardien − 90) %) avec `KeeperNotice(0.1, 0)` (même retard pour tous). Lancée à
+18:14, arrêtée à 20:36 par l'utilisateur. Sauvegarde : build/meta/serie6.sql, serie6_diag.jsonl, serie6_progress.json.
+- Buts par tir : 16,8 / 16,4 / 16,2 % aux niveaux 5 / 6 / 7 (série 5 : 13,5 / 12,8 / 12,9 %).
+- Buts encaissés par tir (444 matchs, ~1000 tirs par gardien) : Lion 10,0, Girafe 11,8, Panthère 13,0, Ours 13,4,
+  Tigre 14,0, Poulet 14,6, Panda 15,0, Grenouille 15,4, Dino 16,6, Tortue 17,6, Taureau 17,6, Requin 18,3,
+  Éléphant 21,1, Gorille 22,2, Robot 23,7, Pingouin 24,2 %.
+- Le plongeon court pénalise bien les grands (Girafe 6,4 → 11,8 %, Dino, Taureau, Éléphant, Gorille), mais le plongeon
+  long n'aide pas les petits : ils ont perdu le bonus de retard (×0,1), et ils dépassent peut-être le ballon (à voir en jeu).
+- Points : Lion 70,6 %, Panthère 65,7 %, Grenouille 61,5 % … Éléphant 36 %, Gorille 35 %, Pingouin 28,9 %.
+- Décision de l'utilisateur : garder les deux, retard selon la stat Gardien (`KeeperNotice(0.1, 3)`) et `KeeperDive`.
+
+## Série 7 (2026-12-14, arrêtée à 446/1200)
+
+`KeeperNotice(0.1, 3)` + `KeeperDive(1)` avec le plongeon plafonné au point d'arrivée du tir. Sauvegarde :
+`build/meta/serie7.sql`, `serie7_diag.jsonl`, `serie7_progress.json`, `serie7_console.log`.
+- Buts encaissés par tir (437 matchs) : Poulet 12,1, Lion 12,5, Grenouille 12,8, Ours 12,8, Girafe 12,9 … Gorille 23,5,
+  Pingouin 24,2, Éléphant 24,6, Robot 28,2 % (série 5 : Robot 17,3, Pingouin 16,6).
+- Le plongeon allongé (Gardien > 90) n'aide pas les petits gardiens : Robot, Pingouin, Tortue, Requin (×1,27 à ×1,35)
+  sont en bas. Décision : `KeeperDive` ne fait plus que raccourcir (sous 90), plus de bonus au-dessus.
+- Points : Grenouille 68 %, Ours 66 %, Tigre 66 %, Lion 64 % … Pingouin 37 %, Éléphant 24 %, Gorille 23 %, Robot 23 %.
+- Suite (demande de l'utilisateur) : stats remontées (Éléphant, Gorille, Robot, Pingouin, Taureau, Dino, Panda ; Poulet
+  plus lent), plus de supers par match et tirage du super selon le score (`notes/tactics.md`).

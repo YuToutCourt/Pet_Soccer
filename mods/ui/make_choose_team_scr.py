@@ -1,5 +1,5 @@
 # Écran « choix de l'équipe » (data/menu/scr/ChooseTeam{640,,1024}.scr, copiés depuis game_pristine) :
-# les trois barres à 5 points (UIProgressSkills imbriqués, ID_PROGRESS_STRENGTH) sont remplacées par des barres
+# les trois barres à 5 points (quatre depuis la 3.0, + Gardien) (UIProgressSkills imbriqués, ID_PROGRESS_STRENGTH) sont remplacées par des barres
 # qui partent de la gauche (moyenne des équipes au milieu, orange / rouge / vert), avec l'effet en clair (voir notes/team-stats.md, « Affichage dans le menu »).
 # Pour chaque stat S : ID_LABEL_S (nom, à gauche), ID_EFFECT_S (effet, à droite), ID_TRACK_S (piste),
 # ID_FILL_S (remplissage depuis la gauche, réglé par MenuChooseTeam.java), ID_MID_S (repère de la moyenne).
@@ -17,9 +17,9 @@ TRACK = (2.0, 2.0, 62.0, 14.0)     # doit rester aligné sur make_stat_bars.py e
 GREEN = (2.0, 18.0, 62.0, 30.0)
 MID = (2.0, 50.0, 62.0, 62.0)
 
-STATS = ("STRENGTH", "ACCURACY", "TURNING")
+STATS = ("STRENGTH", "ACCURACY", "TURNING", "KEEPER")
 BAR_X, BAR_W, BAR_H = 0.1, 0.8, 0.03   # doivent rester alignés sur MenuChooseTeam.java (_BAR_*)
-BAR_Y = (0.665, 0.77, 0.875)
+BAR_Y = (0.6, 0.695, 0.79, 0.885)   # 3.0 : 4 barres (Gardien) ; le texte d'info finit vers 0,51
 TEXT_H = 0.045
 MID_W = 0.006
 # police de l'effet : la petite police du mod (SoccerFonts), chargée à toutes les résolutions ; les autres FLRoman ne

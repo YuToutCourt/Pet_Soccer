@@ -5,6 +5,7 @@ import { SectionTitle, TeamLogo } from "@/components/ui";
 import { team, TEAM_STATS } from "@/lib/game";
 import { dict, INTL, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
+import { PatchV3, V3_META_DESC } from "./v3";
 
 // Stats avant / après (mods/data/Data/team_stats.scr). Ordre : Force, Précision, Réflexe.
 type Stats = [number, number, number];
@@ -660,7 +661,7 @@ type Texts = (typeof T)["fr"];
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
-  return { title: T[lang].metaTitle, description: DEC[lang].metaDesc };
+  return { title: T[lang].metaTitle, description: V3_META_DESC[lang] };
 }
 
 const decimal = (lang: Lang, n: number) => n.toLocaleString(INTL[lang], { maximumFractionDigits: 1 });
@@ -1034,7 +1035,7 @@ function PatchDec({ lang, t, nov, title }: { lang: Lang; t: (typeof DEC)["fr"]; 
     <div className="space-y-8">
       <div>
         <span className="chip bg-gold-300/15 text-gold-300">{t.date}</span>
-        <h1 className="title-game mt-2 text-4xl">{title}</h1>
+        <h2 className="title-game mt-2 text-3xl">{title}</h2>
         <p className="mt-2 max-w-3xl text-ink-dim">{t.intro}</p>
         <p className="mt-2 max-w-3xl text-sm text-ink-muted">{t.online}</p>
       </div>
@@ -1138,7 +1139,10 @@ export default async function Page() {
   const t = T[lang];
   return (
     <div className="space-y-14">
-      <PatchDec lang={lang} t={DEC[lang]} nov={t} title={t.title} />
+      <PatchV3 lang={lang} />
+      <div className="border-t border-white/10 pt-10">
+        <PatchDec lang={lang} t={DEC[lang]} nov={t} title={t.title} />
+      </div>
       <div className="border-t border-white/10 pt-10">
         <PatchNow lang={lang} t={t} title={DEC[lang].novTitle} />
       </div>

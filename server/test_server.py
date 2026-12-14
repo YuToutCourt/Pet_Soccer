@@ -126,6 +126,18 @@ class Game:
             if info["seq"] == self.seq:
                 return info
 
+    def cup(self, cmd, **kw):
+        """Commande de tournoi (PKT_CUP) ; renvoie la réponse décodée (PKT_CUP_INFO)."""
+        self.seq += 1
+        self.sock.sendto(P.make_cup(self.client_id, self.seq, cmd, secret=self.secret, **kw), self.server)
+        while True:
+            data = self.recv(P.PKT_CUP_INFO)
+            if data is None:
+                return None
+            info = P.read_cup_info(data)
+            if info["seq"] == self.seq:
+                return info
+
 
 checks = 0
 
@@ -839,7 +851,7 @@ def test_parse():
 
 LEAGUE_SETTINGS = dict(qualifiers=4, reset=False, points_win=3, points_draw=1, form=2.0, goals_per_minute=0.2,
                        home_bonus=0.1, strength_effect=0.08, delay=40, half=4)  # délai : 40 « minutes » = 2 s (--league-minute 0.05)
-RATINGS14 = [91.5, 88.0, 93.25, 86.0, 90.0, 89.5, 92.0, 87.25, 90.75, 88.5, 94.0, 85.5, 91.0, 89.0]
+RATINGS14 = [91.5, 88.0, 93.25, 86.0, 90.0, 89.5, 92.0, 87.25, 90.75, 88.5, 94.0, 85.5, 91.0, 89.0, 90.5, 87.5]  # 16 équipes depuis la 3.0
 LEAGUE_SAVED = {}
 
 
@@ -915,8 +927,8 @@ def test_league(port):
     info = a.league(P.LG_START)
     lg = info["league"]
     save = read_save(lg["state"])
-    check("ligue lancée : 14 équipes, 13 journées, l'état arrive avec Alice comme « joueur » (%d octets)" % lg["size"],
-          lg["flags"] & P.LGF_STARTED and save["teams"] == 14 and save["rounds"] == 13 and save["player"] == 3 == lg["my_team"]
+    check("ligue lancée : 16 équipes, 15 journées, l'état arrive avec Alice comme « joueur » (%d octets)" % lg["size"],
+          lg["flags"] & P.LGF_STARTED and save["teams"] == 16 and save["rounds"] == 15 and save["player"] == 3 == lg["my_team"]
           and lg["size"] < 1400)
     check("délai de la journée annoncé", 0 <= lg["deadline"] <= 2)
     check("état déjà connu : pas renvoyé", league_sync(a, lg["version"])["state"] is None)
@@ -1042,6 +1054,121 @@ def test_league_persist(port):
           and read_save(lg["state"])["champion"] >= 0)
     a.league(P.LG_LEAVE)
     check("Alice quitte la ligue finie", league_sync(a) is None)
+
+
+# ------------------------------------------------------------------ tournoi en ligne (cups.py), à 4 joueurs
+
+CUP_ARGS = ["--cup-code", "COUP", "--cup-size", "4", "--cup-minute", "0.05"]  # délai de 40 « minutes » = 2 s
+CUP_SAVED = {}
+
+
+def cup_sync(game):
+    return game.cup(P.CP_SYNC)["cup"]
+
+
+def cup_room_match(games, key, match_id, gh, gg):
+    """Les deux joueurs du match cliquent « jouer » : salon classé, le match se joue, score gh-gg (hôte, invité).
+    Renvoie la réponse PKT_INFO de l'invité à la fin du match."""
+    c = cup_sync(games[0])
+    m = c["matches"][key]
+    host, guest = games[m["a"]], games[m["b"]]
+    host.cup(P.CP_PLAY, key=key)
+    check("l'autre voit que %s l'attend" % host.name,
+          any(x["flags"] & P.LGM_WAITING for x in cup_sync(guest)["members"]))
+    guest.cup(P.CP_PLAY, key=key)
+    ih, ig = host.ask(P.PKT_STATE, b""), guest.ask(P.PKT_STATE, b"")
+    check("match de tournoi : salon classé ouvert, le premier nommé en hôte, drapeaux ligue + tournoi",
+          ih["code"] != "" and ih["code"] == ig["code"] and ih["ranked"] and ih["league"] and ih["cup"] and ig["cup"]
+          and ih["role"] == P.ROLE_HOST and ig["role"] == P.ROLE_GUEST)
+    play(host, guest, match_id)
+    host.report(match_id, P.MATCH_FINISHED, gh, gg)
+    info = guest.report(match_id, P.MATCH_FINISHED, gh, gg)
+    host.ask(P.PKT_LEAVE)
+    guest.ask(P.PKT_LEAVE)
+    return info
+
+
+def test_cup(port):
+    games = [Game(port, 121 + i, name) for i, name in enumerate(("Alice", "Bob", "Chloé", "David"))]
+    extra = Game(port, 125, "Eve")
+    for g in games + [extra]:
+        g.hello()
+    a = games[0]
+    check("pas de tournoi au départ", cup_sync(a) is None)
+    check("délai trop long refusé", a.cup(P.CP_CREATE, delay=99999)["error"] == P.LGE_BAD)
+    info = a.cup(P.CP_CREATE, delay=40, half=3)
+    c = info["cup"]
+    check("tournoi créé (code %s), Alice créatrice, 4 places" % c["code"],
+          info["error"] == P.LGE_NONE and c["code"] == "COUP" and c["flags"] == P.LGF_OWNER and c["size"] == 4
+          and c["half"] == 3 and c["delay"] == 40 and len(c["members"]) == 1 and c["round"] == -1)
+    check("lancer seule : refusé (il faut le tournoi complet)", a.cup(P.CP_START)["error"] == P.LGE_NOT_FULL)
+    check("Bob entre sans code", games[1].cup(P.CP_JOIN, code="")["cup"]["code"] == "COUP")
+    for g in games[2:]:
+        check("%s entre avec le code" % g.name, g.cup(P.CP_JOIN, code="coup")["error"] == P.LGE_NONE)
+    check("tournoi complet : Eve refusée", extra.cup(P.CP_JOIN, code="COUP")["error"] == P.LGE_FULL)
+    check("seule la créatrice lance", games[1].cup(P.CP_START)["error"] == P.LGE_NOT_OWNER)
+    info = a.cup(P.CP_START)
+    c = info["cup"]
+    check("tournoi lancé : 1 poule de 4, 2 matchs au premier tour, 4 tours, délai annoncé (%d octets)" % c["bytes"],
+          c["flags"] & P.LGF_STARTED and c["round"] == 0 and c["rounds"] == 4 and len(c["matches"]) == 6
+          and all(m["group"] == 0 for m in c["members"]) and 0 <= c["deadline"] <= 2 and c["my_key"] >= 0)
+    check("Eve ne peut plus entrer", extra.cup(P.CP_JOIN, code="COUP")["error"] == P.LGE_STARTED)
+
+    # tour 1 : le match d'Alice se joue dans un salon ; l'autre, personne ne clique « jouer » : forfait des deux au délai
+    k1 = c["my_key"]
+    k2 = next(k for k, m in enumerate(c["matches"]) if m["round"] == 0 and k != k1)
+    m1 = c["matches"][k1]
+    info = cup_room_match(games, k1, 9001, 2, 1)
+    check("le match compte pour l'Elo en ligne", info["result"]["outcome"] == P.RESULT_RATED)
+    c = cup_sync(a)
+    check("... et pour le tournoi : 2-1", c["matches"][k1]["state"] == 1 and (c["matches"][k1]["ga"], c["matches"][k1]["gb"]) == (2, 1)
+          and c["members"][m1["a"]]["pts"] == 3 and c["round"] == 0)
+    time.sleep(2.6)
+    c = cup_sync(a)
+    check("délai dépassé : forfait des deux sur le match où personne n'a cliqué, tour suivant",
+          c["matches"][k2]["state"] == 4 and c["round"] == 1)
+
+    # tour 2 : un joueur de chaque match clique « jouer », l'autre pas : il gagne 3-0 au délai
+    clicked = []
+    for k, m in enumerate(c["matches"]):
+        if m["round"] == 1:
+            games[m["b"]].cup(P.CP_PLAY, key=k)
+            clicked.append((k, m["b"]))
+    time.sleep(2.6)
+    c = cup_sync(a)
+    check("délai dépassé : celui qui a cliqué « jouer » gagne 3-0",
+          all(c["matches"][k]["state"] == 2 and c["matches"][k]["gb"] == 3 for k, _ in clicked) and c["round"] == 2)
+
+    # tour 3 : la créatrice passe le tour (personne n'a cliqué : forfaits des deux)
+    check("seule la créatrice passe un tour", games[1].cup(P.CP_SKIP)["error"] == P.LGE_NOT_OWNER)
+    c = a.cup(P.CP_SKIP)["cup"]
+    check("tour passé : la finale est ouverte entre les deux premiers", c["round"] == 3 and len(c["matches"]) == 7
+          and {c["matches"][6]["a"], c["matches"][6]["b"]} == {i for i, m in enumerate(c["members"]) if m["rank"] in (0, 1)})
+    fin = c["matches"][6]
+    info = cup_room_match(games, 6, 9002, 1, 1)
+    c = cup_sync(a)
+    check("finale nulle (match interrompu) : à rejouer", c["matches"][6]["state"] == 0 and c["round"] == 3)
+    cup_room_match(games, 6, 9003, 0, 2)
+    c = cup_sync(a)
+    check("finale jouée : tournoi fini, champion %s" % games[fin["b"]].name,
+          c["flags"] & P.LGF_OVER and c["champion"] == fin["b"] and c["my_key"] == -1 and c["deadline"] == -1)
+    check("le match de tournoi est enregistré dans la base (genre cup)",
+          db_one("SELECT count(*) FROM matches WHERE kind = 'cup'")[0] == 3)
+    CUP_SAVED["version"] = c["version"]
+
+
+def test_cup_persist(port):
+    a = Game(port, 131, "Alice", token="jeton%027d" % 121)
+    a.hello()
+    c = cup_sync(a)
+    check("serveur relancé : le tournoi fini est gardé", c is not None and c["version"] == CUP_SAVED["version"]
+          and c["flags"] & P.LGF_OVER)
+    a.cup(P.CP_LEAVE)
+    check("Alice quitte le tournoi fini", cup_sync(a) is None)
+    b = Game(port, 132, "Bob", token="jeton%027d" % 122)
+    b.hello()
+    c = cup_sync(b)
+    check("Bob le voit encore, Alice partie", c is not None and c["members"][0]["flags"] & P.LGM_LEFT)
 
 
 # ------------------------------------------------------------------ sans réseau : file d'attente par Elo, adresses
@@ -1414,9 +1541,21 @@ def read_rules(data):
         teams[name] = struct.unpack_from(">3h", data, off)
         off += 6
     (feint,) = struct.unpack_from(">f", data, off)  # 2.9.2 : à la fin, ignoré par les jeux plus anciens
-    check("PKT_RULES : rien après FeintChance", off + 4 == len(data))
+    off += 4
+    notice = struct.unpack_from(">2f", data, off)  # 3.0 : KeeperNotice, puis le gardien de chaque équipe
+    off += 8
+    keepers = {}
+    for name in teams:
+        (keepers[name],) = struct.unpack_from(">h", data, off)
+        off += 2
+    distance = struct.unpack_from(">3f", data, off)  # 3.0 : KeeperDistance, après les gardiens
+    off += 12
+    (dive,) = struct.unpack_from(">f", data, off)  # 3.0 : KeeperDive, après KeeperDistance
+    off += 4
+    check("PKT_RULES : rien après KeeperDive", off == len(data))
     return rev, dict(teams=teams, effects=f[0:3], force_effects=f[3:5], keeper_min_reach=f[5], keeper_min_width=f[6],
-                     feint_chance=feint)
+                     feint_chance=feint, keeper_notice=notice, keepers=keepers,
+                     keeper_distance=distance, keeper_dive=dive)
 
 
 def ask_rules(game):
@@ -1432,7 +1571,7 @@ def write_stats(text):
 
 
 def test_team_rules_file():
-    """Le fichier de stats du serveur : 14 équipes, mêmes noms que le jeu, lu comme lui."""
+    """Le fichier de stats du serveur : 16 équipes, mêmes noms que le jeu, lu comme lui."""
     java = open(os.path.join(os.path.dirname(HERE), "mods", "java", "EAnimals.java"), encoding="utf-8").read()
     start = java.index("m_sNames = new String[]{")
     names = java[start:java.index("};", start)].split('"')[1::2]
@@ -1449,13 +1588,25 @@ def test_team_rules_file():
             if l and not l.startswith("!")}
     check("team_stats.scr : chaque mot-clé est déclaré par une ligne « ! » (sinon le jeu n'en lit pas la suite)",
           used <= declared)
-    check("stats du mod lues : 14 équipes, Tigre 95/85/105, Effects(1.0, 2.6, 0.7), KeeperMinReach 95, FeintChance 60",
-          len(rules["teams"]) == 14 and rules["teams"]["Tiger"] == (95, 85, 105) and rules["effects"] == (1.0, 2.6, 0.7)
-          and rules["keeper_min_reach"] == 95.0 and rules["feint_chance"] == 60.0)
+    check("stats du mod lues : 16 équipes, Tigre 95/85/105, Effects(1.0, 2.6, 0.7), KeeperMinReach 0, FeintChance 60",
+          len(rules["teams"]) == 16 and rules["teams"]["Tiger"] == (95, 85, 105) and rules["effects"] == (1.0, 2.6, 0.7)
+          and rules["keeper_min_reach"] == 0.0 and rules["feint_chance"] == 60.0)
+    check("gardiens (3.0) : KeeperNotice(0.1, 3), KeeperDistance(400, 1500, 0.5), KeeperDive(1), Robot 125, Girafe 70",
+          rules["keeper_notice"] == (0.1, 3.0) and rules["keeper_distance"] == (400.0, 1500.0, 0.5)
+          and rules["keeper_dive"] == 1.0
+          and rules["keepers"]["Robo"] == 125 and rules["keepers"]["Giraffe"] == 70 and len(rules["keepers"]) == 16)
+    no_dist = "\n".join(l for l in served.decode("cp1252").splitlines() if not l.startswith("KeeperDistance"))
+    check("sans ligne KeeperDistance : 400, 400, 0,5 (jeu d'avant)",
+          team_rules.parse(no_dist)["keeper_distance"] == (400.0, 400.0, 0.5))
+    no_dive = "\n".join(l for l in served.decode("cp1252").splitlines() if not l.startswith("KeeperDive"))
+    check("sans ligne KeeperDive : 0 (jeu d'avant)", team_rules.parse(no_dive)["keeper_dive"] == 0.0)
     no_feint = "\n".join(l for l in served.decode("cp1252").splitlines() if not l.startswith("FeintChance"))
     check("sans ligne FeintChance : 60 par défaut", team_rules.parse(no_feint)["feint_chance"] == 60.0)
     for bad, why in (('Team("Bear", 90, 90)', "deux stats"), ('Team("Ours", 90, 90, 90)', "équipe inconnue"),
-                     ('Team("Bear", 900, 90, 90)', "stat hors bornes"), ("FeintChance(150)", "FeintChance au-delà de 100")):
+                     ('Team("Bear", 900, 90, 90)', "stat hors bornes"), ("FeintChance(150)", "FeintChance au-delà de 100"),
+                     ("KeeperDistance(1500, 400, 0.5)", "KeeperDistance loin < proche"),
+                     ("KeeperDistance(400, 1500)", "KeeperDistance à deux valeurs"),
+                     ("KeeperDive(9)", "KeeperDive au-delà de 5")):
         try:
             team_rules.parse(served.decode("cp1252") + "\n" + bad + "\n")
             ok = False
@@ -1472,8 +1623,10 @@ def test_rules(port):
     check("PKT_INFO porte la révision des stats du serveur (%d)" % first, first != 0)
     rev, rules = ask_rules(g)
     check("PKT_RULES_ASK : les stats du fichier du serveur, même révision",
-          rev == first and rules["teams"]["Tiger"] == (95, 85, 105) and len(rules["teams"]) == 14
-          and abs(rules["effects"][1] - 2.6) < 1e-6 and rules["keeper_min_width"] == 90.0 and rules["feint_chance"] == 60.0)
+          rev == first and rules["teams"]["Tiger"] == (95, 85, 105) and len(rules["teams"]) == 16
+          and abs(rules["effects"][1] - 2.6) < 1e-6 and rules["keeper_min_width"] == 0.0 and rules["feint_chance"] == 60.0
+          and abs(rules["keeper_notice"][0] - 0.1) < 1e-6 and rules["keepers"]["Robo"] == 125
+          and rules["keeper_distance"] == (400.0, 1500.0, 0.5) and abs(rules["keeper_dive"] - 1.0) < 1e-6)
     info = g.ask(P.PKT_CREATE)
     check("... la révision est dans toutes les réponses (salon créé)", info["rules_rev"] == first and len(info["code"]) == 4)
 
@@ -1502,7 +1655,7 @@ def test_rules(port):
     time.sleep(1.0)
     second = g.hello()["rules_rev"]
 
-    write_stats('Team("Tiger", 999, 1, 1)\n')  # abîmé : 13 équipes manquent, stat hors bornes
+    write_stats('Team("Tiger", 999, 1, 1)\n')  # abîmé : 15 équipes manquent, stat hors bornes
     time.sleep(1.0)
     info = g.hello()
     rev, rules = ask_rules(g)
@@ -1544,6 +1697,8 @@ for name, test, args in (("salons", test_rooms, []), ("silence", test_timeout, [
                          ("spectateurs", test_spectators, ["--max-spectators", "2"]),
                          ("ligue en ligne", test_league, LEAGUE_ARGS),
                          ("ligue gardée", test_league_persist, LEAGUE_ARGS),
+                         ("tournoi en ligne", test_cup, CUP_ARGS),
+                         ("tournoi gardé", test_cup_persist, CUP_ARGS),
                          ("sécurité : secret de session, amplification", test_security, []),
                          ("anti-triche : fichiers de règles modifiés", test_modified, []),
                          ("anti-triche coupé (--no-file-check)", test_no_file_check, ["--no-file-check"]),

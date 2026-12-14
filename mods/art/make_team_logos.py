@@ -1,5 +1,6 @@
 # Génère les logos des équipes ajoutées (128x128 RGBA, style data/menu/logos/T_Logo_*.png) :
-#   T_Logo_Pandrid.png (Real Pandrid) et T_Logo_Tigermund.png (Borussia Tigermund).
+#   T_Logo_Pandrid.png (Real Pandrid), T_Logo_Tigermund.png (Borussia Tigermund), et depuis la 3.0
+#   T_Logo_PinguSG.png (Pingu Saint-Germain) et T_Logo_Juvelephantus.png (Juvelephantus).
 # Réutilise l'anneau métal, le texte en arc et la couronne de make_rank_logos.py.
 # Usage : python mods/art/make_team_logos.py  ->  mods/data/Data/Menu/logos/
 import math
@@ -121,9 +122,78 @@ def tigermund():
     return finish(img, "Tigermund")
 
 
+def penguin_face(img, cx, cy, k):
+    d = ImageDraw.Draw(img)
+    black, white, orange, yellow = (22, 24, 34, 255), (250, 250, 246, 255), (250, 132, 30, 255), (255, 190, 40, 255)
+    ellipse(d, cx, cy, 80 * k, 84 * k, fill=black, outline=INK, width=int(6 * k))
+    # visage blanc en cœur
+    for sx in (-1, 1):
+        ellipse(d, cx + sx * 26 * k, cy + 4 * k, 36 * k, 44 * k, fill=white)
+    ellipse(d, cx, cy + 34 * k, 44 * k, 34 * k, fill=white)
+    for sx in (-1, 1):                                       # taches jaunes des joues
+        rotated_ellipse(img, cx + sx * 72 * k, cy + 28 * k, 12 * k, 22 * k, -sx * 20, yellow)
+    d = ImageDraw.Draw(img)
+    for sx in (-1, 1):                                       # yeux
+        ellipse(d, cx + sx * 26 * k, cy - 6 * k, 14 * k, 16 * k, fill=white, outline=black, width=int(3 * k))
+        ellipse(d, cx + sx * 23 * k, cy - 4 * k, 7 * k, 9 * k, fill=black)
+        ellipse(d, cx + sx * 21 * k, cy - 8 * k, 2.5 * k, 2.5 * k, fill=white)
+    d.polygon([(cx - 18 * k, cy + 16 * k), (cx + 18 * k, cy + 16 * k), (cx, cy + 40 * k)], fill=orange, outline=INK)
+    d.line([(cx - 14 * k, cy + 22 * k), (cx + 14 * k, cy + 22 * k)], fill=(150, 70, 20, 255), width=int(3 * k))
+
+
+def elephant_face(img, cx, cy, k):
+    d = ImageDraw.Draw(img)
+    grey, pink, ivory, black = (150, 156, 170, 255), (226, 160, 165, 255), (252, 244, 220, 255), (22, 22, 26, 255)
+    for sx in (-1, 1):                                       # oreilles
+        ellipse(d, cx + sx * 70 * k, cy - 8 * k, 46 * k, 54 * k, fill=grey, outline=INK, width=int(5 * k))
+        ellipse(d, cx + sx * 72 * k, cy - 6 * k, 30 * k, 38 * k, fill=pink)
+    ellipse(d, cx, cy - 10 * k, 60 * k, 58 * k, fill=grey, outline=INK, width=int(6 * k))
+    for sx in (-1, 1):                                       # défenses
+        d.polygon([(cx + sx * 20 * k, cy + 28 * k), (cx + sx * 32 * k, cy + 30 * k), (cx + sx * 44 * k, cy + 62 * k)],
+                  fill=ivory, outline=INK)
+    # trompe
+    d.polygon([(cx - 17 * k, cy + 10 * k), (cx + 17 * k, cy + 10 * k), (cx + 12 * k, cy + 70 * k), (cx + 26 * k, cy + 80 * k),
+               (cx + 20 * k, cy + 92 * k), (cx - 4 * k, cy + 80 * k), (cx - 12 * k, cy + 40 * k)], fill=grey, outline=INK)
+    for i in range(4):
+        yy = cy + (22 + i * 13) * k
+        d.line([(cx - 12 * k, yy), (cx + 10 * k, yy)], fill=(110, 114, 126, 255), width=int(3 * k))
+    for sx in (-1, 1):                                       # yeux
+        ellipse(d, cx + sx * 26 * k, cy - 14 * k, 9 * k, 10 * k, fill=(250, 250, 246, 255), outline=black, width=int(3 * k))
+        ellipse(d, cx + sx * 24 * k, cy - 13 * k, 4.5 * k, 6 * k, fill=black)
+
+
+def pingusg():
+    # bleu marine, bande rouge au centre (à la façon du club parisien)
+    img = badge(((40, 52, 110), (14, 22, 60)), ((218, 32, 44), (140, 12, 22)), (230, 230, 236), "PINGU SAINT-GERMAIN",
+                int(8 * S))
+    band = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    ImageDraw.Draw(band).rectangle((C - 46, 0, C + 46, W), fill=(218, 32, 44, 255))
+    ImageDraw.Draw(band).rectangle((C - 54, 0, C - 46, W), fill=(250, 250, 250, 255))
+    ImageDraw.Draw(band).rectangle((C + 46, 0, C + 54, W), fill=(250, 250, 250, 255))
+    clip = Image.new("L", (W, W), 0)
+    ImageDraw.Draw(clip).ellipse((C - R_BAND + 3, C - R_BAND + 3, C + R_BAND - 3, C + R_BAND - 3), fill=255)
+    img.paste(band, (0, 0), Image.fromarray(np.minimum(np.asarray(clip), np.asarray(band)[..., 3]), "L"))
+    penguin_face(img, C, C + 8, 1.0)
+    return finish(img, "PinguSG")
+
+
+def juvelephantus():
+    # rayures noires et blanches (à la façon du club turinois)
+    img = badge(((250, 250, 250), (220, 220, 220)), ((30, 30, 30), (6, 6, 6)), (200, 170, 60), "JUVELEPHANTUS", int(10 * S))
+    band = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(band)
+    for i in range(-6, 7, 2):
+        bd.rectangle((C + i * 26 - 13, 0, C + i * 26 + 13, W), fill=(20, 20, 20, 255))
+    clip = Image.new("L", (W, W), 0)
+    ImageDraw.Draw(clip).ellipse((C - R_BAND + 3, C - R_BAND + 3, C + R_BAND - 3, C + R_BAND - 3), fill=255)
+    img.paste(band, (0, 0), Image.fromarray(np.minimum(np.asarray(clip), np.asarray(band)[..., 3]), "L"))
+    elephant_face(img, C, C - 6, 0.95)
+    return finish(img, "Juvelephantus")
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
-    tiles = [pandrid(), tigermund()]
+    tiles = [pandrid(), tigermund(), pingusg(), juvelephantus()]
     sheet = Image.new("RGBA", (128 * len(tiles) + 8 * (len(tiles) + 1), 144), (70, 90, 60, 255))
     for i, t in enumerate(tiles):
         sheet.alpha_composite(t, (8 + i * 136, 8))

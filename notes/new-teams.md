@@ -96,3 +96,39 @@ Le jeu dessine son propre curseur, piloté par des mouvements **relatifs** de la
 - Écran de démo (`MenuMain.StartDemo`) et touches de debug `[` / `]` : toujours limités aux 12 équipes d'origine.
 - Les dimensions de collision (`vMeshExtents`) restent celles de l'ours et de la panthère, même si le Panda est plus
   rond et le Tigre plus massif : la taille du modèle pèse beaucoup sur les arrêts (méta, `meta.md`).
+
+## 3.0 : Pingouin et Éléphant (2026-12-12)
+
+Indices 14 (`Penguin`, « Pingu Saint-Germain ») et 15 (`Elephant`, « Juvelephantus ») ; `_ANIMALS_COUNT = 16`.
+Même méthode que Panda et Tigre ; en plus de la table ci-dessus :
+
+| Où | Changement |
+|---|---|
+| `EAnimals` | maillages `pingwin.3da` / `slon.3da`, textures `pingwin_*` / `slon_*`, icônes `pingwiny0n` / `slonie0n` ; voix : poule (2) et taureau (1) |
+| `AIPenguin`, `AIElephant` | copies d'`AIChicken` / `AIBull` ; collision 52 × 66 × 52 (petit) et 108 × 92 × 108 (gros) |
+| `Watcher` | public : 14 = poule, 15 = taureau |
+| `ETeams` | `GetHomeField` 14 → 0 (stade des ours), 15 → 5 (stade des girafes) ; tableaux de stats à 16 |
+| `MenuLeague`, `ModOnlineLeague` | classement à 16 lignes, ligue en ligne à 16 joueurs (deux colonnes de 8) |
+| `ModDiscord` | logos `pingusg`, `juvelephantus` (à envoyer sur le portail Discord) |
+| serveur | `leagues.ANIMALS = 16`, `team_rules.ANIMALS`, tests (`RATINGS` à 16) |
+| site, bot | `web/lib/game.ts`, `discord_bot/texts.py` |
+
+Modèles : `make_animal_meshes.py <dossier> pingwin slon`. Pingouin = squelette de la poule (`kurczak.3DA`), tête
+ronde noire à joues blanches, bec orange, taches jaunes, ailerons noirs, ventre blanc. Éléphant = squelette du
+taureau (`Byk.3DA`, anneaux du nez retirés), oreilles rondes roses (ellipsoïdes plats paramétriques, `flat=True`),
+défenses, trompe enroulée, peau grise. Le gorille était trop déformé par ses matrices de pose (écart jusqu'à 17,7).
+Textures : `make_team_textures.py` (`new_teams()`), maillot seulement sur la zone `KIT_BONES`. Logos :
+`make_team_logos.py`.
+
+Retouches du 2026-12-14 (l'utilisateur : « le maillot du pingouin lui va pas, c'est mal formé ») :
+- Pingouin : le tronc n'est plus épaissi os par os (cône sur un cou de poule) mais projeté sur un œuf lisse
+  (`penguin_egg`, profil `EGG_Y`/`EGG_R`) ; cou fondu dans le corps, tête descendue de 2,5 (`G_DROP`), restes de la
+  tête de poule rentrés dans l'œuf ; ailerons plats dans le bon sens (larges de profil), un peu raccourcis et
+  écartés du corps.
+- Peinture du corps cuite sur la forme déformée (avant : sur la poule et le taureau d'origine) et sur les trois
+  niveaux de détail : les texels que seul un niveau grossier utilise gardaient le rouge du taureau.
+- `repaint_skin` : le noir d'origine n'est gardé qu'à 3 texels au plus du maillot (contour) ; les grandes ombres
+  noires du taureau sont repeintes en gris. Fourrure rouge sombre du taureau détectée dès v > 0,04.
+
+Test sans souris : `ChooseTeamTest(14)` + `NetAuto(3)` dans debugconf ouvre l'écran de choix sur cette équipe ;
+`MetaMatch(14,0,15,0,8)` joue un match IA contre IA.

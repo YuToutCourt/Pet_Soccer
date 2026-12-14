@@ -3,6 +3,7 @@
 import type { Fragment } from "postgres";
 import { db } from "./db";
 import { rankOf, RANKS } from "./game";
+import type { CupData } from "./cup";
 import type { LeagueData } from "./league";
 
 // --- types ---
@@ -647,8 +648,56 @@ export async function getLeague(id: number) {
   if (!row) return null;
   // matchs joués en ligne entre deux joueurs (les matchs contre l'IA se jouent en solo et ne sont pas enregistrés)
   const matches = await sql<{ id: number; key: number }[]>`
-    SELECT id, league_key AS key FROM matches WHERE league_id = ${id} AND league_key IS NOT NULL ORDER BY played_at`;
+    SELECT id, league_key AS key FROM matches WHERE kind = 'league' AND league_id = ${id} AND league_key IS NOT NULL ORDER BY played_at`;
   return { ...row, matchByKey: new Map(matches.map((m) => [m.key, m.id])) };
+}
+
+// --- Tournois en ligne ---
+
+export interface CupRow {
+  id: number;
+  code: string;
+  closed: boolean;
+  updated: number;
+  data: CupData;
+}
+
+/** Tournois (en inscription compris, mais pas ceux fermés avant le départ), les plus récents d'abord. */
+export async function getCups(limit = 60): Promise<CupRow[]> {
+  try {
+    return await db()<CupRow[]>`
+      SELECT id, code, closed, updated, data FROM cups
+      WHERE NOT closed OR jsonb_typeof(data->'cup') = 'object' ORDER BY updated DESC LIMIT ${limit}`;
+  } catch {
+    return []; // base d'avant les tournois
+  }
+}
+
+/** Un match de tournoi joué en ligne : sa fiche et les deux équipes (côté 0 : le joueur A du match, l'hôte). */
+export interface CupGame {
+  id: number;
+  key: number;
+  a: number | null;
+  b: number | null;
+}
+
+export async function getCup(id: number) {
+  const sql = db();
+  let row: CupRow | undefined;
+  try {
+    [row] = await sql<CupRow[]>`SELECT id, code, closed, updated, data FROM cups WHERE id = ${id}`;
+  } catch {
+    return null;
+  }
+  if (!row) return null;
+  // le dernier match compté de chaque clé (un nul du tableau est rejoué : la même clé revient)
+  const games = await sql<CupGame[]>`
+    SELECT DISTINCT ON (m.league_key) m.id, m.league_key AS key,
+      (SELECT animal FROM match_players WHERE match_id = m.id AND side = 0) AS a,
+      (SELECT animal FROM match_players WHERE match_id = m.id AND side = 1) AS b
+    FROM matches m WHERE m.kind = 'cup' AND m.league_id = ${id} AND m.league_key IS NOT NULL
+    ORDER BY m.league_key, m.played_at DESC`;
+  return { ...row, games: new Map(games.map((g) => [g.key, g])) };
 }
 
 // --- Fiche d'une équipe (méta) ---

@@ -20,11 +20,58 @@ class ModDifficulty {
    // [mod] Classé : niveau fractionnaire = m_nLevel + m_fBlend vers m_nLevelHi (Strategy.FixDifficultyLevelF)
    private static int m_nLevelHi = 0;
    private static float m_fBlend = 0.0F;
+   // [mod] Classé au-delà de Légende (Elo > 1800) : niveaux au-dessus de 10. Chaque réglage qui a un plafond
+   // (Param_max dans difficulty.scr) continue au rythme du niveau 9 -> 10 jusqu'à son plafond.
+   private static float[] m_fMax = new float[_PARAMS.length];
+   private static boolean[] m_bHasMax = new boolean[_PARAMS.length];
+   private static float m_fOver = 0.0F;
 
    static void SetBlend(int nLo, int nHi, float fBlend) {
       m_nLevel = nLo;
       m_nLevelHi = nHi;
       m_fBlend = fBlend;
+      m_fOver = 0.0F;
+   }
+
+   // niveau au-delà de 10 (ex. 0.5 = niveau 10.5), appelé par Strategy.FixDifficultyLevelF après FixDifficultyLevel(10)
+   static void SetOver(float fOver) {
+      m_nLevel = _MAX_LEVEL;
+      m_nLevelHi = _MAX_LEVEL;
+      m_fBlend = 0.0F;
+      m_fOver = Math.max(0.0F, fOver);
+   }
+
+   // valeur du réglage p au niveau 10 + fOver : pente du niveau 9 -> 10, arrêtée au plafond Param_max.
+   // Sans plafond (ou sans valeur aux niveaux 9 et 10), le réglage reste à fBase (sa valeur au niveau 10).
+   static float OverValue(int p, float fOver, float fBase) {
+      Load();
+      if (fOver <= 0.0F || !m_bHasMax[p] || !m_bDefined[p][_MAX_LEVEL] || !m_bDefined[p][_MAX_LEVEL - 1]) {
+         return fBase;
+      }
+
+      float v10 = m_fValues[p][_MAX_LEVEL];
+      float fSlope = v10 - m_fValues[p][_MAX_LEVEL - 1];
+      float v = v10 + fOver * fSlope;
+      return fSlope < 0.0F ? Math.max(v, Math.min(m_fMax[p], v10)) : Math.min(v, Math.max(m_fMax[p], v10));
+   }
+
+   // niveau où tous les réglages plafonnés ont atteint leur plafond (10 si aucun) : l'IA ne monte plus au-delà
+   static float GetMaxLevelF() {
+      Load();
+      float fMax = (float)_MAX_LEVEL;
+
+      for (int p = 0; p < _PARAMS.length; p++) {
+         if (m_bHasMax[p] && m_bDefined[p][_MAX_LEVEL] && m_bDefined[p][_MAX_LEVEL - 1]) {
+            float v10 = m_fValues[p][_MAX_LEVEL];
+            float fSlope = v10 - m_fValues[p][_MAX_LEVEL - 1];
+            float fSteps = fSlope == 0.0F ? 0.0F : (m_fMax[p] - v10) / fSlope;
+            if (fSteps > 0.0F) {
+               fMax = Math.max(fMax, _MAX_LEVEL + fSteps);
+            }
+         }
+      }
+
+      return fMax;
    }
 
    private static float ValueAt(int p, int nLevel, float fDefault) {
@@ -45,6 +92,11 @@ class ModDifficulty {
 
       for (ParseKeyword key = root; key != null; key = key.GetNext()) {
          for (int p = 0; p < _PARAMS.length; p++) {
+            if (key.Equals(_PARAMS[p] + "_max")) {
+               m_fMax[p] = key.GetFParam(0);
+               m_bHasMax[p] = true;
+            }
+
             if (key.Equals(_PARAMS[p] + "_level")) {
                int nLevel = key.GetIParam(0);
                if (nLevel >= 1 && nLevel <= _MAX_LEVEL) {
@@ -66,6 +118,7 @@ class ModDifficulty {
       m_nLevel = nLevel;
       m_nLevelHi = nLevel;
       m_fBlend = 0.0F;
+      m_fOver = 0.0F;
       if (nLevel < 1 || nLevel > _MAX_LEVEL) {
          return;
       }
@@ -145,6 +198,10 @@ class ModDifficulty {
 
    private static float GetLevel(int p, float fDefault) {
       float v = ValueAt(p, m_nLevel, fDefault);
+      if (m_fOver > 0.0F) {
+         return OverValue(p, m_fOver, v);
+      }
+
       if (m_fBlend > 0.0F && m_nLevelHi != m_nLevel) {
          v += m_fBlend * (ValueAt(p, m_nLevelHi, fDefault) - v);
       }

@@ -18,10 +18,12 @@ DEFAULT_FILE = os.path.join(HERE, "rules", "team_stats.scr")
 
 # EAnimals.m_sNames : les équipes que le jeu connaît
 ANIMALS = ["Bear", "Bull", "Chicken", "Dino", "Frog", "Giraffe", "Gorilla", "Lion", "Panther", "Shark", "Turtle",
-           "Robo", "Panda", "Tiger"]
+           "Robo", "Panda", "Tiger", "Penguin", "Elephant"]
 # valeurs du code du jeu quand le fichier ne dit rien (ETeams) : Effects(a, b, c), ForceEffects(a, c), gardiens
 DEFAULTS = dict(effects=(1.0, 3.0, 0.5), force_effects=(0.0, 0.0), keeper_min_reach=0.0, keeper_min_width=0.0,
-                feint_chance=60.0)
+                feint_chance=60.0, keeper_notice=(0.0, 0.0),
+                keeper_distance=(400.0, 400.0, 0.5), keeper_dive=0.0)
+KEEPER_DEFAULT = 90  # réflexe du gardien d'une équipe sans ligne Keeper (3.0)
 STAT_MIN, STAT_MAX = 1, 300  # bornes d'une stat (Force, Précision, Réflexe) ; au-delà : erreur dans le fichier
 
 _CALL = re.compile(r'^\s*(\w+)\s*\((.*)\)\s*$')
@@ -34,7 +36,7 @@ class RulesError(ValueError):
 def parse(text):
     """team_stats.scr -> dict(teams={nom: (force, précision, réflexe)}, effects, force_effects, keeper_min_reach,
     keeper_min_width). Lignes « // » et déclarations « !Mot(...) » ignorées, comme le parseur du jeu."""
-    rules = dict(DEFAULTS, teams={})
+    rules = dict(DEFAULTS, teams={}, keepers={})
     for number, line in enumerate(text.splitlines(), 1):
         line = line.split("//", 1)[0].strip()
         if not line or line.startswith("!"):
@@ -61,6 +63,29 @@ def parse(text):
                 rules["keeper_min_reach"] = float(args[0])
             elif key == "KeeperMinWidth":
                 rules["keeper_min_width"] = float(args[0])
+            elif key == "Keeper":
+                name = args[0].strip('"')
+                animal = next((a for a in ANIMALS if a.lower() == name.lower()), None)
+                if animal is None:
+                    raise RulesError("ligne %d : équipe inconnue %s" % (number, name))
+                value = int(args[1])
+                if not STAT_MIN <= value <= STAT_MAX:
+                    raise RulesError("ligne %d : Keeper entre %d et %d" % (number, STAT_MIN, STAT_MAX))
+                rules["keepers"][animal] = value
+            elif key == "KeeperNotice":
+                rules["keeper_notice"] = tuple(float(a) for a in args[:2])
+                if len(rules["keeper_notice"]) != 2 or not 0.0 <= rules["keeper_notice"][0] <= 1.0:
+                    raise RulesError("ligne %d : KeeperNotice(t, k), t entre 0 et 1" % number)
+            elif key == "KeeperDistance":
+                rules["keeper_distance"] = tuple(float(a) for a in args[:3])
+                near, far, factor = rules["keeper_distance"]  # ValueError si pas 3 valeurs
+                if near < 0 or far < near or not 0.0 <= factor <= 1.0:
+                    raise RulesError("ligne %d : KeeperDistance(proche, loin, f), 0 <= proche <= loin, f entre 0 et 1"
+                                     % number)
+            elif key == "KeeperDive":
+                rules["keeper_dive"] = float(args[0])
+                if not 0.0 <= rules["keeper_dive"] <= 5.0:
+                    raise RulesError("ligne %d : KeeperDive(k), k entre 0 et 5" % number)
             elif key == "FeintChance":
                 rules["feint_chance"] = float(args[0])
                 if not 0.0 <= rules["feint_chance"] <= 100.0:
@@ -80,7 +105,9 @@ def parse(text):
 def encode(rules):
     """Corps de PKT_RULES après la révision : 7 floats (Effects a b c, ForceEffects a c, KeeperMinReach,
     KeeperMinWidth), le nombre d'équipes, puis pour chacune son nom (chaîne) et ses trois stats (short) ; enfin
-    FeintChance (float, depuis la 2.9.2 : à la fin, pour que les jeux plus anciens l'ignorent)."""
+    FeintChance (float, depuis la 2.9.2 : à la fin, pour que les jeux plus anciens l'ignorent) ; depuis la 3.0,
+    KeeperNotice t et k (2 floats) puis le réflexe du gardien (short) de chaque équipe, dans le même ordre, puis
+    KeeperDistance proche, loin, facteur (3 floats), puis KeeperDive k (1 float)."""
     out = struct.pack(">7f", *(rules["effects"] + rules["force_effects"]
                                + (rules["keeper_min_reach"], rules["keeper_min_width"])))
     out += bytes([len(rules["teams"])])
@@ -88,6 +115,12 @@ def encode(rules):
         if name in rules["teams"]:
             out += bytes([len(name)]) + name.encode("latin-1") + struct.pack(">3h", *rules["teams"][name])
     out += struct.pack(">f", rules["feint_chance"])
+    out += struct.pack(">2f", *rules["keeper_notice"])
+    for name in ANIMALS:
+        if name in rules["teams"]:
+            out += struct.pack(">h", rules["keepers"].get(name, KEEPER_DEFAULT))
+    out += struct.pack(">3f", *rules["keeper_distance"])
+    out += struct.pack(">f", rules["keeper_dive"])
     return out
 
 

@@ -57,6 +57,12 @@ class ModSupers {
    // [mod] rattrapage (méta du 2026-11-27) : l'équipe menée remplit sa jauge plus vite, x (1 + m_fCatchUpPerGoal par
    // but de retard), au plus x m_fCatchUpMax ; 0 = désactivé
    static float m_fCatchUpPerGoal = 0.0F;
+   // [mod] 2026-12-14 : tirage selon le score. Famille de chaque super (1 = pour marquer, -1 = défensif, 0 = neutre) ;
+   // par but d'écart, les supers pour marquer de l'équipe menée et les défensifs de l'équipe qui mène pèsent
+   // x (1 + m_fBiasPerGoal × écart), au plus x m_fBiasMax ; 0 = désactivé
+   static int[] m_nKind = new int[]{1, 1, 0, -1, -1, 1, -1, 1};
+   static float m_fBiasPerGoal = 0.0F;
+   static float m_fBiasMax = 1.0F;
    static float m_fCatchUpMax = 1.0F;
    // lettre d'un but : 0 = personne, 1 = l'équipe qui marque (jeu d'origine), 2 = l'équipe qui encaisse
    static final int _GOAL_LETTER_NONE = 0;
@@ -167,6 +173,14 @@ class ModSupers {
             m_nPerLetter[_ACT_SAVE] = Math.max(0, key.GetIParam(0));
          } else if (key.Equals("CatchUpPerGoal")) {
             m_fCatchUpPerGoal = Math.max(0.0F, key.GetFParam(0));
+         } else if (key.Equals("SuperKind")) {
+            int nType = key.GetIParam(0);
+            if (nType >= 0 && nType < _TYPES) {
+               m_nKind[nType] = Math.max(-1, Math.min(1, key.GetIParam(1)));
+            }
+         } else if (key.Equals("SuperBias")) {
+            m_fBiasPerGoal = Math.max(0.0F, key.GetFParam(0));
+            m_fBiasMax = Math.max(1.0F, key.GetFParam(1));
          } else if (key.Equals("CatchUpMax")) {
             m_fCatchUpMax = Math.max(1.0F, key.GetFParam(0));
          } else if (key.Equals("GoalLetter")) {
@@ -233,8 +247,13 @@ class ModSupers {
    // d'envoi (m_nScoreLeft = équipe de gauche au coup d'envoi, même après l'échange de la mi-temps) : même règle
    // d'index que ModStats.AddRecord
    static int Deficit(Team t) {
+      return Math.max(0, -ScoreDiff(t));
+   }
+
+   // [mod] buts marqués moins buts encaissés par l'équipe t (même règle d'index que Deficit)
+   static int ScoreDiff(Team t) {
       AIMatch cMatch = SoccerModule.m_cMatch;
-      if (cMatch == null) {
+      if (cMatch == null || t == null) {
          return 0;
       }
 
@@ -242,7 +261,23 @@ class ModSupers {
       boolean bHost = t.m_nSide == nHost;
       int nFor = bHost ? cMatch.m_nScoreLeft : cMatch.m_nScoreRight;
       int nAgainst = bHost ? cMatch.m_nScoreRight : cMatch.m_nScoreLeft;
-      return Math.max(0, nAgainst - nFor);
+      return nFor - nAgainst;
+   }
+
+   // [mod] poids du super nType pour l'équipe t selon le score (SuperChance × biais de SuperBias)
+   static float ChanceFor(Team t, int nType) {
+      float fChance = m_fChance[nType];
+      if (fChance <= 0.0F || m_fBiasPerGoal <= 0.0F || m_nKind[nType] == 0) {
+         return fChance;
+      }
+
+      int nDiff = ScoreDiff(t);
+      // menée : on favorise les supers pour marquer (famille 1) ; devant : les défensifs (famille -1)
+      if (nDiff == 0 || (nDiff < 0) != (m_nKind[nType] > 0)) {
+         return fChance;
+      }
+
+      return fChance * Math.min(m_fBiasMax, 1.0F + m_fBiasPerGoal * Math.abs(nDiff));
    }
 
    // [mod] vitesse de remplissage de la jauge de l'équipe t (1 = normale)
@@ -342,7 +377,7 @@ class ModSupers {
 
       for (int i = 0; i < _TYPES; i++) {
          if (i != nOther) {
-            fTotal += m_fChance[i];
+            fTotal += ChanceFor(cTeam, i);
          }
       }
 
@@ -350,7 +385,7 @@ class ModSupers {
          nOther = -1;
 
          for (int i = 0; i < _TYPES; i++) {
-            fTotal += m_fChance[i];
+            fTotal += ChanceFor(cTeam, i);
          }
       }
 
@@ -363,9 +398,9 @@ class ModSupers {
       int nLast = 0; // dernier possible, si l'arrondi fait dépasser la somme
 
       for (int i = 0; i < _TYPES; i++) {
-         if (i != nOther && m_fChance[i] > 0.0F) {
+         if (i != nOther && ChanceFor(cTeam, i) > 0.0F) {
             nLast = i;
-            fRnd -= m_fChance[i];
+            fRnd -= ChanceFor(cTeam, i);
             if (fRnd < 0.0F) {
                nType = i;
                break;
@@ -378,7 +413,7 @@ class ModSupers {
       }
 
       if (SoccerGame.m_bDebug) {
-         GameObject.CrashLog("[mod] super tire pour " + (cTeam != null ? cTeam.m_sName : "?") + " : type " + nType + " (autre equipe : " + nOther + ")\n");
+         GameObject.CrashLog("[mod] super tire pour " + (cTeam != null ? cTeam.m_sName : "?") + " : type " + nType + " (autre equipe : " + nOther + ", ecart " + ScoreDiff(cTeam) + ")\n");
       }
 
       return nType;

@@ -164,7 +164,7 @@ public class Match {
                      && !GameField.m_cBall.m_bWasGoal) {
                      this.EndHalf();
                   }
-               } else if ((CoreLogic.m_bChampionships && CoreLogic.GetPlayer().m_cChampionships.m_nPhase > 0 || ModSurvival.IsGoldenGoal() || ModLeagueMode.IsGoldenGoal() || ModOnlineLeague.IsGoldenGoal()) // [mod] survie, playoffs de la ligue
+               } else if ((CoreLogic.m_bChampionships && CoreLogic.GetPlayer().m_cChampionships.m_nPhase > 0 || ModSurvival.IsGoldenGoal() || ModLeagueMode.IsGoldenGoal() || ModOnlineLeague.IsGoldenGoal() || ModOnlineCup.IsGoldenGoal()) // [mod] survie, playoffs de la ligue, tableau du tournoi
                   && this.m_nScoreLeft == this.m_nScoreRight) {
                   if (AIMatch.IsMatchState(0)
                      && !SoccerModule.m_cMatch.IsWaiting()

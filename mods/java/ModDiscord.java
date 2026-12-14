@@ -14,7 +14,8 @@ public class ModDiscord {
    static final String _CLIENT_ID = "1577800465297580162"; // application Discord (celle du bot)
    static final String[] _LOGO_KEYS = new String[]{
       "bearchester", "bullrusia", "chickena", "dynamo", "frogen", "giraffinaikos", "gorilakov",
-      "lions", "panterdam", "sharks", "turtelona", "robots", "pandrid", "tigermund"
+      "lions", "panterdam", "sharks", "turtelona", "robots", "pandrid", "tigermund",
+      "pingusg", "juvelephantus" // [mod] 3.0 : à ajouter aux ressources de l'application (make_discord_assets.py)
    }; // ressources Rich Presence de l'application, dans l'ordre des animaux (EAnimals)
    static final long _SEND_GAP = 4500L; // Discord limite SET_ACTIVITY à 5 toutes les 20 s
    static final long _RETRY_GAP = 20000L;

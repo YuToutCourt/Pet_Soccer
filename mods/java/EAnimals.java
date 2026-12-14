@@ -14,9 +14,12 @@ public class EAnimals {
    // [mod] deux equipes ajoutees, sur des modeles existants retextures (voir notes/new-teams.md)
    static final int _ANIMAL_PANDA = 12;
    static final int _ANIMAL_TIGER = 13;
-   static final int _ANIMALS_COUNT = 14;
+   // [mod] 3.0 : Pingouin (sur le modele de la poule) et Elephant (sur celui du taureau), voir notes/new-teams.md
+   static final int _ANIMAL_PENGUIN = 14;
+   static final int _ANIMAL_ELEPHANT = 15;
+   static final int _ANIMALS_COUNT = 16;
    // [mod] equipe d'origine dont la nouvelle equipe reprend les commentaires audio
-   static final int[] m_nCommentAnimal = new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 8};
+   static final int[] m_nCommentAnimal = new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 8, 2, 1};
    static final String[] m_sMeshName = new String[]{
       "mis.3da",
       "byk.3da",
@@ -31,7 +34,9 @@ public class EAnimals {
       "zolw.3da",
       "robocik.3da",
       "panda.3da", // [mod] modèles propres (mods/art/tda/make_animal_meshes.py), mêmes os et animations que mis / pantera
-      "tygrys.3da"
+      "tygrys.3da",
+      "pingwin.3da", // [mod] 3.0 : modeles propres sur kurczak / byk (mods/art/tda/make_animal_meshes.py)
+      "slon.3da"
    };
    static final String m_sMeshNameMenuUnavail = "data/menu/Unavail.3da";
    static final String[][] m_sTextureNormal = new String[][]{
@@ -132,6 +137,20 @@ public class EAnimals {
             "data/textures/tshirts/tygrys_03.png",
             "data/textures/tshirts/tygrys_04.png",
             "data/textures/tshirts/tygrys_05.png"
+      },
+      {
+            "data/textures/tshirts/pingwin_01.png",
+            "data/textures/tshirts/pingwin_02.png",
+            "data/textures/tshirts/pingwin_03.png",
+            "data/textures/tshirts/pingwin_04.png",
+            "data/textures/tshirts/pingwin_05.png"
+      },
+      {
+            "data/textures/tshirts/slon_01.png",
+            "data/textures/tshirts/slon_02.png",
+            "data/textures/tshirts/slon_03.png",
+            "data/textures/tshirts/slon_04.png",
+            "data/textures/tshirts/slon_05.png"
       }
    };
    static final String[][] m_sTextureNormalLogo = new String[][]{
@@ -232,6 +251,20 @@ public class EAnimals {
             "data/menu/TShirtsIcons/tygrysy03.png",
             "data/menu/TShirtsIcons/tygrysy04.png",
             "data/menu/TShirtsIcons/tygrysy05.png"
+      },
+      {
+            "data/menu/TShirtsIcons/pingwiny01.png",
+            "data/menu/TShirtsIcons/pingwiny02.png",
+            "data/menu/TShirtsIcons/pingwiny03.png",
+            "data/menu/TShirtsIcons/pingwiny04.png",
+            "data/menu/TShirtsIcons/pingwiny05.png"
+      },
+      {
+            "data/menu/TShirtsIcons/slonie01.png",
+            "data/menu/TShirtsIcons/slonie02.png",
+            "data/menu/TShirtsIcons/slonie03.png",
+            "data/menu/TShirtsIcons/slonie04.png",
+            "data/menu/TShirtsIcons/slonie05.png"
       }
    };
    static final String[] m_sTexturePublic = new String[]{
@@ -248,7 +281,9 @@ public class EAnimals {
       "data/textures/tshirts/zolw_P.png",
       "data/textures/tshirts/robocik_P.png",
       "data/textures/tshirts/panda_P.png",
-      "data/textures/tshirts/tygrys_P.png"
+      "data/textures/tshirts/tygrys_P.png",
+      "data/textures/tshirts/pingwin_P.png",
+      "data/textures/tshirts/slon_P.png"
    };
    static final String[][] m_sTextureGoalKeeper = new String[][]{
       {
@@ -348,6 +383,20 @@ public class EAnimals {
             "data/textures/tshirts/tygrys_B03.png",
             "data/textures/tshirts/tygrys_B04.png",
             "data/textures/tshirts/tygrys_B05.png"
+      },
+      {
+            "data/textures/tshirts/pingwin_B01.png",
+            "data/textures/tshirts/pingwin_B02.png",
+            "data/textures/tshirts/pingwin_B03.png",
+            "data/textures/tshirts/pingwin_B04.png",
+            "data/textures/tshirts/pingwin_B05.png"
+      },
+      {
+            "data/textures/tshirts/slon_B01.png",
+            "data/textures/tshirts/slon_B02.png",
+            "data/textures/tshirts/slon_B03.png",
+            "data/textures/tshirts/slon_B04.png",
+            "data/textures/tshirts/slon_B05.png"
       }
    };
    static final String[] m_sTextureReferee = new String[]{
@@ -364,10 +413,12 @@ public class EAnimals {
       "data/textures/tshirts/zolw_S.png",
       "data/textures/tshirts/robocik_S.png",
       "data/textures/tshirts/panda_S.png",
-      "data/textures/tshirts/tygrys_S.png"
+      "data/textures/tshirts/tygrys_S.png",
+      "data/textures/tshirts/pingwin_S.png",
+      "data/textures/tshirts/slon_S.png"
    };
    static final String[] m_sNames = new String[]{
-      "Bear", "Bull", "Chicken", "Dino", "Frog", "Giraffe", "Gorilla", "Lion", "Panther", "Shark", "Turtle", "Robo", "Panda", "Tiger"
+      "Bear", "Bull", "Chicken", "Dino", "Frog", "Giraffe", "Gorilla", "Lion", "Panther", "Shark", "Turtle", "Robo", "Panda", "Tiger", "Penguin", "Elephant"
    };
    static final String[] m_sNamesGK = new String[]{
       "Bear_GK",
@@ -383,7 +434,9 @@ public class EAnimals {
       "Turtle_GK",
       "Robo_GK",
       "Panda_GK",
-      "Tiger_GK"
+      "Tiger_GK",
+      "Penguin_GK",
+      "Elephant_GK"
    };
    static final String m_sWavPath = "data/sounds/commentary/";
    static final int _FIRST_FORM = 0;

@@ -1,4 +1,4 @@
-"""Ligues en ligne : plusieurs joueurs dans une ligue à 14, les autres équipes jouées par l'IA. Gardées par le
+"""Ligues en ligne : plusieurs joueurs dans une ligue à 16 (14 avant la 3.0), les autres équipes jouées par l'IA. Gardées par le
 serveur dans la base Postgres (table leagues de schema.sql, elles durent des jours), logique dans league.py. Voir notes/online-league.md.
 
 - Un joueur crée une ligue (code de 4 lettres, réglages tirés de son league.scr) ; ses amis la rejoignent avec ce
@@ -22,7 +22,7 @@ import league as L
 import protocol as P
 from rooms import CODE_LETTERS, CODE_LENGTH
 
-ANIMALS = 14  # EAnimals._ANIMALS_COUNT : toutes les équipes jouent la ligue
+ANIMALS = 16  # EAnimals._ANIMALS_COUNT (3.0 : + Pingouin, Elephant) : toutes les équipes jouent la ligue
 WANT_FRESH = 3.0  # secondes pendant lesquelles un LG_PLAY vaut « j'attends l'autre joueur »
 DELAYS = (0, 24 * 60 * 30)  # délai d'une journée accepté, en minutes (0 : pas de délai)
 MISSED_LIMIT = 2  # journées manquées d'affilée avant le forfait automatique (choix de l'utilisateur, 2026-12-12)

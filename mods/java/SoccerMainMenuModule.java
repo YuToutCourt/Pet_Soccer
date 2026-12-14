@@ -33,7 +33,8 @@ public class SoccerMainMenuModule extends SoccerMenuModule {
    static final int _UI_LEAGUE_BRACKET = 24; // [mod] mode Ligue : playoffs (MenuLeagueBracket)
    static final int _UI_ONLINE = 25; // [mod] en ligne : serveur et salon (MenuOnline)
    static final int _UI_ONLINE_LEAGUE = 26; // [mod] ligue en ligne (MenuOnlineLeague)
-   SoccerUserInterface[] m_tUIs = new SoccerUserInterface[27];
+   static final int _UI_ONLINE_CUP = 27; // [mod] tournoi en ligne (MenuOnlineCup)
+   SoccerUserInterface[] m_tUIs = new SoccerUserInterface[28]; // [mod] 27 -> 28 : tournoi en ligne (écran 27)
    MenuBall m_cMenuBall = null;
    MeshObject m_cMenuScreen = null;
    MenuObjects m_cMenuObjects = null;
@@ -108,7 +109,7 @@ public class SoccerMainMenuModule extends SoccerMenuModule {
       }
 
       // [mod] en ligne : au retour d'un match, le coin de l'écran redit le nom du profil et non « joueur 1 »
-      if (nUI == _UI_ONLINE || nUI == _UI_ONLINE_LEAGUE) {
+      if (nUI == _UI_ONLINE || nUI == _UI_ONLINE_LEAGUE || nUI == _UI_ONLINE_CUP) {
          CoreLogic.m_bMultiplayer = false;
          MenuBackground.SetPlayerType(0);
       }
@@ -152,7 +153,7 @@ public class SoccerMainMenuModule extends SoccerMenuModule {
       this.ShowUI(4);
       if (ModLobby.IsMenu()) {
          // [mod] en ligne : retour au salon après le match, ou à l'écran de la ligue en ligne
-         m_nPrevUI = ModOnlineLeague.m_bMatch || ModOnlineLeague.m_bFriendMatch ? _UI_ONLINE_LEAGUE : _UI_ONLINE;
+         m_nPrevUI = ModOnlineCup.m_bFriendMatch ? _UI_ONLINE_CUP : (ModOnlineLeague.m_bMatch || ModOnlineLeague.m_bFriendMatch ? _UI_ONLINE_LEAGUE : _UI_ONLINE);
       } else if (CoreLogic.m_bChampionships) {
          m_nPrevUI = 11;
       } else if (CoreLogic.m_bMultiplayer) {
@@ -306,6 +307,9 @@ public class SoccerMainMenuModule extends SoccerMenuModule {
             break;
          case 26:
             cUI = (SoccerUserInterface)this.CreateObject("MenuOnlineLeague"); // [mod]
+            break;
+         case 27:
+            cUI = (SoccerUserInterface)this.CreateObject("MenuOnlineCup"); // [mod]
       }
 
       if (cUI == null) {

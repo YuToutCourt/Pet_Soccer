@@ -30,19 +30,21 @@
 !CrazyPushes(i)
 !CrazyPushDist(f)
 !CrazyPushKeeper(i)
+!SuperKind(i,i)
+!SuperBias(f,f)
 
 // Remplissage de la jauge : secondes de possession par lettre (5 lettres = 1 super).
 // Jeu d'origine : 6 (30 s pour un super). 0 = garder la valeur du jeu. Vaut pour les deux equipes.
-FillTime(10)
+FillTime(8)                   // 2026-12-14 : 10 -> 8, plus de supers par match
 
 // Autres sources de lettres : une lettre toutes les X actions de l equipe (0 = desactive).
 // Rien pendant un super, au but en or, ni quand la jauge est pleine. La jauge est gardee a la mi-temps.
 // tirs cadres : arretes par le gardien ou buts (un super tir ne compte pas)
-ShotsPerLetter(8)
+ShotsPerLetter(6)
 // ballons repris a l adversaire (tacle, interception)
-RecoveriesPerLetter(15)
+RecoveriesPerLetter(12)
 // arrets du gardien
-SavesPerLetter(8)
+SavesPerLetter(6)
 // Rattrapage (meta du 2026-11-27 : l'equipe qui lance plus de supers gagnait 70 % de ses matchs) :
 // l'equipe menee remplit sa jauge plus vite (possession et actions), +X par but de retard, au plus xMax.
 // Version douce : +20 % par but, jamais plus de +40 %. 0 = desactive.
@@ -62,6 +64,19 @@ SuperChance(4, 10)
 SuperChance(5, 10)
 SuperChance(6, 10)
 SuperChance(7, 10)
+
+// Tirage selon le score (2026-12-14) : famille de chaque super, 1 = pour marquer, -1 = defensif, 0 = neutre.
+SuperKind(0, 1)     // tir
+SuperKind(1, 1)     // feinte
+SuperKind(2, 0)     // vitesse
+SuperKind(3, -1)    // mur
+SuperKind(4, -1)    // gel
+SuperKind(5, 1)     // ballon fou
+SuperKind(6, -1)    // aimant
+SuperKind(7, 1)     // tir double
+// Par but d'ecart, l'equipe menee tire ses supers pour marquer x (1 + a), l'equipe qui mene ses defensifs x (1 + a),
+// au plus x max. SuperBias(a, max) ; a = 0 : tirage sans tenir compte du score.
+SuperBias(0.5, 2)
 
 // Gel : l'equipe adverse est ralentie.
 FreezeTime(5)

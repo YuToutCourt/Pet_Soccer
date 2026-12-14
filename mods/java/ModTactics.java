@@ -102,6 +102,7 @@ class ModTactics {
       float[] m_tGoalKick = null;
       int m_nOrigType = -1;
       float m_fPieceLog = -10.0F; // DebugLog des arrêts de jeu
+      Vector m_vHome = null; // [mod] place du joueur avant le marquage (rôle ou jeu d'origine), pour répartir le marquage
    }
 
    private static int m_nDebugTest = -1; // TacticsTest(1) dans debugconf.scr : ouvre l'écran Tactique au menu (une fois)
@@ -1157,7 +1158,53 @@ class ModTactics {
          && cFB != cTeam.m_cHelpBallAttacker;
    }
 
-   // répartit les adversaires dangereux entre les marqueurs (le plus proche de notre but d'abord)
+   // [mod] répartit les adversaires dangereux entre les marqueurs, pour toute l'équipe à la fois (2026-12-14).
+   // Avant : chaque adversaire, du plus proche de notre but au plus loin, prenait le marqueur libre le plus proche de
+   // l'endroit où il se trouvait ; un ailier pouvait ainsi rentrer marquer un 2e attaquant et laisser son côté vide.
+   // Maintenant : on cherche la répartition qui couvre le plus de danger (adversaires près de notre but et dans l'axe),
+   // chaque marqueur ne prenant qu'un adversaire proche de SA place (rôle), puis la moins de course ; un marqueur garde
+   // son adversaire tant que c'est aussi bien (pas de changements incessants).
+   private static final float _MARK_DIST_COST = 0.3F; // coût d'une course d'une longueur de terrain (danger d'un adversaire : 1..2)
+   private static final float _MARK_KEEP_BONUS = 0.08F; // bonus pour garder le même adversaire
+   private static java.util.Vector m_vMarkers = null;
+   private static FootBaller[] m_tThreats = null;
+   private static float[][] m_fMarkScore = null; // [adversaire][marqueur], < 0 = trop loin
+   private static int[] m_tAssign = null;
+   private static int[] m_tBestAssign = null;
+   private static float m_fBestScore = 0.0F;
+
+   private static float ThreatWeight(int nSide, FootBaller cThreat) {
+      Vector vPos = cThreat.GetPosition();
+      float fCentral = 1.0F - Math.abs(LateralOf(vPos) - 0.5F) * 2.0F;
+      return (1.0F - Depth(nSide, vPos)) * (0.6F + 0.4F * fCentral);
+   }
+
+   private static void SearchMarks(int nThreat, boolean[] bUsed, float fScore) {
+      if (nThreat >= m_tThreats.length) {
+         if (fScore > m_fBestScore) {
+            m_fBestScore = fScore;
+            System.arraycopy(m_tAssign, 0, m_tBestAssign, 0, m_tAssign.length);
+         }
+
+         return;
+      }
+
+      m_tAssign[nThreat] = -1;
+      SearchMarks(nThreat + 1, bUsed, fScore);
+
+      for (int m = 0; m < bUsed.length; m++) {
+         float f = m_fMarkScore[nThreat][m];
+         if (!bUsed[m] && f >= 0.0F) {
+            bUsed[m] = true;
+            m_tAssign[nThreat] = m;
+            SearchMarks(nThreat + 1, bUsed, fScore + f);
+            bUsed[m] = false;
+         }
+      }
+
+      m_tAssign[nThreat] = -1;
+   }
+
    private static void UpdateMarks(AITeam cTeam) {
       int t = cTeam == SoccerModule.m_cMatch.GetTeam(0) ? 0 : 1;
       float fNow = SoccerGame.GetSoccerModule().GetTime();
@@ -1167,10 +1214,15 @@ class ModTactics {
 
       m_fMarksTime[t] = fNow;
       java.util.Vector vMarkers = new java.util.Vector();
+      Hashtable tPrev = new Hashtable();
 
       for (int i = 0; i < cTeam.m_vFootBallers.size(); i++) {
          AIFootBaller cFB = (AIFootBaller)cTeam.m_vFootBallers.elementAt(i);
-         m_tMarks.remove(cFB);
+         Object cOld = m_tMarks.remove(cFB);
+         if (cOld != null) {
+            tPrev.put(cFB, cOld);
+         }
+
          if (!cFB.IsGoalKeeper() && CanMark(cTeam, cFB) && MarkingStrength(cTeam, cFB, (PlayerInfo)m_tPlayers.get(cFB)) > 0.0F) {
             vMarkers.addElement(cFB);
          }
@@ -1187,35 +1239,57 @@ class ModTactics {
       for (int i = 0; i < cOpp.m_vFootBallers.size(); i++) {
          FootBaller cFB = (FootBaller)cOpp.m_vFootBallers.elementAt(i);
          if (!cFB.IsGoalKeeper() && !cFB.HasBall() && Depth(nSide, cFB.GetPosition()) < _THREAT_DEPTH) {
-            int k = 0;
-
-            while (k < vThreats.size() && Depth(nSide, ((FootBaller)vThreats.elementAt(k)).GetPosition()) <= Depth(nSide, cFB.GetPosition())) {
-               k++;
-            }
-
-            vThreats.insertElementAt(cFB, k);
+            vThreats.addElement(cFB);
          }
       }
 
-      for (int i = 0; i < vThreats.size() && vMarkers.size() > 0; i++) {
-         FootBaller cThreat = (FootBaller)vThreats.elementAt(i);
-         AIFootBaller cBest = null;
-         float fBest = 0.0F;
+      if (vThreats.size() == 0) {
+         return;
+      }
+
+      m_vMarkers = vMarkers;
+      m_tThreats = new FootBaller[vThreats.size()];
+      vThreats.copyInto(m_tThreats);
+      m_fMarkScore = new float[m_tThreats.length][vMarkers.size()];
+
+      for (int k = 0; k < m_tThreats.length; k++) {
+         FootBaller cThreat = m_tThreats[k];
+         float fWeight = 1.0F + ThreatWeight(nSide, cThreat);
 
          for (int m = 0; m < vMarkers.size(); m++) {
             AIFootBaller cMarker = (AIFootBaller)vMarkers.elementAt(m);
-            float fDist = cMarker.GetDistanceTo(cThreat.GetPosition());
-            if (fDist < MarkRange((PlayerInfo)m_tPlayers.get(cMarker)) && (cBest == null || fDist < fBest)) {
-               cBest = cMarker;
-               fBest = fDist;
+            PlayerInfo info = (PlayerInfo)m_tPlayers.get(cMarker);
+            boolean bKeep = tPrev.get(cMarker) == cThreat;
+            Vector vHome = info != null && info.m_vHome != null ? info.m_vHome : cMarker.GetPosition();
+            // depuis sa place, ou depuis où il est s'il y est déjà (il revient vers sa zone après un marquage)
+            float fDist = Math.min(vHome.Distance(cThreat.GetPosition()), cMarker.GetDistanceTo(cThreat.GetPosition()));
+            float fRange = MarkRange(info) * (bKeep ? _MARK_LEASH : 1.0F);
+            if (vHome.Distance(cThreat.GetPosition()) >= MarkRange(info) * _MARK_LEASH || fDist >= fRange) {
+               m_fMarkScore[k][m] = -1.0F;
+            } else {
+               m_fMarkScore[k][m] = Math.max(0.0F, fWeight - _MARK_DIST_COST * fDist / GameField.fLineEnd + (bKeep ? _MARK_KEEP_BONUS : 0.0F));
             }
          }
+      }
 
-         if (cBest != null) {
-            m_tMarks.put(cBest, cThreat);
-            vMarkers.removeElement(cBest);
+      m_tAssign = new int[m_tThreats.length];
+      m_tBestAssign = new int[m_tThreats.length];
+      for (int k = 0; k < m_tBestAssign.length; k++) {
+         m_tBestAssign[k] = -1;
+      }
+
+      m_fBestScore = 0.0F;
+      SearchMarks(0, new boolean[vMarkers.size()], 0.0F);
+
+      for (int k = 0; k < m_tThreats.length; k++) {
+         if (m_tBestAssign[k] >= 0) {
+            m_tMarks.put(vMarkers.elementAt(m_tBestAssign[k]), m_tThreats[k]);
          }
       }
+
+      m_vMarkers = null;
+      m_tThreats = null;
+      m_fMarkScore = null;
    }
 
    // appelé à la fin d'AITeam.UpdateValidPos : remplace la position d'origine par celle du rôle, puis applique le marquage
@@ -1243,6 +1317,7 @@ class ModTactics {
       }
 
       Vector vPos = info.m_cRole != null ? RolePos(cTeam, cFB, info) : new Vector(cFB.m_vValidPos);
+      info.m_vHome = new Vector(vPos);
       boolean bChanged = info.m_cRole != null;
       float fStrength = MarkingStrength(cTeam, cFB, info);
       if (fStrength > 0.0F) {

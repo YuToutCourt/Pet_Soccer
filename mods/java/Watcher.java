@@ -47,9 +47,11 @@ public class Watcher extends FieldObject {
             vMeshExtents = new Vector(59.5F, 100.0F, 59.5F);
             break;
          case 1:
+         case 15: // [mod] 3.0 : Elephant, modele du taureau
             vMeshExtents = new Vector(101.0F, 85.0F, 101.0F);
             break;
          case 2:
+         case 14: // [mod] 3.0 : Pingouin, modele de la poule
             vMeshExtents = new Vector(60.0F, 76.0F, 60.0F);
             break;
          case 3:

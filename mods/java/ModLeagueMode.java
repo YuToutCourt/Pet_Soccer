@@ -7,7 +7,7 @@ import java.util.Hashtable;
 import java.util.StringTokenizer;
 
 // [mod] Mode Ligue (bouton « ligue » du menu principal), à côté du championnat d'origine qui ne change pas :
-// ligue à 14 en aller simple, puis playoffs à double élimination pour les premiers (logique dans ModLeague).
+// ligue à 16 (14 avant la 3.0) en aller simple, puis playoffs à double élimination pour les premiers (logique dans ModLeague).
 // Indépendant des coupes : pas de déblocage, difficulté = réglage Options > Match.
 // Comme la survie, le joueur joue toujours à gauche ; le match a lieu au stade de l'équipe qui reçoit.
 // Résultat enregistré à la fin du match (AIMatch.AfterMatch -> OnMatchEnd). Réglages dans data\league.scr,
@@ -174,7 +174,7 @@ class ModLeagueMode {
 
    // ================================================================ déroulement
 
-   // nouvelle ligue : les 14 équipes, chacune une fois
+   // nouvelle ligue : toutes les équipes (16 depuis la 3.0), chacune une fois
    static void Start(int nTeam, int nClothes) {
       LoadConfig();
       int n = EAnimals._ANIMALS_COUNT;

@@ -100,6 +100,7 @@ class Room:
         self.claim_at = None  # heure où un joueur a dit avoir perdu l'autre, pas encore confirmé
         self.decided = set()  # numéros des matchs déjà comptés ou annulés
         self.league = None  # (numéro de la ligue, clé du match) : salon ouvert pour un match de ligue entre deux joueurs
+        self.cup = None  # (numéro du tournoi, clé du match) : salon ouvert pour un match de tournoi (cups.py)
         self.started_at = None  # heure réelle du début du match en cours (enregistrée avec le match)
         self.spectators = []  # jeux qui regardent ce salon (partie classée ou ligue seulement)
         self.spectator_joins = 0  # arrivées de spectateurs : l'hôte voit ce compteur changer et les remet à niveau
@@ -111,8 +112,8 @@ class Room:
         return self.deadline is not None and not self.live and not self.decided and self.guest is not None
 
     def watchable(self):
-        """On ne regarde que les parties classées et les matchs de ligue, pas les salons privés entre amis."""
-        return self.ranked or self.league is not None
+        """On ne regarde que les parties classées et les matchs de ligue ou de tournoi, pas les salons privés entre amis."""
+        return self.ranked or self.league is not None or self.cup is not None
 
     def members(self):
         return 2 if self.guest else 1
@@ -153,6 +154,7 @@ class Lobby:
         self.priority_keep = priority_keep  # temps laissé à qui a subi un dodge pour revenir en tête de la file
         self.notices = 0  # numéro du dernier avis de dodge
         self.leagues = None  # leagues.Leagues : ligues en ligne
+        self.cups = None  # cups.Cups : tournois en ligne
         self.clock = time.time  # heure réelle, pour la base
         self.pending_stats = {}  # (identifiant du jeu de l'hôte, n° du match) -> statistiques arrivées avant la fin
         self.recorded = {}  # (identifiant du jeu de l'hôte, n° du match) -> n° du match dans la base, sans statistiques
@@ -482,7 +484,7 @@ class Lobby:
                              host_elo=host.player.elo if host.player else 0, guest_elo=guest.player.elo if guest.player else 0,
                              host_animal=teams[0], guest_animal=teams[2],
                              score_host=report[2] if report else 0, score_guest=report[3] if report else 0,
-                             spectators=len(room.spectators), league=room.league is not None))
+                             spectators=len(room.spectators), league=room.league is not None, cup=room.cup is not None))
         rows.sort(key=lambda r: -(r["host_elo"] + r["guest_elo"]))
         return rows[:P.LIVE_ROWS]
 
@@ -596,6 +598,49 @@ class Lobby:
         """(ligue, clé) des matchs de ligue entre joueurs ouverts dans un salon : le délai les épargne."""
         return {room.league for room in self.rooms.values() if room.league is not None}
 
+    # --- tournoi en ligne ---
+
+    def cup_play(self, session, now):
+        """Le joueur attend de jouer son match de tournoi (CP_PLAY). Si l'autre l'attend aussi, le serveur ouvre un
+        salon classé entre eux, le premier nommé du match en hôte (comme league_play). Renvoie un code P.LGE_*."""
+        if self.cups is None or session.player is None:
+            return P.LGE_NONE
+        pair = self.cups.pairing(session.player.id, self.cups.clock())
+        if pair is None:
+            return P.LGE_NONE
+        c, key, home_id, away_id = pair
+        host, guest = self.by_player.get(home_id), self.by_player.get(away_id)
+        if host is None or guest is None:
+            return P.LGE_NONE
+        for s in (host, guest):
+            if s.room is not None:
+                if s.room.cup == (c.id, key):
+                    return P.LGE_NONE  # déjà ouvert
+                if s.room.live:
+                    return P.LGE_NONE  # l'autre finit un match
+        if host.mod_version != guest.mod_version:
+            return P.LGE_VERSION
+        code = self.new_code()
+        if code is None or len(self.rooms) >= self.max_rooms:
+            return P.LGE_LIMIT
+        for s in (host, guest):
+            self.leave(s, "match de tournoi", dodge=False)  # le serveur l'ouvre de lui-même : pas un dodge
+        room = Room(code, host, ranked=True, key=self.new_key())
+        room.guest = guest
+        room.cup = (c.id, key)
+        self.rooms[code] = room
+        for s in (host, guest):
+            s.room = room
+            s.report = None
+            self.cups.want.pop(s.player.id, None)
+        self.log("tournoi %s : salon %s pour %s, %r (hôte) contre %r" % (c.code, code, self.cups.key_name(c, key),
+                                                                      host.player, guest.player))
+        return P.LGE_NONE
+
+    def cup_busy(self):
+        """(tournoi, clé) des matchs de tournoi ouverts dans un salon : le délai les épargne."""
+        return {room.cup for room in self.rooms.values() if room.cup is not None}
+
     # --- matchs suivis : classés, de ligue, et dans un salon privé (enregistrés sans Elo) ---
 
     def set_state(self, session, state):
@@ -684,7 +729,16 @@ class Lobby:
 
     @staticmethod
     def room_kind(room):
+        if room.cup is not None:
+            return "tournoi"
         return "ligue" if room.league is not None else ("partie classée" if room.ranked else "salon privé")
+
+    @staticmethod
+    def kind(room):
+        """Genre du match pour la base (colonne kind de matches et live_matches)."""
+        if room.cup is not None:
+            return "cup"
+        return "league" if room.league is not None else ("ranked" if room.ranked else "private")
 
     @staticmethod
     def side_info(session, match_id, teams, side):
@@ -721,12 +775,13 @@ class Lobby:
         sides = [self.side_info(host, match_id, teams, 0), self.side_info(guest, match_id, teams, 1)]
         key = (host.client_id, match_id)
         stats = self.pending_stats.pop(key, None)
-        kind = "league" if room.league is not None else ("ranked" if room.ranked else "private")
+        kind = self.kind(room)
         try:
             db_id, (delta_host, delta_guest) = self.store.record_match(
                 sides, (score_host, score_guest), goals, kind=kind, rated=rated,
                 forfeit_side=None if loser is None else (0 if loser is host else 1), room_code=room.code,
-                league=room.league, started=started, stadium=hs["level"] if hs else None,
+                league=room.league or room.cup, started=started,  # tournoi : (numéro, clé), kind = cup
+                stadium=hs["level"] if hs else None,
                 half_seconds=hs["half"] if hs else None, mod_version=host.mod_version, stats=stats)
         except Exception as e:  # base injoignable : le match est perdu pour la base, pas pour la ligue
             self.log("ERREUR enregistrement du match %d (%s) : %s" % (match_id, room.code, e))
@@ -742,6 +797,8 @@ class Lobby:
         if room.league is not None and self.leagues is not None:
             # match de ligue : le score retenu pour l'Elo (forfait compris) entre dans la ligue
             self.leagues.match_result(room.league[0], room.league[1], goals[0], goals[1])
+        if room.cup is not None and self.cups is not None:
+            self.cups.match_result(room.cup[0], room.cup[1], goals[0], goals[1])  # de même pour le tournoi
         for session, delta in ((host, delta_host), (guest, delta_guest)):
             how = P.HOW_PLAYED if loser is None else (P.HOW_MY_FORFEIT if session is loser else P.HOW_PEER_FORFEIT)
             # salon privé : le jeu n'affiche rien, la réponse sert seulement à arrêter ses comptes rendus
@@ -826,7 +883,7 @@ class Lobby:
             live = dict(golden_goal=stats["golden_goal"], teams=[
                 {k: v for k, v in t.items() if k not in ("heatmap", "ball_heatmap")} for t in stats["teams"]])
         row = dict(key="%s-%d" % (room.code, room.live),
-                   kind="league" if room.league is not None else ("ranked" if room.ranked else "private"),
+                   kind=self.kind(room),
                    started=room.started_at,
                    score_host=report[2] if report else 0, score_guest=report[3] if report else 0,
                    minute=stats["minute"] if stats else None, half=stats["half"] if stats else None,

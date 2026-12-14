@@ -8,7 +8,7 @@ import BarList from "@/components/BarList";
 import ResultDonut from "@/components/charts/ResultDonut";
 import { GoalMap, HeatPitch, ZoneTable } from "@/components/Pitch";
 import { Empty, KindTabs, MatchLine, PageSkeleton, SectionTitle, StatTile, TeamLogo, TeamTag } from "@/components/ui";
-import { footballerName, nowSec, parseKind, pct, ROLES, SCHEMES, score, SUPERS, team, TEAM_STAT_LABELS, TEAM_STATS, TEAMS } from "@/lib/game";
+import { footballerName, nowSec, parseKind, pct, ROLES, SCHEMES, score, SUPERS, team, KEEPER_STAT_LABEL, KEEPER_STATS, TEAM_STAT_LABELS, TEAM_STATS, TEAMS } from "@/lib/game";
 import { dict, href, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { getTeamMeta, type PossessionDiag, SHOT_D, SHOT_L } from "@/lib/queries";
@@ -59,7 +59,7 @@ const T = dict(
     schemes: "Schémas tactiques",
     noScheme: "Pas encore de tactique enregistrée.",
     latest: "Derniers matchs",
-    statHints: ["Puissance et portée des tirs", "Écart des tirs", "Vitesse des joueurs"],
+    statHints: ["Puissance et portée des tirs", "Écart des tirs", "Vitesse des joueurs", "Réaction du gardien sur les tirs"],
     neutral: "90 = neutre",
     poss: {
       rows: [
@@ -126,7 +126,7 @@ const T = dict(
       schemes: "Formations",
       noScheme: "No tactic recorded yet.",
       latest: "Latest matches",
-      statHints: ["Shot power and range", "Shot spread", "Player speed"],
+      statHints: ["Shot power and range", "Shot spread", "Player speed", "Goalkeeper reaction to shots"],
       neutral: "90 = neutral",
       poss: {
         rows: [
@@ -192,7 +192,7 @@ const T = dict(
       schemes: "Ustawienia taktyczne",
       noScheme: "Na razie brak zapisanej taktyki.",
       latest: "Ostatnie mecze",
-      statHints: ["Siła i zasięg strzałów", "Rozrzut strzałów", "Szybkość zawodników"],
+      statHints: ["Siła i zasięg strzałów", "Rozrzut strzałów", "Szybkość zawodników", "Reakcja bramkarza na strzały"],
       neutral: "90 = neutralnie",
       poss: {
         rows: [
@@ -472,17 +472,19 @@ function Header({ animal, back, lang, children }: { animal: number; back: string
   );
 }
 
-const STAT_MIN = 70;
+const STAT_MIN = 60;
 const STAT_MAX = 120;
 
-// Force / Précision / Réflexe de l'équipe (team_stats.scr), 90 = neutre
+// Force / Précision / Réflexe / Gardien de l'équipe (team_stats.scr), 90 = neutre
 function TeamStatsRow({ animal, color, lang }: { animal: number; color: string; lang: Lang }) {
   const tr = T[lang];
-  const stats = TEAM_STATS[animal];
-  if (!stats) return null;
+  const base = TEAM_STATS[animal];
+  if (!base) return null;
+  const stats = [...base, KEEPER_STATS[animal] ?? 90];
+  const labels = [...TEAM_STAT_LABELS[lang], KEEPER_STAT_LABEL[lang]];
   return (
-    <dl className="mt-3 grid max-w-md grid-cols-3 gap-x-4 text-sm">
-      {TEAM_STAT_LABELS[lang].map((label, i) => {
+    <dl className="mt-3 grid max-w-xl grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+      {labels.map((label, i) => {
         const v = stats[i];
         const w = ((Math.min(STAT_MAX, Math.max(STAT_MIN, v)) - STAT_MIN) / (STAT_MAX - STAT_MIN)) * 100;
         return (

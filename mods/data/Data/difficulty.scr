@@ -20,6 +20,14 @@
 !AIShotPowerMul_level(i,f)
 !Marking_level(i,f)
 !MarkDistance_level(i,f)
+!AttackInteria_max(f)
+!FreeBallInteria_max(f)
+!BallTakenInteria_max(f)
+!PassChoiceCoef_max(f)
+!ValidPosDeviation_max(f)
+!ShotOpportunity_max(f)
+!Marking_max(f)
+!MarkDistance_max(f)
 
 // Delai avant que l'IA presse le porteur du ballon (plus petit = plus agressif). Niveau 7 : 0.45
 AttackInteria_level(8, 0.35)
@@ -100,3 +108,17 @@ MarkDistance_level(10, 110)
 
 // Vitesse et puissance des tirs de l'IA : desactivees (1.0), la difficulte doit venir du comportement, pas des stats.
 // Pour les remettre : AISpeedMul_level(10, 1.15) / AIShotPowerMul_level(10, 1.15)
+
+// --- Au-dela de Legende (Classe, Elo > 1800) ---
+// L'IA continue de monter avec l'Elo du joueur : chaque reglage ci-dessous garde le rythme du niveau 9 -> 10
+// (1 niveau = 200 Elo, donc un quart de cet ecart tous les 50 Elo) jusqu'a son plafond. Quand tout est au plafond,
+// l'IA ne monte plus (ici vers 2400 Elo) et son Elo reste celui de ce plafond.
+// Un reglage sans ligne _max reste a sa valeur du niveau 10 (feintes, gardiens : identiques pour les deux equipes).
+AttackInteria_max(0.05)
+FreeBallInteria_max(0.05)
+BallTakenInteria_max(0.1)
+PassChoiceCoef_max(2.4)
+ValidPosDeviation_max(40)
+ShotOpportunity_max(0.4)
+Marking_max(1.0)
+MarkDistance_max(70)

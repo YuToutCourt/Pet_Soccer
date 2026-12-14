@@ -13,7 +13,7 @@ def lang_of(locale):
     return "en"
 
 
-# --- équipes (EAnimals 0..13) ---
+# --- équipes (EAnimals 0..15) ---
 
 TEAMS = {
     0: ("Bearchester United", "🐻", 0x8B5E3C, "T_Logo_Bearchester.png"),
@@ -30,6 +30,8 @@ TEAMS = {
     11: ("As Robots", "🤖", 0x9B59B6, "T_Logo_Robots.png"),
     12: ("Real Pandrid", "🐼", 0xECF0F1, "T_Logo_Pandrid.png"),
     13: ("Borussia Tigermund", "🐯", 0xF39C12, "T_Logo_Tigermund.png"),
+    14: ("Pingu Saint-Germain", "🐧", 0x1F2C6E, "T_Logo_PinguSG.png"),
+    15: ("Juvelephantus", "🐘", 0x9AA0AA, "T_Logo_Juvelephantus.png"),
 }
 
 FOOTBALLERS = {
@@ -47,6 +49,8 @@ FOOTBALLERS = {
     11: ["Cajax", "Z-B", "Z-G", "R-M", "Batterystuta", "N-S", "R4"],
     12: ["Bambillas", "Hierpanda", "Bamberto Carlos", "Makebambou", "Zipandane", "Pandigo", "Raulpanda"],
     13: ["Tigermann", "Grrrns", "Rawrhl", "Stripicky", "Felinoso", "Kroller", "Rayuraldo"],
+    14: ["Donnarumpingu", "Marquinpingu", "Banquisio", "Kimpingbembe", "Verrattoiseau", "Mbappingu", "Neymanchot"],
+    15: ["Buffanton", "Chiellefant", "Bonuccorne", "Pirlophant", "Trompezeguet", "Del Pachyderme", "Ronaldefense"],
 }
 
 

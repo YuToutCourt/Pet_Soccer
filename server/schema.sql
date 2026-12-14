@@ -81,13 +81,13 @@ CREATE TABLE IF NOT EXISTS matches (
     played_at timestamptz NOT NULL DEFAULT now(),  -- fin du match (heure du serveur)
     started_at timestamptz,                        -- les deux jeux ont annoncé le match
     duration_s integer,
-    kind text NOT NULL,                            -- ranked (file d'attente) | private (salon à code) | league
+    kind text NOT NULL,                            -- ranked (file d'attente) | private (salon à code) | league | cup
     rated boolean NOT NULL,                        -- compté dans l'Elo
     outcome text NOT NULL,                         -- played | forfeit
     forfeit_side smallint,                         -- côté forfait, NULL si le match est allé au bout
     room_code text,
-    league_id integer,
-    league_key integer,
+    league_id integer,                             -- ligue (kind league) ou tournoi (kind cup)
+    league_key integer,                            -- clé du match dans la ligue ou le tournoi
     stadium smallint,                              -- niveau (stade) du match
     half_seconds smallint,                         -- durée d'une mi-temps en secondes réelles
     golden_goal boolean,
@@ -197,11 +197,21 @@ CREATE TABLE IF NOT EXISTS leagues (
     data jsonb NOT NULL
 );
 
+-- Tournois en ligne (server/cups.py) : une ligne par tournoi, son état entier en JSON (OnlineCup.to_dict)
+CREATE TABLE IF NOT EXISTS cups (
+    id integer PRIMARY KEY,
+    code text NOT NULL,
+    closed boolean NOT NULL DEFAULT false,
+    created double precision NOT NULL,
+    updated double precision NOT NULL,
+    data jsonb NOT NULL
+);
+
 -- Matchs en cours (page « En direct » du site), réécrite toutes les 3 s par le serveur de jeu (Lobby.live_rows).
 -- Un match fini y reste 5 min (ended, avec son numéro dans matches) ; la table entière est remplacée à chaque écriture.
 CREATE TABLE IF NOT EXISTS live_matches (
     key text PRIMARY KEY,                          -- code du salon + numéro du match chez les jeux
-    kind text NOT NULL,                            -- ranked | private | league
+    kind text NOT NULL,                            -- ranked | private | league | cup
     started_at timestamptz,
     updated timestamptz NOT NULL,
     host_id integer, host_name text NOT NULL, host_animal smallint, host_elo integer,

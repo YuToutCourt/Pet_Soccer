@@ -154,7 +154,7 @@ def spread_menu(menu, res):
 
 # Accueil (hors salon, MenuOnline le montre à la place des deux cadres) : l'état du serveur, puis le cadre « partie
 # classée » (la ligne du joueur, le gros bouton vert « partie rapide » ID_QUICK, deux lignes de message), puis deux
-# petits cadres : « entre amis » (code, rejoindre, créer) et « plus » (ligue, regarder). Les textes sont dans des
+# petits cadres : « entre amis » (code, rejoindre, créer) et « plus » (ligue, tournoi, regarder). Les textes sont dans des
 # cadres : posés sur le ballon blanc du fond, ils ne se lisaient pas. Positions et tailles en fraction de l'écran
 # (converties en fraction du cadre dedans).
 QUICK_TEX = "data/menu/p_menuquick.png"  # mods/art/make_quick_button.py (planche 512x256, rectangles RECTS)
@@ -200,9 +200,11 @@ def home(res, button, edit, roman, jazz, deco):
               (fx(FRIENDS_W - 0.02 - bw), fy(0.09)), (bw, bh), center_x=0),
         clone(button, "UIButtonFlying", "ID_OK", "ID_HOME_CREATE", "&&OnlineCreate&&", (0.0, fy(0.215)), (bw, bh)),
     ]
+    # trois boutons serrés (0,087 de pas pour 0,075 de haut) : ligue, tournoi (MenuOnlineCup), regarder
     more = [
-        clone(button, "UIButtonFlying", "ID_OK", "ID_HOME_LEAGUE", "&&OnlineLeague&&", (0.0, fy(0.095)), (bw, bh)),
-        clone(button, "UIButtonFlying", "ID_OK", "ID_HOME_WATCH", "&&OnlineWatch&&", (0.0, fy(0.215)), (bw, bh)),
+        clone(button, "UIButtonFlying", "ID_OK", "ID_HOME_LEAGUE", "&&OnlineLeague&&", (0.0, fy(0.068)), (bw, bh)),
+        clone(button, "UIButtonFlying", "ID_OK", "ID_HOME_CUP", "&&OnlineCup&&", (0.0, fy(0.155)), (bw, bh)),
+        clone(button, "UIButtonFlying", "ID_OK", "ID_HOME_WATCH", "&&OnlineWatch&&", (0.0, fy(0.242)), (bw, bh)),
     ]
     ry = lambda y: round(y / RANKED_H, 5)
     line_x, line_w = 0.01, RANKED_W - 0.02  # x en fraction du cadre, largeur en fraction de l'écran

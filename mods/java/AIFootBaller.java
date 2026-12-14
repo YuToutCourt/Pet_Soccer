@@ -117,14 +117,20 @@ public class AIFootBaller extends FootBaller {
                   if (this.IsUserControled()) {
                      fDelay = ModLobby.GetGKNoticeTime();
                   }
-               } else if (this.IsUserControled() || CoreLogic.IsSoloRanked()) {
-                  // [mod] Classé : le gardien humain a le même retard que celui de l'IA quand l'IA tire
+               } else if (this.IsUserControled() || CoreLogic.IsSoloRanked() || ModMeta.IsActive()) {
+                  // [mod] Classé : le gardien humain a le même retard que celui de l'IA quand l'IA tire.
+                  // Match de méta : retard du niveau joué (GKNoticeTime_level), pour comparer les niveaux.
                   fDelay = super.m_cStrategy.m_fGKNoticeTime;
                }
             }
 
+            // [mod] 3.0 : retard minimal pour tous les tirs (KeeperNotice) × réflexe du gardien de son équipe (team_stats.scr)
+            fDelay = ETeams.GetKeeperNoticeDelay(((FootBaller)cGK).m_nAnimalType, fDelay);
+            // [mod] 3.0 : part du retard selon la longueur du tir (KeeperDistance), au lieu de « la moitié au-delà de 400 »
+            fDelay *= ETeams.GetKeeperDistanceFactor(vBallDist.Len());
+
             if (vBallDist.Len() > 400.0F) {
-               this.CallMethodIn("DefenceRequest", fDefenceTime + fDelay / 2.0F);
+               this.CallMethodIn("DefenceRequest", fDefenceTime + fDelay);
             } else if (fDelay > 0.0F) {
                this.CallMethodIn("DefenceRequest", fDelay);
             } else {
@@ -808,6 +814,30 @@ public class AIFootBaller extends FootBaller {
       super.SetLocalSpeed(vSpeed);
    }
 
+   // [mod] 3.0 : allonge du plongeon sur le côté (KeeperDive). Un plongeon plus long ne sert qu'à aller chercher le
+   // ballon : il s'arrête au point d'arrivée du tir (m_cDefence.m_vDest, écart en X comme Strategy.GetDefenceType)
+   // et ne dépasse jamais le plongeon d'origine quand celui-ci suffit. Un plongeon raccourci (Gardien < 90) reste court.
+   private float GetKeeperDiveMul() {
+      float fMul = ETeams.GetKeeperDiveMul(super.m_nAnimalType);
+      if (fMul <= 1.0F || this.m_cDefence == null || this.m_cDefence.m_vDest == null || super.m_currAnim == null) {
+         return fMul;
+      }
+
+      float fBaseDist = super.m_currAnim.m_fSpeed * ETeams.GetSpeedMul(super.m_nAnimalType) * this.GetAnimLength(super.m_currAnim.GetName());
+      if (fBaseDist <= 0.0F) {
+         return fMul;
+      }
+
+      float fNeed = Math.abs(this.m_cDefence.m_vDest.fX - this.GetPosition().fX);
+      return Math.max(1.0F, Math.min(fMul, fNeed / fBaseDist));
+   }
+
+   // [mod] 3.0 : saut du gardien, hauteur × KeeperDive (vitesse × racine, la hauteur suit le carré de la vitesse)
+   private void KeeperJump() {
+      float fMul = (float)Math.sqrt(ETeams.GetKeeperDiveMul(super.m_nAnimalType));
+      this.Jump(new Vector(0.0F, super.m_cStrategy.m_fJumpSpeed * fMul, 0.0F));
+   }
+
    public void SetLocalSpeed(Vector vSpeed) {
       if (this.IsGoalKeeper()) {
          if (this.IsActivity("Reakcja_z_upadkiem")) {
@@ -818,10 +848,11 @@ public class AIFootBaller extends FootBaller {
                }
 
                vDefenceSpeed.Normalize();
-               vDefenceSpeed.Mul(super.m_currAnim.m_fSpeed);
+               // [mod] 3.0 : plongeon plus ou moins long selon la stat Gardien (KeeperDive)
+               vDefenceSpeed.Mul(super.m_currAnim.m_fSpeed * this.GetKeeperDiveMul());
                this.SetLocalSpeedStat(vDefenceSpeed);
                if (this.m_bJumping) {
-                  this.Jump(new Vector(0.0F, super.m_cStrategy.m_fJumpSpeed, 0.0F));
+                  this.KeeperJump();
                }
 
                return;
@@ -834,10 +865,11 @@ public class AIFootBaller extends FootBaller {
                }
 
                vDefenceSpeed.Normalize();
-               vDefenceSpeed.Mul(super.m_currAnim.m_fSpeed);
+               // [mod] 3.0 : plongeon plus ou moins long selon la stat Gardien (KeeperDive)
+               vDefenceSpeed.Mul(super.m_currAnim.m_fSpeed * this.GetKeeperDiveMul());
                this.SetLocalSpeedStat(vDefenceSpeed);
                if (this.m_bJumping) {
-                  this.Jump(new Vector(0.0F, super.m_cStrategy.m_fJumpSpeed, 0.0F));
+                  this.KeeperJump();
                }
 
                return;
@@ -846,7 +878,7 @@ public class AIFootBaller extends FootBaller {
 
          if (this.IsActivity("Reakcja") && this.IsContext("Typ_reakcji", "chwyt_gora")) {
             if (this.m_bJumping) {
-               this.Jump(new Vector(0.0F, super.m_cStrategy.m_fJumpSpeed, 0.0F));
+               this.KeeperJump();
             }
 
             return;

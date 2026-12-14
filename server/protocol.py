@@ -61,6 +61,7 @@ PKT_SPECTATE = 27  # + code du salon (chaîne), numéro du match dont le stade e
 PKT_MATCH_LIVE = 28  # mod v13, le jeu de l'hôte pendant un match en ligne, toutes les 10 s : ses statistiques (format de
 #                      PKT_MATCH_STATS) + minute (octet) + mi-temps (octet : 0, 1, 2 = but en or). Pour la page
 #                      « En direct » du site ; jamais enregistrées avec le match. Pas de réponse.
+PKT_CUP = 31  # tournoi en ligne (cups.py) : + commande (octet CP_*), suite. Réponse PKT_CUP_INFO
 
 # Serveur -> jeu
 PKT_RULES_ASK = 29  # le jeu n'a pas les stats d'équipe de la révision annoncée par PKT_INFO : réponse PKT_RULES
@@ -75,6 +76,7 @@ PKT_RANKS = 34  # le classement, en réponse à PKT_TOP
 PKT_LEAGUE_INFO = 35  # réponse à PKT_LEAGUE : la ligue du joueur (make_league_info)
 PKT_LIVE_LIST = 36  # réponse à PKT_LIVE : les matchs en cours qu'on peut regarder (make_live_list)
 PKT_RULES = 37  # réponse à PKT_RULES_ASK : révision (short) + stats d'équipe (team_rules.encode)
+PKT_CUP_INFO = 38  # réponse à PKT_CUP : le tournoi du joueur (make_cup_info)
 
 # PKT_LEAGUE, commandes. Chacune est redite par le jeu jusqu'à ce que la réponse la confirme : elles ne font
 # rien de plus quand on les répète.
@@ -102,6 +104,18 @@ LGE_LIMIT = 8  # le serveur n'accepte plus de ligue
 LGE_VERSION = 9  # l'autre joueur n'a pas la même version du mod
 LGE_REPLAY = 10  # nul en playoffs : le match est à rejouer
 LGE_BAD = 11  # demande illisible (réglages, notes)
+LGE_NOT_FULL = 12  # tournoi : on ne le lance que complet
+
+# PKT_CUP, commandes (tournoi en ligne, cups.py). Redites comme celles de la ligue ; réponses LGE_*, drapeaux LGF_* et
+# LGM_* de la ligue.
+CP_SYNC = 0  # rien à demander, je regarde mon tournoi
+CP_CREATE = 1  # + délai d'un tour (int, minutes, 0 : aucun), mi-temps (octet, minutes)
+CP_JOIN = 2  # + code (chaîne ; vide : le dernier tournoi ouvert)
+CP_START = 3  # le créateur lance le tournoi (complet)
+CP_LEAVE = 4  # quitte ; après le départ, ses matchs sont perdus par forfait
+CP_PLAY = 5  # + clé du match (int) : j'attends l'autre joueur (redit 3 fois par seconde)
+CP_SKIP = 6  # le créateur ferme le tour tout de suite (forfaits comme au délai)
+CP_FORFEIT = 7  # + index du joueur (octet) : le créateur le déclare forfait
 
 # PKT_LEAGUE_INFO, drapeaux de la ligue
 LGF_OWNER = 1  # je l'ai créée
@@ -116,6 +130,7 @@ LGM_WAITING = 16  # attend de jouer contre moi (notre match de la journée)
 LGM_BUSY = 32  # dans un salon ou un match
 
 INFO_LEAGUE = 4  # PKT_INFO : le salon est un match de ligue en ligne (créé par le serveur, voir rooms.Lobby.league_play)
+INFO_CUP = 8  # ... un match de tournoi (avec INFO_LEAGUE : le jeu le traite comme un salon de ligue, rooms.Lobby.cup_play)
 
 # PKT_INFO, état
 STATUS_OK = 0
@@ -171,6 +186,7 @@ NOTICE_PEER_DODGED = 2  # l'autre l'a quitté : je repars en tête de la file d'
 TOP_ROWS = 8  # lignes de classement dans un PKT_RANKS (MenuOnline._TOP_ROWS)
 LIVE_ROWS = 8  # matchs dans un PKT_LIVE_LIST
 LIVE_LEAGUE = 1  # PKT_LIVE_LIST, drapeau d'un match : match de ligue (sinon partie classée)
+LIVE_CUP = 2  # ... match de tournoi
 
 _HEAD = struct.Struct(">IB")
 _HELLO_HEAD = struct.Struct(">IBii")  # PKT_HELLO : sans le secret
@@ -508,7 +524,8 @@ def make_live_list(rows):
         out += (put_string(r["code"]) + put_string(r["host"]) + put_string(r["guest"])
                 + struct.pack(">hhBBBBBB", r["host_elo"], r["guest_elo"], r["host_animal"] & 0xFF,
                               r["guest_animal"] & 0xFF, min(255, r["score_host"]), min(255, r["score_guest"]),
-                              min(255, r["spectators"]), LIVE_LEAGUE if r["league"] else 0))
+                              min(255, r["spectators"]),
+                              (LIVE_LEAGUE if r["league"] else 0) | (LIVE_CUP if r.get("cup") else 0)))
     return out
 
 
@@ -628,7 +645,7 @@ def read_info(data):
     countdown, notice_id, notice_kind, notice_delta, notice_streak = struct.unpack_from(">hIBhB", data, off)
     return dict(countdown=countdown, notice=(notice_id, notice_kind, notice_delta, notice_streak), my_name=my_name, rules_rev=rules_rev, spectators=spectators, spectator_joins=spectator_joins, peer2_name=peer2_name, secret=secret, key=key, peer_addr=peer_addr, peer_local=peer_local, queue_range=queue_range, seq=seq, status=status, code=code, role=role, members=members, peer_name=peer_name,
                 join_error=join_error, queued=bool(flags & INFO_QUEUED), ranked=bool(flags & INFO_RANKED),
-                league=bool(flags & INFO_LEAGUE),
+                league=bool(flags & INFO_LEAGUE), cup=bool(flags & INFO_CUP),
                 elo=elo, games=games, peer_elo=peer_elo, online=online,
                 result=dict(match=match_id, outcome=outcome, how=how, delta=delta))
 
@@ -708,4 +725,98 @@ def read_league_info(data):
         state.append(v)
     out["league"] = dict(code=code, flags=flags, version=version, qualifiers=q, delay=delay, half=half, deadline=deadline,
                          my_team=my_team, my_key=my_key, members=members, state=state or None, size=len(data))
+    return out
+
+
+# --- tournoi en ligne (cups.py) ---
+
+_CUP_MEMBER = struct.Struct(">BBBBBBBBBB")  # drapeaux, poule, place, joués, gagnés, nuls, perdus, pour, contre, points
+_CUP_MATCH = struct.Struct(">BBBBBBBB")  # A, B, buts de A, de B, état, tour, poule, vainqueur (255 : aucun)
+
+
+def read_cup(data):
+    """Renvoie (commande, arguments) d'un PKT_CUP."""
+    cmd = data[LOBBY_HEAD_SIZE]
+    off = LOBBY_HEAD_SIZE + 1
+    args = {}
+    if cmd == CP_CREATE:
+        args["delay"], args["half"] = struct.unpack_from(">iB", data, off)
+    elif cmd == CP_JOIN:
+        args["code"], off = get_string(data, off)
+    elif cmd == CP_PLAY:
+        (args["key"],) = struct.unpack_from(">i", data, off)
+    elif cmd == CP_FORFEIT:
+        args["member"] = data[off]
+    return cmd, args
+
+
+def make_cup_info(seq, error, view=None):
+    """view : ce que voit le joueur de son tournoi (cups.Cups.view), None s'il n'en a pas. Tout le tournoi à chaque
+    réponse (16 joueurs et 31 matchs : environ 600 octets)."""
+    out = bytearray(_HEAD.pack(MAGIC, PKT_CUP_INFO) + struct.pack(">iBB", seq, error, 1 if view else 0))
+    if not view:
+        return bytes(out)
+    b = lambda n: n & 0xFF  # -1 (cup.NONE) -> 255
+    out += put_string(view["code"]) + struct.pack(">BiiBBiBBBBhB", view["flags"], view["version"], view["delay"],
+                                                  view["half"], view["size"], view["deadline"], b(view["round"]),
+                                                  view["rounds"], view["groups"], b(view["me"]), view["my_key"],
+                                                  b(view["champion"]))
+    out += bytes([len(view["members"])])
+    for m in view["members"]:
+        s = m["stats"]
+        out += put_string(m["name"]) + _CUP_MEMBER.pack(m["flags"], b(m["group"]), b(m["rank"]), s["played"], s["won"],
+                                                        s["drawn"], s["lost"], min(255, s["gf"]), min(255, s["ga"]),
+                                                        s["pts"])
+    out += bytes([len(view["matches"])])
+    for m in view["matches"]:
+        out += _CUP_MATCH.pack(b(m["a"]), b(m["b"]), min(255, m["ga"]), min(255, m["gb"]), m["state"], m["round"],
+                               b(m["group"]), b(m["winner"]))
+    return bytes(out)
+
+
+def make_cup(client_id, seq, cmd, delay=20, half=4, code="", key=0, member=0, secret=0):
+    """Pour les tests : un PKT_CUP, comme ModOnlineCup.Frame."""
+    body = bytes([cmd])
+    if cmd == CP_CREATE:
+        body += struct.pack(">iB", delay, half)
+    elif cmd == CP_JOIN:
+        body += put_string(code)
+    elif cmd == CP_PLAY:
+        body += struct.pack(">i", key)
+    elif cmd == CP_FORFEIT:
+        body += bytes([member])
+    return make_lobby(PKT_CUP, client_id, seq, body, secret)
+
+
+def read_cup_info(data):
+    """Pour les tests : PKT_CUP_INFO lu comme ModOnlineCup.ReadInfo (255 redevient -1)."""
+    seq, error, here = struct.unpack_from(">iBB", data, HEAD_SIZE)
+    out = dict(seq=seq, error=error, cup=None)
+    if not here:
+        return out
+    n1 = lambda n: -1 if n == 255 else n
+    code, off = get_string(data, HEAD_SIZE + 6)
+    head = struct.Struct(">BiiBBiBBBBhB")
+    (flags, version, delay, half, size, deadline, rnd, rounds, groups, me, my_key, champion) = head.unpack_from(data, off)
+    off += head.size
+    members = []
+    count = data[off]
+    off += 1
+    for _ in range(count):
+        name, off = get_string(data, off)
+        v = _CUP_MEMBER.unpack_from(data, off)
+        off += _CUP_MEMBER.size
+        members.append(dict(name=name, flags=v[0], group=n1(v[1]), rank=n1(v[2]), played=v[3], won=v[4], drawn=v[5],
+                            lost=v[6], gf=v[7], ga=v[8], pts=v[9]))
+    matches = []
+    count = data[off]
+    off += 1
+    for _ in range(count):
+        v = _CUP_MATCH.unpack_from(data, off)
+        off += _CUP_MATCH.size
+        matches.append(dict(a=n1(v[0]), b=n1(v[1]), ga=v[2], gb=v[3], state=v[4], round=v[5], group=n1(v[6]),
+                            winner=n1(v[7])))
+    out["cup"] = dict(code=code, flags=flags, version=version, delay=delay, half=half, size=size, deadline=deadline,
+                      round=n1(rnd), rounds=rounds, groups=groups, me=n1(me), my_key=my_key, champion=n1(champion),
+                      members=members, matches=matches, bytes=len(data))
     return out

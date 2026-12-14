@@ -14,4 +14,6 @@ public class ETeamLogos {
    // [mod] nouvelles equipes
    static UITexture _LOGO_PANDA = new UITexture("data/menu/logos/T_Logo_Pandrid.png", 256.0F, 256.0F, 0.0F, 0.0F, 256.0F, 256.0F);
    static UITexture _LOGO_TIGER = new UITexture("data/menu/logos/T_Logo_Tigermund.png", 256.0F, 256.0F, 0.0F, 0.0F, 256.0F, 256.0F);
+   static UITexture _LOGO_PENGUIN = new UITexture("data/menu/logos/T_Logo_PinguSG.png", 256.0F, 256.0F, 0.0F, 0.0F, 256.0F, 256.0F);
+   static UITexture _LOGO_ELEPHANT = new UITexture("data/menu/logos/T_Logo_Juvelephantus.png", 256.0F, 256.0F, 0.0F, 0.0F, 256.0F, 256.0F);
 }

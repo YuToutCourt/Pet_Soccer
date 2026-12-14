@@ -11,7 +11,7 @@ import os
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 SRC_DIR = os.path.join(ROOT, "game_pristine", "Data", "Menu", "scr")
 OUT_DIR = os.path.join(ROOT, "mods", "data", "Data", "Menu", "scr")
-ROWS = 14  # MenuLeague._ROWS (équipes de la ligue)
+ROWS = 16  # MenuLeague._ROWS (équipes de la ligue)
 RESULTS = 7  # MenuLeague._RESULTS (matchs d'une journée)
 WB_ROUNDS, LB_ROUNDS = 3, 4  # tableau prévu pour 8 qualifiés au plus (MenuLeagueBracket)
 # TextPosFlags (une ligne, centré verticalement) : 16 gauche, 32 centre, 64 droite.
@@ -127,11 +127,11 @@ def build_league(res):
     for cid, text, x, w, flags in cols:
         table.append(static("ID_TH_%s" % cid, text, SMALL, flags, x, 0.075, w, 0.03))
     for r in range(ROWS):
-        y = 0.125 + r * 0.0585
+        y = round(0.125 + r * 0.76 / (ROWS - 1), 4)
         for cid, text, x, w, flags in cols:
             table.append(static("ID_T%d_%s" % (r, cid), "", SMALL, flags, x, y, w, 0.03))
         # petit logo entre la place et le nom (MenuLeague : ID_T<r>_LOGO)
-        table.append(window("ID_T%d_LOGO" % r, 0.075, y - (0.038 - 0.03) / 2 / FRAME_H, 0.0285, 0.038))
+        table.append(window("ID_T%d_LOGO" % r, 0.075, round(y - (0.034 - 0.03) / 2 / FRAME_H, 4), 0.0255, 0.034))
 
     # prochain match (logos, noms), puis résultats de la dernière journée et un message
     side = [

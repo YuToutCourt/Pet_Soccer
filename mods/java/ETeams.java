@@ -14,14 +14,20 @@ public class ETeams {
    // [mod] nouvelles equipes (voir notes/new-teams.md)
    private static TeamData _TEAM_PANDA = null;
    private static TeamData _TEAM_TIGER = null;
+   private static TeamData _TEAM_PENGUIN = null; // [mod] 3.0
+   private static TeamData _TEAM_ELEPHANT = null;
    // [mod] + Panda, Tigre (valeurs par defaut si team_stats.scr est absent)
-   private static int[] m_nSkillsStrength = new int[]{90, 100, 80, 95, 85, 95, 90, 90, 90, 95, 90, 80, 100, 90};
-   private static int[] m_nSkillsAccuracy = new int[]{90, 90, 90, 85, 85, 95, 90, 100, 100, 90, 100, 95, 85, 90};
-   private static int[] m_nSkillsTurning = new int[]{90, 80, 100, 90, 100, 80, 90, 80, 80, 85, 80, 95, 85, 100};
+   // [mod] 3.0 : + Pingouin, Elephant
+   private static int[] m_nSkillsStrength = new int[]{90, 100, 80, 95, 85, 95, 90, 90, 90, 95, 90, 80, 100, 90, 80, 110};
+   private static int[] m_nSkillsAccuracy = new int[]{90, 90, 90, 85, 85, 95, 90, 100, 100, 90, 100, 95, 85, 90, 96, 82};
+   private static int[] m_nSkillsTurning = new int[]{90, 80, 100, 90, 100, 80, 90, 80, 80, 85, 80, 95, 85, 100, 98, 80};
    // [mod] valeurs du code (avant team_stats.scr) : une équipe que le serveur ne donne pas les reprend
    private static final int[] _DEF_STRENGTH = (int[])m_nSkillsStrength.clone();
    private static final int[] _DEF_ACCURACY = (int[])m_nSkillsAccuracy.clone();
    private static final int[] _DEF_TURNING = (int[])m_nSkillsTurning.clone();
+   // [mod] 3.0 : réflexe du gardien (Keeper("Animal", n) de team_stats.scr), 90 = neutre ; multiplie son retard sur un tir
+   private static int[] m_nSkillsKeeper = new int[]{90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90, 90};
+   private static final int[] _DEF_KEEPER = (int[])m_nSkillsKeeper.clone();
    // [mod] en ligne : stats imposées par le serveur (ModLobby.ReadRules, server/team_rules.py) ; les nôtres attendent
    // ici le retour au menu principal (RestoreLocalStats)
    private static boolean m_bServerStats = false;
@@ -45,6 +51,20 @@ public class ETeams {
    // [mod] FeintChance(p) : réussite en % d'une feinte contre un joueur de champ, pour tout le monde (Strategy.CalcFeint)
    static final float _DEF_FEINT_CHANCE = 60.0F;
    private static float m_fFeintChance = _DEF_FEINT_CHANCE;
+   // [mod] 3.0 : KeeperNotice(base, k) : retard minimal d'un gardien sur un tir, en secondes, pour tous les tirs (même
+   // ceux de l'IA), puis multiplié par 1 + (90 - Gardien) x k/100 (AIFootBaller.GoalKeeperNotice). 0, 0 = jeu d'avant
+   private static float m_fKeeperNoticeBase = 0.0F;
+   private static float m_fKeeperNoticePerPoint = 0.0F;
+   // [mod] 3.0 : KeeperDistance(proche, loin, facteur) : part du retard selon la longueur du tir (trajet du ballon) :
+   // tout le retard jusqu'à « proche », puis descente linéaire jusqu'à « facteur » à « loin » et au-delà.
+   // Absent : 400, 400, 0,5 = le jeu d'avant (la moitié du retard au-delà de 400, AIFootBaller.GoalKeeperNotice).
+   private static float m_fKeeperNear = 400.0F;
+   private static float m_fKeeperFar = 400.0F;
+   private static float m_fKeeperFarFactor = 0.5F;
+   // [mod] 3.0 : KeeperDive(k) : portée du plongeon et du saut du gardien, × 1 + (Gardien - 90) x k/100 (plancher 0,5).
+   // Le corps va vraiment plus loin (vitesse du plongeon, AIFootBaller.SetLocalSpeed) : pas de zone d'arrêt agrandie.
+   // 0 = jeu d'avant
+   private static float m_fKeeperDivePerPoint = 0.0F;
 
    static void LoadStats() {
       if (m_bStatsLoaded) {
@@ -100,21 +120,63 @@ public class ETeams {
          if (key.Equals("FeintChance")) {
             m_fFeintChance = key.GetFParam(0);
          }
+
+         if (key.Equals("KeeperNotice")) {
+            m_fKeeperNoticeBase = key.GetFParam(0);
+            m_fKeeperNoticePerPoint = key.GetFParam(1) / 100.0F;
+         }
+
+         if (key.Equals("KeeperDistance")) {
+            m_fKeeperNear = key.GetFParam(0);
+            m_fKeeperFar = key.GetFParam(1);
+            m_fKeeperFarFactor = key.GetFParam(2);
+         }
+
+         if (key.Equals("KeeperDive")) {
+            m_fKeeperDivePerPoint = key.GetFParam(0) / 100.0F;
+         }
+
+         if (key.Equals("Keeper")) {
+            int nAnimal = FindAnimal(key.GetSParam(0));
+            if (nAnimal == -1) {
+               GameObject.CrashLog("[mod] team_stats : equipe inconnue " + key.GetSParam(0) + "\n");
+            } else {
+               m_nSkillsKeeper[nAnimal] = key.GetIParam(1);
+            }
+         }
       }
 
       GameObject.CrashLog("[mod] stats chargees depuis " + _STATS_FILE + "\n");
    }
 
+   private static int FindAnimal(String sName) {
+      for (int i = 0; i < m_nSkillsStrength.length; i++) {
+         if (EAnimals.m_sNames[i].equalsIgnoreCase(sName)) {
+            return i;
+         }
+      }
+
+      return -1;
+   }
+
    // [mod] en ligne : les stats du serveur remplacent celles de data\\team_stats.scr. tNames, tSkills : équipes données
    // (Force, Précision, Réflexe) ; tEffects : Effects a b c, ForceEffects a c, KeeperMinReach, KeeperMinWidth (en %).
    // fFeintChance : FeintChance du serveur, < 0 s'il ne l'envoie pas (serveur d'avant la 2.9.2) : 60 par défaut.
-   static void ApplyServerStats(String[] tNames, int[][] tSkills, float[] tEffects, float fFeintChance) {
+   // tKeeper (3.0) : KeeperNotice base et k, puis réflexe du gardien de chaque équipe de tNames ; null = 90 et pas de retard.
+   // tKeeperDist (3.0) : KeeperDistance proche, loin, facteur ; null = 400, 400, 0,5 (jeu d'avant).
+   // fKeeperDive (3.0) : KeeperDive k ; < 0 si le serveur ne l'envoie pas : 0 (jeu d'avant).
+   static void ApplyServerStats(String[] tNames, int[][] tSkills, float[] tEffects, float fFeintChance, float[] tKeeper,
+                                float[] tKeeperDist, float fKeeperDive) {
       LoadStats();
       if (!m_bServerStats) {
-         m_tLocalSkills = new int[][]{(int[])m_nSkillsStrength.clone(), (int[])m_nSkillsAccuracy.clone(), (int[])m_nSkillsTurning.clone()};
+         m_tLocalSkills = new int[][]{
+            (int[])m_nSkillsStrength.clone(), (int[])m_nSkillsAccuracy.clone(), (int[])m_nSkillsTurning.clone(),
+            (int[])m_nSkillsKeeper.clone()
+         };
          m_tLocalEffects = new float[]{
             m_fShotPowerPerPoint, m_fShotDeviationPerPoint, m_fSpeedPerPoint, m_fShotRangePerPoint, m_fLobThresholdPerPoint,
-            m_fKeeperMinReach, m_fKeeperMinWidth, m_fFeintChance
+            m_fKeeperMinReach, m_fKeeperMinWidth, m_fFeintChance, m_fKeeperNoticeBase, m_fKeeperNoticePerPoint,
+            m_fKeeperNear, m_fKeeperFar, m_fKeeperFarFactor, m_fKeeperDivePerPoint
          };
       }
 
@@ -122,16 +184,26 @@ public class ETeams {
       System.arraycopy(_DEF_STRENGTH, 0, m_nSkillsStrength, 0, m_nSkillsStrength.length);
       System.arraycopy(_DEF_ACCURACY, 0, m_nSkillsAccuracy, 0, m_nSkillsAccuracy.length);
       System.arraycopy(_DEF_TURNING, 0, m_nSkillsTurning, 0, m_nSkillsTurning.length);
+      System.arraycopy(_DEF_KEEPER, 0, m_nSkillsKeeper, 0, m_nSkillsKeeper.length);
 
       for (int t = 0; t < tNames.length; t++) {
-         for (int i = 0; i < m_nSkillsStrength.length; i++) {
-            if (EAnimals.m_sNames[i].equalsIgnoreCase(tNames[t])) {
-               m_nSkillsStrength[i] = tSkills[t][0];
-               m_nSkillsAccuracy[i] = tSkills[t][1];
-               m_nSkillsTurning[i] = tSkills[t][2];
+         int i = FindAnimal(tNames[t]);
+         if (i >= 0) {
+            m_nSkillsStrength[i] = tSkills[t][0];
+            m_nSkillsAccuracy[i] = tSkills[t][1];
+            m_nSkillsTurning[i] = tSkills[t][2];
+            if (tKeeper != null && tKeeper.length > 2 + t) {
+               m_nSkillsKeeper[i] = (int)tKeeper[2 + t];
             }
          }
       }
+
+      m_fKeeperNoticeBase = tKeeper != null ? Math.max(0.0F, Math.min(1.0F, tKeeper[0])) : 0.0F;
+      m_fKeeperNoticePerPoint = tKeeper != null ? tKeeper[1] / 100.0F : 0.0F;
+      m_fKeeperNear = tKeeperDist != null ? tKeeperDist[0] : 400.0F;
+      m_fKeeperFar = tKeeperDist != null ? tKeeperDist[1] : 400.0F;
+      m_fKeeperFarFactor = tKeeperDist != null ? Math.max(0.0F, Math.min(1.0F, tKeeperDist[2])) : 0.5F;
+      m_fKeeperDivePerPoint = fKeeperDive >= 0.0F ? Math.min(fKeeperDive, 5.0F) / 100.0F : 0.0F;
 
       m_fShotPowerPerPoint = tEffects[0] / 100.0F;
       m_fShotDeviationPerPoint = tEffects[1] / 100.0F;
@@ -153,6 +225,7 @@ public class ETeams {
       System.arraycopy(m_tLocalSkills[0], 0, m_nSkillsStrength, 0, m_nSkillsStrength.length);
       System.arraycopy(m_tLocalSkills[1], 0, m_nSkillsAccuracy, 0, m_nSkillsAccuracy.length);
       System.arraycopy(m_tLocalSkills[2], 0, m_nSkillsTurning, 0, m_nSkillsTurning.length);
+      System.arraycopy(m_tLocalSkills[3], 0, m_nSkillsKeeper, 0, m_nSkillsKeeper.length);
       m_fShotPowerPerPoint = m_tLocalEffects[0];
       m_fShotDeviationPerPoint = m_tLocalEffects[1];
       m_fSpeedPerPoint = m_tLocalEffects[2];
@@ -161,6 +234,12 @@ public class ETeams {
       m_fKeeperMinReach = m_tLocalEffects[5];
       m_fKeeperMinWidth = m_tLocalEffects[6];
       m_fFeintChance = m_tLocalEffects[7];
+      m_fKeeperNoticeBase = m_tLocalEffects[8];
+      m_fKeeperNoticePerPoint = m_tLocalEffects[9];
+      m_fKeeperNear = m_tLocalEffects[10];
+      m_fKeeperFar = m_tLocalEffects[11];
+      m_fKeeperFarFactor = m_tLocalEffects[12];
+      m_fKeeperDivePerPoint = m_tLocalEffects[13];
       GameObject.CrashLog("[mod] stats d'equipe locales remises\n");
    }
 
@@ -192,12 +271,51 @@ public class ETeams {
       return !IsTeamAnimal(nAnimal) ? 1.0F : Math.max(0.1F, 1.0F + (m_nSkillsTurning[nAnimal] - 90) * m_fSpeedPerPoint);
    }
 
-   // [mod] écran de choix d'équipe : stat 0 = Force, 1 = Précision, 2 = Vitesse (Réflexe), sur les équipes jouables
+   // [mod] 3.0 : retard d'un gardien sur un tir, en secondes : fDelay (niveau de l'IA, online.scr, 0 sinon), au moins
+   // KeeperNotice base, multiplié par le réflexe du gardien de son équipe (plancher 0,1)
+   static float GetKeeperNoticeDelay(int nAnimal, float fDelay) {
+      LoadStats();
+      return Math.max(fDelay, m_fKeeperNoticeBase) * GetKeeperNoticeMul(nAnimal);
+   }
+
+   // [mod] 3.0 : part du retard du gardien pour un tir dont le ballon parcourt fDist (KeeperDistance)
+   static float GetKeeperDistanceFactor(float fDist) {
+      LoadStats();
+      if (fDist <= m_fKeeperNear) {
+         return 1.0F;
+      }
+
+      if (fDist >= m_fKeeperFar) {
+         return m_fKeeperFarFactor;
+      }
+
+      return 1.0F + (m_fKeeperFarFactor - 1.0F) * (fDist - m_fKeeperNear) / (m_fKeeperFar - m_fKeeperNear);
+   }
+
+   // [mod] 3.0 : portée du plongeon et du saut du gardien (KeeperDive) : multiplie la distance du plongeon et la hauteur
+   // du saut (le saut prend la racine : hauteur ∝ vitesse²)
+   static float GetKeeperDiveMul(int nAnimal) {
+      LoadStats();
+      // 2026-12-14 : plus de bonus au-dessus de 90 (série 7 : le plongeon allongé faisait encaisser plus les petits)
+      return !IsTeamAnimal(nAnimal) ? 1.0F : Math.max(0.5F, Math.min(1.0F, 1.0F + (m_nSkillsKeeper[nAnimal] - 90) * m_fKeeperDivePerPoint));
+   }
+
+   static float GetKeeperNoticeMul(int nAnimal) {
+      LoadStats();
+      return !IsTeamAnimal(nAnimal) ? 1.0F : Math.max(0.1F, 1.0F + (90 - m_nSkillsKeeper[nAnimal]) * m_fKeeperNoticePerPoint);
+   }
+
+   // [mod] écran de choix d'équipe : stat 0 = Force, 1 = Précision, 2 = Vitesse (Réflexe), 3 = Gardien, sur les équipes jouables
    static final int _STAT_STRENGTH = 0;
    static final int _STAT_ACCURACY = 1;
    static final int _STAT_SPEED = 2;
+   static final int _STAT_KEEPER = 3;
 
    private static int[] StatArray(int nStat) {
+      if (nStat == _STAT_KEEPER) {
+         return m_nSkillsKeeper;
+      }
+
       return nStat == _STAT_STRENGTH ? m_nSkillsStrength : (nStat == _STAT_ACCURACY ? m_nSkillsAccuracy : m_nSkillsTurning);
    }
 
@@ -236,6 +354,8 @@ public class ETeams {
       LoadStats();
       if (nStat == _STAT_STRENGTH) {
          return Math.max(0.1F, 1.0F + (fValue - 90.0F) * m_fShotPowerPerPoint);
+      } else if (nStat == _STAT_KEEPER) {
+         return Math.max(0.1F, 1.0F + (90.0F - fValue) * m_fKeeperNoticePerPoint);
       } else {
          return nStat == _STAT_ACCURACY
             ? Math.max(0.1F, 1.0F + (90.0F - fValue) * m_fShotDeviationPerPoint)
@@ -247,7 +367,8 @@ public class ETeams {
    static int GetStatEffectPct(int nStat, int nAnimal) {
       float fTeam = StatMul(nStat, GetStatValue(nStat, nAnimal));
       float fAvg = StatMul(nStat, GetStatAverage(nStat));
-      float fPct = nStat == _STAT_ACCURACY ? (1.0F - fTeam / fAvg) * 100.0F : (fTeam / fAvg - 1.0F) * 100.0F;
+      // Précision et Gardien : un multiplicateur plus petit (dispersion, retard) est meilleur
+      float fPct = nStat == _STAT_ACCURACY || nStat == _STAT_KEEPER ? (1.0F - fTeam / fAvg) * 100.0F : (fTeam / fAvg - 1.0F) * 100.0F;
       return Math.round(fPct);
    }
 
@@ -310,6 +431,11 @@ public class ETeams {
             return 6;
          case 13:
             return 8;
+         // [mod] 3.0 : Pingouin chez les ours, Elephant chez les girafes
+         case 14:
+            return 0;
+         case 15:
+            return 5;
          default:
             return -1;
       }
@@ -442,6 +568,24 @@ public class ETeams {
          ETeamLogos._LOGO_TIGER,
          13
       );
+      _TEAM_PENGUIN = new TeamData(
+         Text.Get("&TeamPenguins&"),
+         Text.Get("&TeamPenguinsAbr&"),
+         Text.Get("&TeamPenguinsMin&"),
+         Text.Get("&TeamPenguinsInfo&"),
+         Text.Get("&TeamPenguinsPlayers&"),
+         ETeamLogos._LOGO_PENGUIN,
+         14
+      );
+      _TEAM_ELEPHANT = new TeamData(
+         Text.Get("&TeamElephants&"),
+         Text.Get("&TeamElephantsAbr&"),
+         Text.Get("&TeamElephantsMin&"),
+         Text.Get("&TeamElephantsInfo&"),
+         Text.Get("&TeamElephantsPlayers&"),
+         ETeamLogos._LOGO_ELEPHANT,
+         15
+      );
       tTeams = new TeamData[]{
          _TEAM_BEAR,
          _TEAM_BULL,
@@ -456,7 +600,9 @@ public class ETeams {
          _TEAM_TURTLE,
          _TEAM_ROBO,
          _TEAM_PANDA,
-         _TEAM_TIGER
+         _TEAM_TIGER,
+         _TEAM_PENGUIN,
+         _TEAM_ELEPHANT
       };
    }
 

@@ -35,7 +35,7 @@ Tu commences à **400** (Bronze 2). Il y a 7 rangs, et chacun a 3 divisions de 1
 ## Combien de points tu gagnes ou perds
 
 L'IA a elle aussi un Elo, selon son niveau : 0 au niveau 1, puis 200 de plus par niveau, jusqu'à 1800 au niveau 10
-(Légende). Le jeu calcule tes chances de gagner à partir de l'écart entre ton Elo et le sien, puis :
+(Légende). En **Classé**, au-delà de 1800, l'IA continue de monter avec toi (voir plus bas), jusqu'à 2400. Le jeu calcule tes chances de gagner à partir de l'écart entre ton Elo et le sien, puis :
 
 - tu gagnes plus de points si tu bats une IA plus forte que toi, et presque rien si tu bats une IA bien plus faible ;
 - un écart de 2 buts compte 1,5 fois plus, et ça monte encore au-delà (3 buts : ×1,75, 4 buts : ×1,875…) ;
@@ -53,7 +53,11 @@ d'un but rapporte à peu près **+16** et une défaite d'un but coûte à peu pr
 Choisis-la dans **Options > Match > Niveau de difficulté**. Avant chaque match, le jeu regarde ton Elo et en tire le
 niveau de l'IA :
 
-**niveau de l'IA = 1 + ton Elo ÷ 200**, entre 1 et 10.
+**niveau de l'IA = 1 + ton Elo ÷ 200**, entre 1 et 13.
+
+Au-dessus de 1800 (Challenger), l'IA ne reste pas bloquée à Légende : elle continue de se renforcer **tous les 50 Elo**
+(et même un peu à chaque match), jusqu'à ce que tous ses réglages soient au maximum, vers **2400**. Son Elo reste donc
+égal au tien : une victoire rapporte environ +16 et un nul ne coûte plus rien. Au-delà de 2400, l'IA ne monte plus.
 
 Le niveau peut tomber entre deux valeurs (par exemple 4,25 à 650 d'Elo) : chaque réglage de l'IA est alors pris entre
 celui du niveau 4 et celui du niveau 5. L'IA devient donc un peu plus forte **à chaque match gagné**, pas seulement
@@ -101,7 +105,11 @@ Valeurs au début de chaque division. Entre deux divisions, tout change petit à
 | Diamant 3 | 1500 | 8,5 | 0,30 s | 0,17 s | 0,45 s | 1,50 | 110 | 0,53 | 83 % | 140 |
 | Diamant 2 | 1600 | 9 (Maître) | 0,25 s | 0,15 s | 0,40 s | 1,60 | 100 | 0,50 | 90 % | 130 |
 | Diamant 1 | 1700 | 9,5 | 0,20 s | 0,12 s | 0,35 s | 1,70 | 90 | 0,47 | 95 % | 120 |
-| Challenger | 1800+ | 10 (Légende) | 0,15 s | 0,10 s | 0,30 s | 1,80 | 80 | 0,45 | 100 % | 110 |
+| Challenger | 1800 | 10 (Légende) | 0,15 s | 0,10 s | 0,30 s | 1,80 | 80 | 0,45 | 100 % | 110 |
+| Challenger | 1900 | 10,5 | 0,10 s | 0,08 s | 0,25 s | 1,90 | 70 | 0,43 | 100 % | 100 |
+| Challenger | 2000 | 11 | 0,05 s | 0,05 s | 0,20 s | 2,00 | 60 | 0,40 | 100 % | 90 |
+| Challenger | 2200 | 12 | 0,05 s | 0,05 s | 0,10 s | 2,20 | 40 | 0,40 | 100 % | 70 |
+| Challenger | 2400+ | 13 (max) | 0,05 s | 0,05 s | 0,10 s | 2,40 | 40 | 0,40 | 100 % | 70 |
 
 En résumé :
 - **Bois et Bronze** : l'IA réagit lentement, se place mal, fait des passes au hasard et ne marque personne.

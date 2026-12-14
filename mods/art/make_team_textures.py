@@ -1,6 +1,7 @@
 # Génère les textures des équipes ajoutées (voir notes/new-teams.md) à partir des textures d'origine :
 #   Panda (index 12) = ours (mis_*) : fourrure blanche, membres et tour des yeux noirs ;
-#   Tigre (index 13) = panthère (pantera_*) : fourrure orange, taches effacées, rayures noires.
+#   Tigre (index 13) = panthère (pantera_*) : fourrure orange, taches effacées, rayures noires ;
+#   Pingouin (14) = poule (kurczak_*), Éléphant (15) = taureau (byk_*) : peau repeinte en entier (3.0).
 # Maillots de joueur (_01.._05), de gardien (_B01.._B05), public (_P), arbitre (_S), icônes de maillot.
 # Usage : python mods/art/make_team_textures.py  ->  mods/data/Data/Textures/Tshirts, Menu/TShirtsIcons
 import os
@@ -257,5 +258,103 @@ def main():
             Image.open(os.path.join(icons, "pantery%s.png" % n)).save(os.path.join(iout, "tygrysy%s.png" % n))
 
 
+# --- 3.0 : Pingouin (kurczak_*) et Éléphant (byk_*) ----------------------------------------------------------------------
+# Toute la peau est repeinte : peinture cuite en 3D par make_animal_meshes.py (heads/<nom>_body.png), posée sur les texels
+# de peau. La peau = les texels identiques dans les 12 textures du modèle d'origine (les maillots, eux, changent).
+def skin_mask(prefix, tol=24.0 / 255):
+    ims = np.stack([load(os.path.join(SRC, "Textures", "Tshirts", "%s_%s.png" % (prefix, k))) for k in SKINS])
+    return (ims.max(0) - ims.min(0)).max(-1) < tol
+
+
+def skin_and_kit(prefix, name, tol=24.0 / 255):
+    """Peau = tout sauf les texels de maillot : ceux qui changent d'une tenue à l'autre ET sont sur un os qui peut
+    porter le maillot (heads/<nom>_kit.png). Les manches de la poule deviennent ainsi des ailerons."""
+    zone = load_rgba(os.path.join(HEADS, name + "_kit.png"))
+    kit = ~skin_mask(prefix, tol) & (zone[..., 0] > 0.5) & (zone[..., 3] > 0)
+    return ~kit
+
+
+def repaint_skin(a, name, skin, relief=0.35, line=3):
+    """Peau repeinte avec la peinture cuite ; garde un peu du modelé d'origine et le contour noir du maillot.
+    Les autres zones sombres du modèle d'origine (ombres peintes du taureau, traits de la poule) sont repeintes :
+    seul le noir à moins de `line` texels d'un texel de maillot est gardé."""
+    p = os.path.join(HEADS, name + "_body.png")
+    b = load_rgba(p)
+    lum = a[..., 0] * 0.30 + a[..., 1] * 0.59 + a[..., 2] * 0.11
+    ref = np.percentile(lum[skin], 60) if skin.any() else 0.5
+    shade = np.clip(1.0 + relief * (lum - ref) / max(ref, 1e-3), 0.75, 1.2)
+    kit = Image.fromarray((~skin).astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(2 * line + 1))
+    outline = (lum < 0.07) & (np.asarray(kit) > 0)
+    shade = np.where(lum < 0.07, 1.0, shade)     # ancien noir repeint : sans ombrage (sinon trou sombre)
+    m = (skin & ~outline & (b[..., 3] > 0))[..., None]
+    return np.where(m, b[..., :3] * shade[..., None], a)
+
+
+def kit_recolor(a, skin, fn):
+    """Maillot (hors peau, hors contours) recoloré par fn(h, s, v) -> rgb."""
+    h, s, v = rgb_to_hsv(a)
+    kit = ~skin & (v > 0.12)
+    return np.where(kit[..., None], fn(h, s, v), a)
+
+
+def penguin_kit01(h, s, v):
+    # Pinguinchester : bleu -> rouge, le blanc reste blanc
+    red = hsv_to_rgb(np.full_like(h, 0.995), np.clip(s * 1.05, 0, 1), np.clip(v * 0.92, 0, 1))
+    return np.where((s > 0.3)[..., None], red, hsv_to_rgb(h, s, v))
+
+
+def elephant_kit01(h, s, v):
+    # Juvéléphantus : bleu -> noir, jaune -> blanc
+    blue = (h > 0.5) & (h < 0.75) & (s > 0.3)
+    yellow = (h > 0.1) & (h < 0.22) & (s > 0.3)
+    out = hsv_to_rgb(h, s, v)
+    out = np.where(blue[..., None], (0.07 + 0.12 * v)[..., None] * np.ones(3), out)
+    out = np.where(yellow[..., None], (0.80 + 0.18 * v)[..., None] * np.ones(3), out)
+    return out
+
+
+def icon_recolor(src, dst, fn):
+    im = Image.open(src).convert("RGBA")
+    a = np.asarray(im).astype(np.float64) / 255
+    h, s, v = rgb_to_hsv(a[..., :3])
+    out = np.dstack([fn(h, s, v), a[..., 3:]])
+    Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(dst)
+
+
+def new_teams():
+    tsh = os.path.join(SRC, "Textures", "Tshirts")
+    out = os.path.join(OUT, "Textures", "Tshirts")
+    for name, src, kit01, fur_hues in (("pingwin", "kurczak", penguin_kit01, ((0.03, 0.18),)),
+                                        ("slon", "byk", elephant_kit01, ((0.95, 1.0), (0.0, 0.07)))):
+        skin = skin_and_kit(src, name)
+        ref = load(os.path.join(tsh, "%s_01.png" % src))
+        for k in SKINS:
+            a = load(os.path.join(tsh, "%s_%s.png" % (src, k)))
+            sk = skin
+            if fur_hues:     # fourrure d'origine que d'autres tenues recouvrent (dos rouge du taureau) : repeinte aussi
+                h, s_, v = rgb_to_hsv(ref)
+                fur = np.zeros(h.shape, bool)
+                for lo, hi in fur_hues:
+                    fur |= (h >= lo) & (h <= hi) & (s_ > 0.45) & (v > 0.04)     # rouge sombre des ombres compris
+                sk = skin | (fur & (np.abs(a - ref).max(-1) < 24.0 / 255))
+                if k == "P":     # public : torse nu, la fourrure d'origine y tient lieu de maillot
+                    h, s_, v = rgb_to_hsv(a)
+                    for lo, hi in fur_hues:
+                        sk = sk | ((h >= lo) & (h <= hi) & (s_ > 0.45) & (v > 0.15))
+            if k == "01":
+                a = kit_recolor(a, sk, kit01)
+            save(with_head(repaint_skin(a, name, sk), name), os.path.join(out, "%s_%s.png" % (name, k)))
+    icons = os.path.join(SRC, "Menu", "TShirtsIcons")
+    iout = os.path.join(OUT, "Menu", "TShirtsIcons")
+    for n in ["01", "02", "03", "04", "05"]:
+        for dst, srcn, kit01 in (("pingwiny", "Kurczaki", penguin_kit01), ("slonie", "Byki", elephant_kit01)):
+            sp, dp = os.path.join(icons, "%s%s.png" % (srcn, n)), os.path.join(iout, "%s%s.png" % (dst, n))
+            if n == "01":
+                icon_recolor(sp, dp, kit01)
+            else:
+                Image.open(sp).save(dp)
+
+
 if __name__ == "__main__":
     main()
+    new_teams()

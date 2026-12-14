@@ -23,19 +23,27 @@ export const TEAMS: Record<number, Team> = {
   11: { name: "As Robots", emoji: "🤖", color: "#9B59B6", logo: "T_Logo_Robots.png" },
   12: { name: "Real Pandrid", emoji: "🐼", color: "#ECF0F1", logo: "T_Logo_Pandrid.png" },
   13: { name: "Borussia Tigermund", emoji: "🐯", color: "#F39C12", logo: "T_Logo_Tigermund.png" },
+  14: { name: "Pingu Saint-Germain", emoji: "🐧", color: "#1F2C6E", logo: "T_Logo_PinguSG.png" },
+  15: { name: "Juvelephantus", emoji: "🐘", color: "#9AA0AA", logo: "T_Logo_Juvelephantus.png" },
 };
 
 /** Stats en vigueur (mods/data/Data/team_stats.scr) : Force, Précision, Réflexe. 90 = neutre. */
 export type TeamStats = [number, number, number];
 export const TEAM_STATS: Record<number, TeamStats> = {
-  0: [95, 95, 90], 1: [105, 85, 82], 2: [80, 90, 100], 3: [100, 84, 83], 4: [86, 86, 100], 5: [90, 88, 80], 6: [95, 89, 89],
-  7: [100, 105, 82], 8: [88, 100, 93], 9: [105, 92, 92], 10: [100, 108, 88], 11: [84, 106, 97], 12: [105, 89, 90], 13: [95, 85, 105],
+  0: [95, 95, 90], 1: [105, 89, 82], 2: [80, 90, 97], 3: [100, 90, 83], 4: [86, 86, 100], 5: [90, 88, 80], 6: [95, 92, 89],
+  7: [100, 105, 82], 8: [88, 100, 93], 9: [105, 92, 92], 10: [100, 108, 88], 11: [90, 106, 97], 12: [105, 92, 90], 13: [95, 85, 105],
+  14: [86, 96, 98], 15: [114, 88, 83],
+};
+/** Réflexe du gardien (Keeper(...) dans team_stats.scr, depuis la 3.0). 90 = neutre. */
+export const KEEPER_STATS: Record<number, number> = {
+  0: 94, 1: 85, 2: 97, 3: 78, 4: 103, 5: 70, 6: 85, 7: 100, 8: 100, 9: 117, 10: 119, 11: 125, 12: 88, 13: 101, 14: 121, 15: 72,
 };
 export const TEAM_STAT_LABELS: Record<Lang, [string, string, string]> = {
   fr: ["Force", "Précision", "Réflexe"],
   en: ["Power", "Accuracy", "Reflex"],
   pl: ["Siła", "Precyzja", "Refleks"],
 };
+export const KEEPER_STAT_LABEL: Record<Lang, string> = { fr: "Gardien", en: "Keeper", pl: "Bramkarz" };
 
 const UNKNOWN_TEAM: Team = { name: "?", emoji: "❓", color: "#555", logo: "" };
 
@@ -60,6 +68,8 @@ export const FOOTBALLERS: Record<number, string[]> = {
   11: ["Cajax", "Z-B", "Z-G", "R-M", "Batterystuta", "N-S", "R4"],
   12: ["Bambillas", "Hierpanda", "Bamberto Carlos", "Makebambou", "Zipandane", "Pandigo", "Raulpanda"],
   13: ["Tigermann", "Grrrns", "Rawrhl", "Stripicky", "Felinoso", "Kroller", "Rayuraldo"],
+  14: ["Donnarumpingu", "Marquinpingu", "Banquisio", "Kimpingbembe", "Verrattoiseau", "Mbappingu", "Neymanchot"],
+  15: ["Buffanton", "Chiellefant", "Bonuccorne", "Pirlophant", "Trompezeguet", "Del Pachyderme", "Ronaldefense"],
 };
 
 export function footballerName(animal: number | null | undefined, num: number | null | undefined): string {
@@ -96,12 +106,12 @@ export const SUPERS: Record<Lang, Record<number, string>> = {
   en: { 0: "Shot", 1: "Feint", 2: "Speed", 3: "Wall", 4: "Freeze", 5: "Crazy ball", 6: "Magnet", 7: "Double shot" },
   pl: { 0: "Strzał", 1: "Zwód", 2: "Szybkość", 3: "Mur", 4: "Zamrożenie", 5: "Szalona piłka", 6: "Magnes", 7: "Podwójny strzał" },
 };
-export const KIND_KEYS = ["ranked", "private", "league"] as const;
+export const KIND_KEYS = ["ranked", "private", "league", "cup"] as const;
 export type Kind = (typeof KIND_KEYS)[number];
 export const KINDS: Record<Lang, Record<string, string>> = {
-  fr: { ranked: "Classé", private: "Salon privé", league: "Ligue" },
-  en: { ranked: "Ranked", private: "Private room", league: "League" },
-  pl: { ranked: "Rankingowy", private: "Prywatny pokój", league: "Liga" },
+  fr: { ranked: "Classé", private: "Salon privé", league: "Ligue", cup: "Tournoi" },
+  en: { ranked: "Ranked", private: "Private room", league: "League", cup: "Tournament" },
+  pl: { ranked: "Rankingowy", private: "Prywatny pokój", league: "Liga", cup: "Turniej" },
 };
 export function parseKind(v: unknown): string | null {
   return typeof v === "string" && (KIND_KEYS as readonly string[]).includes(v) ? v : null;

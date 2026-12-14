@@ -22,6 +22,11 @@
   survie → `ModElo.GetRankedLevelF`), aussi en championnat. `CoreLogic.GetDiffLevel` (entier, `ModElo.GetRankedLevel`)
   reste pour l'affichage, les stats et les autres modes. L'Elo ne change pas pendant un match : le niveau utilisé
   pour le calcul est le même qu'au coup d'envoi.
+- Au-delà de Légende (2026-12-14, demande de l'utilisateur : à 1800+ l'IA restait à 1800, donc peu à gagner et des
+  points perdus aux nuls) : `GetRankedLevelF` continue au-dessus de 10 (200 Elo par niveau, comme 9 → 10), plafonné par
+  `ModDifficulty.GetMaxLevelF` (13 = 2400 avec les plafonds actuels) ; `GetAIEloF` extrapole de même, donc l'IA a l'Elo
+  du joueur jusqu'à 2400. Réglages : `Param_max` dans `difficulty.scr` (voir `notes/difficulty.md`).
+  Journal : `[mod] difficulte au-dela de Legende 11.0 (pressing …)`.
 - Pas de changement de sauvegarde : `m_nDiffSetting` vaut 6 (entrée `MenuOptionsMatchDiff6` dans `texts.scr`).
 
 ## Calcul (`ModElo.Rate`)

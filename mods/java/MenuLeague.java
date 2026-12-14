@@ -5,7 +5,7 @@
 // Ligue en ligne (ModOnlineLeague.m_bView) : la ligue vient du serveur, l'écran se relit quand elle change, les équipes
 // des autres joueurs sont en bleu, et « retour » ramène à l'écran de la ligue en ligne.
 public class MenuLeague extends SoccerUserInterface {
-   static final int _ROWS = 14;
+   static final int _ROWS = 16;
    static final int _RESULTS = 7;
    static final String[] _COLS = new String[]{"POS", "TEAM", "P", "W", "D", "L", "GOALS", "DIFF", "PTS"};
    static final float[] _GOLD = new float[]{1.0F, 0.82F, 0.25F};

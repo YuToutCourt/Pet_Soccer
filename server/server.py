@@ -9,7 +9,7 @@ chacun l'adresse de l'autre) et le relais ne sert plus que de secours. La partie
 joueurs d'Elo proche dans un salon classé : le résultat change leur Elo en ligne, gardé avec les
 comptes dans une base Postgres (--db, ou la variable DATABASE_URL ; schéma dans schema.sql). Chaque match en
 ligne y est enregistré avec les tactiques et les statistiques envoyées par le jeu de l'hôte, pour le site
-(web/). La base garde aussi les ligues en ligne (leagues.py) : plusieurs amis dans une ligue à 14, les
+(web/). La base garde aussi les ligues en ligne (leagues.py) : plusieurs amis dans une ligue à 16, les
 autres équipes à l'IA, une journée fermée au bout d'un délai.
 Un seul port UDP ; seule dépendance : psycopg (pip install "psycopg[binary]"). Détails dans notes/online.md.
 
@@ -34,6 +34,7 @@ import protocol as P
 import team_rules
 from rooms import Lobby
 from leagues import Leagues
+from cups import Cups
 from store import DatabaseError, Store, clean_name, valid_token
 
 
@@ -140,6 +141,8 @@ class Server:
             own["flags"] |= P.INFO_RANKED
         if room.league is not None:
             own["flags"] |= P.INFO_LEAGUE
+        if room.cup is not None:
+            own["flags"] |= P.INFO_LEAGUE | P.INFO_CUP  # le jeu le traite comme un salon de ligue (ModOnlineCup)
         key, peer_addr, peer_local = self.lobby.link(session)
         return P.make_info(seq, P.STATUS_OK, room.code, role, room.members(), peer.shown_name if peer else "",
                            peer_elo=peer.player.elo if peer and peer.player else 0,
@@ -285,7 +288,7 @@ class Server:
             return
 
         if ptype not in (P.PKT_HELLO, P.PKT_RULES_ASK, P.PKT_CREATE, P.PKT_JOIN, P.PKT_LEAVE, P.PKT_STATE, P.PKT_QUEUE, P.PKT_MATCH,
-                         P.PKT_TOP, P.PKT_LEAGUE, P.PKT_MATCH_STATS, P.PKT_LIVE, P.PKT_SPECTATE, P.PKT_MATCH_LIVE):
+                         P.PKT_TOP, P.PKT_LEAGUE, P.PKT_CUP, P.PKT_MATCH_STATS, P.PKT_LIVE, P.PKT_SPECTATE, P.PKT_MATCH_LIVE):
             return
         if not self.packets.allow(addr[0], now):
             self.refused += 1
@@ -308,6 +311,9 @@ class Server:
 
         if ptype == P.PKT_LEAGUE:
             self.league(session, seq, data, now)
+            return
+        if ptype == P.PKT_CUP:
+            self.cup(session, seq, data, now)
             return
         if ptype == P.PKT_MATCH_STATS:
             # pas de réponse : le jeu redit ses statistiques avec PKT_MATCH, qui a la sienne
@@ -374,6 +380,19 @@ class Server:
             error = self.lobby.league_play(session, now)
         self.send(P.make_league_info(seq, error, leagues.view(session.player, known, wall, self.presence)), session.addr)
 
+    def cup(self, session, seq, data, now):
+        """PKT_CUP : une commande du tournoi en ligne, et le tournoi du joueur en réponse."""
+        cups = self.lobby.cups
+        cmd, args = P.read_cup(data)
+        if cups is None:
+            self.send(P.make_cup_info(seq, P.LGE_LIMIT), session.addr)
+            return
+        wall = cups.clock()
+        error = cups.command(session.player, session.shown_name, cmd, args, wall, self.lobby.cup_busy())
+        if cmd == P.CP_PLAY and error == P.LGE_NONE:
+            error = self.lobby.cup_play(session, now)
+        self.send(P.make_cup_info(seq, error, cups.view(session.player, wall, self.presence)), session.addr)
+
     def write_status(self):
         if self.lobby.store is not None:
             self.lobby.store.write_status(*self.lobby.status())
@@ -426,6 +445,8 @@ class Server:
                     self.lobby.expire(now)
                     if self.lobby.leagues is not None:
                         self.lobby.leagues.tick(self.lobby.leagues.clock(), self.lobby.league_busy())
+                    if self.lobby.cups is not None:
+                        self.lobby.cups.tick(self.lobby.cups.clock(), self.lobby.cup_busy())
                 if self.rules is not None:
                     self.rules.refresh(now)  # équilibrage changé à chaud : fichier relu
                 if now >= next_status:
@@ -496,6 +517,9 @@ def main():
     ap.add_argument("--league-code", default=None, help="code imposé aux ligues créées (tests : une seule ligue)")
     ap.add_argument("--league-minute", type=float, default=60, help="secondes que dure une minute de délai d'une journée de ligue (tests)")
     ap.add_argument("--league-grace", type=float, default=20, help="minutes pendant lesquelles un match de ligue contre l'IA en cours échappe au délai")
+    ap.add_argument("--cup-code", default=None, help="code imposé aux tournois créés (tests : un seul tournoi)")
+    ap.add_argument("--cup-size", type=int, default=16, help="joueurs d'un tournoi : 16 (4 poules), ou 4 et 8 pour les tests")
+    ap.add_argument("--cup-minute", type=float, default=60, help="secondes que dure une minute de délai d'un tour de tournoi (tests)")
     ap.add_argument("--no-direct", action="store_true", help="tout le match passe par le serveur : pas de liaison directe entre les jeux")
     ap.add_argument("--max-sessions", type=int, default=5000, help="jeux connus en même temps, en tout")
     ap.add_argument("--ip-sessions", type=int, default=16, help="jeux connus en même temps depuis une même adresse IP")
@@ -528,6 +552,8 @@ def main():
                   ranked_wait=args.ranked_wait, ranked_grace=args.ranked_grace)
     lobby.leagues = Leagues(store.db, fixed_code=args.league_code.strip().upper() if args.league_code else None,
                             delay_scale=args.league_minute, grace=args.league_grace * 60)
+    lobby.cups = Cups(store.db, size=args.cup_size, fixed_code=args.cup_code.strip().upper() if args.cup_code else None,
+                      delay_scale=args.cup_minute)
     files = None if args.no_file_check else game_files.Checker.load()
     rules = team_rules.TeamRules(args.team_stats, log=lambda text: print(time.strftime("%H:%M:%S ") + text, flush=True),
                                  check_every=args.rules_check)
@@ -547,7 +573,9 @@ def main():
         extras.append("code imposé %s" % code)
     server.log("serveur Pet Soccer sur le port UDP %d%s" % (args.port, " (" + ", ".join(extras) + ")" if extras else ""))
     lobby.leagues.log = server.log
-    server.log("base : %s (%d joueurs classés, %d ligues en cours)" % (hide_password(args.db), store.total(), len(lobby.leagues.by_code)))
+    lobby.cups.log = server.log
+    server.log("base : %s (%d joueurs classés, %d ligues et %d tournois en cours)" % (
+        hide_password(args.db), store.total(), len(lobby.leagues.by_code), len(lobby.cups.by_code)))
     try:
         server.run()
     except KeyboardInterrupt:

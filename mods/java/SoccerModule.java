@@ -379,6 +379,13 @@ class SoccerModule extends Module {
             break;
          case 13:
             sClassName = "AITiger";
+            break;
+         // [mod] 3.0
+         case 14:
+            sClassName = "AIPenguin";
+            break;
+         case 15:
+            sClassName = "AIElephant";
       }
 
       cAI = (AIFootBaller)this.CreateObject(sClassName);

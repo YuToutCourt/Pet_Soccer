@@ -1,6 +1,6 @@
 import java.nio.ByteBuffer;
 
-// [mod] Ligue en ligne, côté jeu (notes/online-league.md) : plusieurs joueurs dans une ligue à 14 gardée par le
+// [mod] Ligue en ligne, côté jeu (notes/online-league.md) : plusieurs joueurs dans une ligue à 16 gardée par le
 // serveur (server/leagues.py), les autres équipes jouées par l'IA.
 //
 // Comme le salon (ModLobby), par le même canal UDP : tant qu'un écran de la ligue est ouvert, le jeu redit au
@@ -46,7 +46,7 @@ class ModOnlineLeague {
    static final int _LGM_WAITING = 16;
    static final int _LGM_BUSY = 32;
    static final int _KEY_PLAYOFFS = 10000;
-   static final int _MAX_MEMBERS = 14;
+   static final int _MAX_MEMBERS = 16;
    // délai d'une journée proposé à la création, en minutes (0 : aucun)
    static final int[] _DELAYS = new int[]{360, 720, 1440, 2880, 4320, 0};
 
@@ -714,7 +714,7 @@ class ModOnlineLeague {
    }
 
    // Réglages de la ligue créée : ceux du league.scr de ce jeu, le délai et la durée choisis, mon équipe, puis les
-   // notes des 14 équipes pour les matchs simulés (format _LEAGUE_SETTINGS de protocol.py)
+   // notes des équipes (16 depuis la 3.0) pour les matchs simulés (format _LEAGUE_SETTINGS de protocol.py)
    private static void PutSettings(ByteBuffer b) {
       ModLeagueMode.LoadConfig();
       b.put((byte)ModLeagueMode.m_nCfgQualifiers);

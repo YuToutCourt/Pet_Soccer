@@ -17,6 +17,8 @@ import time
 
 import psycopg
 
+import protocol as P
+from cups import Cups
 from store import Store, parse_tactic
 
 DEFAULT_URL = "postgresql://pet-soccer:{password}@127.0.0.1:54320/pet_soccer_demo"
@@ -81,7 +83,7 @@ class FakePlayer:
         self.token = "demo%028d" % idx
         self.skill = rng.gauss(0.0, 1.0)
         self.activity = rng.uniform(0.3, 1.0)
-        self.animals = rng.sample(range(14), rng.choice([1, 2, 2, 3]))
+        self.animals = rng.sample(range(16), rng.choice([1, 2, 2, 3]))
         self.schemes = rng.sample(["ORIGINE"] + list(SCHEMES), rng.choice([1, 1, 2]))
         self.custom = rng.random() < 0.4  # place ses joueurs lui-même sur la carte tactique
         self.account = None
@@ -240,7 +242,7 @@ def fake_match(rng, home, away, guest_name, kind, half):
         t_b["max_deficit"] = max(t_b["max_deficit"], a - b)
     stats = dict(match_id=rng.randint(1, 2 ** 31 - 1), golden_goal=kind == "league" and goals_a == goals_b and rng.random() < 0.3,
                  heat_size=(HEAT_D, HEAT_L), teams=[t_a, t_b])
-    animals = (rng.choice(home.animals), rng.choice(away.animals) if away else rng.randrange(14))
+    animals = (rng.choice(home.animals), rng.choice(away.animals) if away else rng.randrange(16))
     clothes = (0, 1 if animals[0] == animals[1] else 0)
     sides = [dict(player=home.account, name=home.name, animal=animals[0], clothes=clothes[0], tactic=tactics[0]),
              dict(player=away.account if away else None, name=away.name if away else guest_name, animal=animals[1],
@@ -262,7 +264,7 @@ def fake_live(store, rng, count=3, step=3.0):
             self.key = "DEMO%d-%d" % (n, rng.randint(1, 99999))
             self.kind = rng.choice(["ranked", "ranked", "league", "private"])
             self.a, self.b = a, b
-            self.animals = (rng.randrange(14), rng.randrange(14))
+            self.animals = (rng.randrange(16), rng.randrange(16))
             self.home = FakePlayer(rng, a[1], 0)
             self.away = FakePlayer(rng, b[1], 1)
             self.sides, self.score, self.stats = fake_match(rng, self.home, self.away, b[1], self.kind, 240)
@@ -310,6 +312,53 @@ def fake_live(store, rng, count=3, step=3.0):
             time.sleep(step)
     except KeyboardInterrupt:
         store.write_live([])
+
+
+def seed_cups(store, rng, fakes, now):
+    """Trois tournois en ligne passés par la vraie logique (cups.Cups) : un fini, un en cours dans le tableau, un en
+    inscription. Leurs matchs sont enregistrés comme ceux d'un salon de tournoi (kind cup, league = (tournoi, clé))."""
+    cups = Cups(store.db, rng=random.Random(rng.random()), clock=lambda: now)
+    by_id = {fp.account.id: fp for fp in fakes}
+    out = []
+
+    def play(c, until_round, t):
+        while not c.cup.over and c.cup.round < until_round:
+            for k in list(c.cup.pending()):
+                m = c.cup.matches[k]
+                home, away = by_id[c.members[m.a].player_id], by_id[c.members[m.b].player_id]
+                if rng.random() < 0.06:  # délai dépassé : forfait de celui qui ne s'est pas présenté
+                    c.cup.forfeit(k, True, False)
+                    continue
+                for _ in range(10):  # tableau : pas de nul (but en or)
+                    sides, score, stats = fake_match(rng, home, away, "", "cup", c.settings["half"] * 60)
+                    if m.group >= 0 or score[0] != score[1]:
+                        break
+                else:
+                    score = (score[0] + 1, score[1])
+                t += rng.uniform(120, 900)
+                store.record_match(sides, score, score, kind="cup", rated=True, room_code="".join(rng.choice("ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(4)),
+                                   league=(c.id, k), started=t - 600, stadium=rng.choice(STADIUMS),
+                                   half_seconds=c.settings["half"] * 60, mod_version=19, stats=stats)
+                cups.match_result(c.id, k, score[0], score[1])
+            c.cup.advance()
+            cups.changed(c, now)
+        return t
+
+    for n_members, until, delay in ((16, 99, 20), (16, 5, 15), (9, None, 30)):
+        free = [fp for fp in fakes if fp.account.id not in cups.by_player]
+        group = rng.sample(free, min(n_members, len(free)))
+        owner = group[0]
+        cups.command(owner.account, owner.name, P.CP_CREATE, dict(delay=delay, half=4), now)
+        c = cups.by_player[owner.account.id]
+        for fp in group[1:]:
+            cups.command(fp.account, fp.name, P.CP_JOIN, dict(code=c.code), now)
+        if until is not None:
+            cups.command(owner.account, owner.name, P.CP_START, {}, now)
+            play(c, until, now - rng.uniform(3, 6) * 3600)
+        if c.cup is not None and c.cup.over:
+            cups.close(c, now)  # fini depuis longtemps : les joueurs sont libres pour le suivant
+        out.append(c)
+    return out
 
 
 def demo_url(url=None, force=False):
@@ -406,9 +455,10 @@ def main():
                              (first[pid] - rng.uniform(600, 86400), last[pid], pid))
                 conn.execute("UPDATE player_names SET first_seen = to_timestamp(%s), last_seen = to_timestamp(%s) WHERE player_id = %s",
                              (first[pid], last[pid], pid))
+    cups = seed_cups(store, rng, fakes, time.time())
     store.write_status(online=rng.randint(4, 12), queued=rng.randint(0, 2), rooms=rng.randint(1, 4), live=rng.randint(1, 3))
     n_stats = store.db.one("SELECT COUNT(*) FROM matches WHERE has_stats")[0]
-    print("%s : %d joueurs, %d matchs (%d avec statistiques)" % (url.split("@")[-1], len(fakes), len(times), n_stats))
+    print("%s : %d joueurs, %d matchs (%d avec statistiques), %d tournois" % (url.split("@")[-1], len(fakes), len(times), n_stats, len(cups)))
     store.close()
 
 

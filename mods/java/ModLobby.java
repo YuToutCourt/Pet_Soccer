@@ -123,7 +123,8 @@ class ModLobby {
    // NetAuto(1) : crée un salon et lance le match tout seul ; NetAuto(2) : rejoint le salon NetCode ;
    // NetAuto(3) : ouvre seulement le menu principal, sans passer par le choix du profil ;
    // NetAuto(4) : partie rapide, se met prêt tout seul (NetMatches matchs) ; NetAuto(5, 6) : ligue en ligne ;
-   // NetAuto(7) : spectateur, regarde le premier match de la liste des matchs en cours (NetMatches fois)
+   // NetAuto(7) : spectateur, regarde le premier match de la liste des matchs en cours (NetMatches fois) ;
+   // NetAuto(8, 9) : tournoi en ligne (8 le crée et le lance à NetMatches joueurs, 9 le rejoint), MenuOnlineCup
    static int m_nAuto = 0;
    static String m_sAutoCode = "TEST"; // NetCode("....")
    static int m_nAutoAnimal = -1; // NetTeam(animal, tenue)
@@ -221,6 +222,7 @@ class ModLobby {
    static String m_sPeerName = "";
    static int m_nQueueRange = 0; // file d'attente : écart d'Elo accepté par le serveur en ce moment
    static boolean m_bLeagueRoom = false; // salon ouvert par le serveur pour un match de la ligue en ligne (classé)
+   static boolean m_bCupRoom = false; // ... pour un match du tournoi en ligne (m_bLeagueRoom aussi vrai : même traitement)
 
    // --- liaison directe (ModNet.PunchFrame) : ce que le serveur dit de l'autre joueur du salon ---
    static byte[] m_tLocalIp = new byte[4]; // mon adresse sur mon réseau local, annoncée au serveur
@@ -622,6 +624,7 @@ class ModLobby {
 
       Log("ferme");
       ModOnlineLeague.OnClose();
+      ModOnlineCup.OnClose();
       m_nNet = _NET_OFF;
       m_cServer = null;
       m_nWant = _WANT_NONE;
@@ -640,6 +643,7 @@ class ModLobby {
       m_bReady = false;
       m_bRanked = false;
       m_bLeagueRoom = false;
+      m_bCupRoom = false;
       m_nMatchId = 0;
       m_nCountdown = -1;
       ClearPeer();
@@ -877,6 +881,10 @@ class ModLobby {
          return m_nPeerHalf;
       }
 
+      if (m_bCupRoom) {
+         return 60 * Math.max(1, ModOnlineCup.m_nHalf); // celle choisie à la création du tournoi
+      }
+
       if (m_bLeagueRoom) {
          return 60 * Math.max(1, ModOnlineLeague.m_nHalf); // celle choisie à la création de la ligue
       }
@@ -1032,11 +1040,13 @@ class ModLobby {
       CoreLogic.m_cTeamDataRight = new TeamData(ETeams.GetTeamData(tTeams[2]));
       CoreLogic.m_cTeamDataRight.SetClothesId(tTeams[3]);
       CoreLogic.m_nNextLevel = nLevel;
-      if (m_bLeagueRoom && !bSpectator) {
+      if (m_bCupRoom && !bSpectator) {
+         ModOnlineCup.OnFriendMatchBegin(bHost); // retour à l'écran du tournoi, but en or dans le tableau
+      } else if (m_bLeagueRoom && !bSpectator) {
          ModOnlineLeague.OnFriendMatchBegin(bHost); // retour à l'écran de la ligue, but en or en playoffs
       }
 
-      Log("match " + nMatchId + (bHost ? " (hote)" : (bSpectator ? " (spectateur de " + m_sWatchHost + " contre " + m_sWatchGuest + ")" : " (invite)")) + (m_bRanked ? " classe" : "") + (m_bLeagueRoom ? " (ligue)" : "") + " : equipe " + tTeams[0] + " tenue " + tTeams[1] + " contre equipe "
+      Log("match " + nMatchId + (bHost ? " (hote)" : (bSpectator ? " (spectateur de " + m_sWatchHost + " contre " + m_sWatchGuest + ")" : " (invite)")) + (m_bRanked ? " classe" : "") + (m_bCupRoom ? " (tournoi)" : (m_bLeagueRoom ? " (ligue)" : "")) + " : equipe " + tTeams[0] + " tenue " + tTeams[1] + " contre equipe "
          + tTeams[2] + " tenue " + tTeams[3] + ", stade " + nLevel + ", mi-temps " + nHalf + " s");
       if (bSpectator) {
          ModNet.StartSpectating(m_cServer, nHalf);
@@ -1464,6 +1474,7 @@ class ModLobby {
 
          ReportFrame(lNow);
          ModOnlineLeague.Frame(lNow); // ligue en ligne : seulement devant ses écrans, ou pour finir une commande
+         ModOnlineCup.Frame(lNow); // tournoi en ligne : de même
          // classement : relu toutes les 5 s tant que le joueur est devant l'écran « en ligne », hors salon
          if (m_bMenu && m_sRoom == null && !ModNet.IsOnline() && lNow >= m_lNextTop) {
             m_lNextTop = lNow + 5000L;
@@ -1549,6 +1560,8 @@ class ModLobby {
          ReadRules(b);
       } else if (nType == ModOnlineLeague._PKT_LEAGUE_INFO) {
          ModOnlineLeague.ReadInfo(b);
+      } else if (nType == ModOnlineCup._PKT_CUP_INFO) {
+         ModOnlineCup.ReadInfo(b);
       }
    }
 
@@ -1575,7 +1588,27 @@ class ModLobby {
 
       // FeintChance (2.9.2) à la fin : un serveur plus ancien ne l'envoie pas, un jeu plus ancien ne la lit pas
       float fFeint = b.remaining() >= 4 ? b.getFloat() : -1.0F;
-      ETeams.ApplyServerStats(tNames, tSkills, tEffects, fFeint);
+      // 3.0 : KeeperNotice (base, k), puis le réflexe du gardien de chaque équipe, dans l'ordre de tNames
+      float[] tKeeper = null;
+      if (b.remaining() >= 8 + 2 * nCount) {
+         tKeeper = new float[2 + nCount];
+         tKeeper[0] = b.getFloat();
+         tKeeper[1] = b.getFloat();
+
+         for (int t = 0; t < nCount; t++) {
+            tKeeper[2 + t] = b.getShort();
+         }
+      }
+
+      // 3.0 : KeeperDistance (proche, loin, facteur), après les gardiens
+      float[] tKeeperDist = null;
+      if (tKeeper != null && b.remaining() >= 12) {
+         tKeeperDist = new float[]{b.getFloat(), b.getFloat(), b.getFloat()};
+      }
+
+      // 3.0 : KeeperDive (k), après KeeperDistance
+      float fKeeperDive = tKeeperDist != null && b.remaining() >= 4 ? b.getFloat() : -1.0F;
+      ETeams.ApplyServerStats(tNames, tSkills, tEffects, fFeint, tKeeper, tKeeperDist, fKeeperDive);
       if (nRev != m_nRulesRev) {
          int nLast = EAnimals.m_sNames.length - 1;
          Log("stats d'equipe du serveur appliquees (revision " + nRev + ", " + nCount + " equipes ; " + EAnimals.m_sNames[nLast] + " "
@@ -1822,7 +1855,7 @@ class ModLobby {
 
       m_bMayResume = false;
       if (m_sRoom == null) {
-         Log("dans le salon " + sCode + (nRole == _ROLE_HOST ? " (hote)" : " (invite)") + ((nFlags & 2) != 0 ? ", partie classee" : "") + ((nFlags & 4) != 0 ? ", ligue" : ""));
+         Log("dans le salon " + sCode + (nRole == _ROLE_HOST ? " (hote)" : " (invite)") + ((nFlags & 2) != 0 ? ", partie classee" : "") + ((nFlags & 8) != 0 ? ", tournoi" : ((nFlags & 4) != 0 ? ", ligue" : "")));
          m_nOut = _OUT_NONE;
          m_lNextSend = 0L;
       }
@@ -1831,6 +1864,7 @@ class ModLobby {
       m_nRole = nRole;
       m_bRanked = (nFlags & 2) != 0;
       m_bLeagueRoom = (nFlags & 4) != 0; // INFO_LEAGUE
+      m_bCupRoom = (nFlags & 8) != 0; // INFO_CUP (avec INFO_LEAGUE)
       if (nCountdown != m_nCountdown || nCountdown < 0) {
          m_nCountdown = nCountdown;
          m_lCountdownAt = System.currentTimeMillis();
@@ -1994,7 +2028,7 @@ class ModLobby {
 
    // Pendant un match lancé par NetAuto : quitte l'écran de fin au bout de 5 s, pour revenir au salon
    static void AutoMatchFrame(long lNow) {
-      if (m_nAuto != 1 && m_nAuto != 2 && m_nAuto != 4 && m_nAuto != 5 && m_nAuto != 6) {
+      if (m_nAuto != 1 && m_nAuto != 2 && m_nAuto != 4 && m_nAuto != 5 && m_nAuto != 6 && m_nAuto != 8 && m_nAuto != 9) {
          return;
       }
 

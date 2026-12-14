@@ -12,7 +12,7 @@ import { getLeagues } from "@/lib/queries";
 
 const T = dict(
   {
-    sub: "Les ligues en ligne : jusqu'à 14 joueurs, les autres équipes sont jouées par l'IA, puis des playoffs à double élimination.",
+    sub: "Les ligues en ligne : jusqu'à 16 joueurs, les autres équipes sont jouées par l'IA, puis des playoffs à double élimination.",
     empty: "Aucune ligue lancée pour le moment. Crée-en une dans le jeu et invite tes amis avec son code.",
     players: { one: "joueur", other: "joueurs" } as PluralForms,
     leader: "En tête",
@@ -20,14 +20,14 @@ const T = dict(
   },
   {
     en: {
-      sub: "Online leagues: up to 14 players, the other teams are played by the AI, then double-elimination playoffs.",
+      sub: "Online leagues: up to 16 players, the other teams are played by the AI, then double-elimination playoffs.",
       empty: "No league started yet. Create one in the game and invite your friends with its code.",
       players: { one: "player", other: "players" } as PluralForms,
       leader: "Leader",
       updated: "updated",
     },
     pl: {
-      sub: "Ligi online: do 14 graczy, pozostałymi drużynami gra SI, potem play-offy do dwóch porażek.",
+      sub: "Ligi online: do 16 graczy, pozostałymi drużynami gra SI, potem play-offy do dwóch porażek.",
       empty: "Na razie żadna liga nie wystartowała. Utwórz ją w grze i zaproś znajomych jej kodem.",
       players: { one: "gracz", few: "graczy", many: "graczy", other: "gracza" },
       leader: "Prowadzi",

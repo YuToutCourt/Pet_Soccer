@@ -26,8 +26,14 @@
 - **Schéma** `ORIGINE` = placement d'origine intact (types du `.map`). Autres schémas : 6 rôles.
   `AIScheme` / `TeamScheme(animal, schéma)` pour l'IA (défaut ORIGINE), `HumanScheme` pour le joueur avant tout choix.
 - **Marquage** (équipe sans le ballon) : toutes les 0,25 s, les menaces (adversaires sans ballon, gardien exclu,
-  à moins de 70 % de profondeur) sont triées de la plus proche de notre but à la plus lointaine ; chacune prend le
-  marqueur libre le plus proche dans son `MarkRange`. Position = point entre l'adversaire et notre but à
+  à moins de 70 % de profondeur) sont réparties entre les marqueurs pour toute l'équipe à la fois (depuis le
+  2026-12-14, `ModTactics.UpdateMarks` / `SearchMarks`, recherche exhaustive, ≤ 5 × 5) : on garde la répartition qui
+  couvre le plus de danger (1 + (1 − profondeur) × (0,6 + 0,4 × axe) par adversaire), puis la moins de course
+  (0,3 par longueur de terrain), + 0,08 pour garder le même adversaire. Un marqueur ne prend qu'un adversaire à moins de
+  `MarkRange` de sa place (`PlayerInfo.m_vHome` = position du rôle ou d'origine avant marquage) ou de lui-même.
+  Avant : chaque menace, de la plus proche de notre but à la plus lointaine, prenait le marqueur libre le plus proche
+  de l'endroit où il était ; un ailier pouvait rentrer marquer un 2e attaquant et laisser son côté vide (faille
+  trouvée par un joueur polonais à 2161 Elo, qui gagnait 10-3 contre Légende). Position = point entre l'adversaire et notre but à
   `MarkDistance`, mélangé à la position de zone selon la force : `Marking` du rôle × difficulté (IA) ou
   × `HumanMarking` (coéquipiers du joueur). Schéma ORIGINE : seuls les défenseurs de l'IA marquent (force = difficulté).
   Exclus : porteur, joueur actif, aides. Le marqueur lâche s'il est entraîné à plus de 1,3 × `MarkRange` de sa zone.
@@ -299,3 +305,9 @@ Signalé dans todo.md (vidéo frog vs shark, 6:21 : un joueur loin au-dessus de 
 - Mesure IA contre IA (18 matchs, mi-temps 240 s, ×3, 6 grenouille/requin) : avant, 3 sorties en `GoalBackInside`
   (jusqu'à 312 unités dehors) ; après, aucune, et le filet n'a pas eu à servir. Le tireur de touche reste un instant
   à ~105 unités dehors juste après la remise en jeu, dans les deux cas (normal).
+
+**2026-12-14 (3.0)** : plus de supers par match, `FillTime(8)`, `ShotsPerLetter(6)`, `RecoveriesPerLetter(12)`,
+`SavesPerLetter(6)` (avant 10 / 8 / 15 / 8). Tirage selon le score : `SuperKind(type, famille)` (1 = pour marquer : tir,
+feinte, ballon fou, tir double ; -1 = défensif : mur, gel, aimant ; 0 = vitesse) et `SuperBias(0.5, 2)` : par but
+d'écart, l'équipe menée tire ses supers pour marquer ×1,5, l'équipe qui mène ses défensifs, au plus ×2
+(`ModSupers.ChanceFor`). Journal en debug : `[mod] super tire pour … (autre equipe : n, ecart d)`.

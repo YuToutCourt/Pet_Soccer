@@ -20,6 +20,19 @@
 //       La hauteur visee ne change pas : pas plus de tirs au-dessus de la barre.
 //   La precision ne change pas : un tir de loin reste aussi disperse, il est seulement autorise.
 //
+// KeeperNotice(t, k) (3.0) : retard d'un gardien sur un tir. t = retard minimal en secondes, pour tous les tirs (meme
+//   ceux de l'IA, qui n'en avaient aucun hors ligne) ; un retard plus grand (niveau de l'IA, online.scr) reste.
+//   Ce retard est ensuite multiplie par 1 + (90 - Gardien) x k/100 (plancher 0,1).
+//   Ex. t = 0.1, k = 3 : Gardien 110 -> 0,04 s ; 90 -> 0,1 s ; 70 -> 0,16 s.
+// KeeperDistance(proche, loin, f) (3.0) : part du retard selon la longueur du tir (trajet du ballon, en unites ;
+//   terrain = 5802 de long) : tout le retard jusqu'a proche, puis descente lineaire jusqu'a f a loin et au-dela.
+//   Absent = (400, 400, 0.5) : la moitie du retard au-dela de 400, comme avant.
+// KeeperDive(k) (3.0) : portee du plongeon et du saut du gardien, x 1 + (Gardien - 90) x k/100 (plancher 0,5).
+//   Le gardien va vraiment plus loin (vitesse du plongeon), pas de zone d'arret agrandie. Absent = 0 : comme avant.
+//   Ex. k = 1 : Gardien 125 -> 35 % plus loin et plus haut ; 70 -> 20 % moins loin.
+// Keeper("Animal", n) (3.0) : reflexe du gardien de l'equipe, 90 = neutre (equipe absente = 90). Contrepartie de la
+//   taille du modele (plus large = plus d'arrets) : les gros gardiens reagissent plus tard, les petits plus tot.
+//
 // KeeperMinReach(h) : hauteur minimale prise en compte pour un gardien (arret et saut). Aide les petits gardiens
 //   sur les tirs hauts sans toucher a leur largeur ni aux joueurs de champ. 0 = taille du modele.
 //   Robot 57, Gorille 72.5, Panthere/Tigre 74, Poule 76, Tortue 77.4, Grenouille 83.6, Requin 84, Taureau 85,
@@ -30,6 +43,8 @@
 //   La hitbox, le tacle et la reception des joueurs ne changent pas. 0 = taille du modele.
 //   Robot 45, Requin 48, Tortue 51, Grenouille 55, Ours/Panda 59.5, Poule/Panthere/Tigre 60, Lion 62,
 //   Girafe 90, Dino 100, Taureau 101, Gorille 110.
+//
+//   3.0 : KeeperMinReach et KeeperMinWidth a 0 (aide retiree), remplacee par Keeper(...).
 //
 // FeintChance(p) : reussite en % d'une feinte contre un joueur de champ, pour tout le monde (humain ou IA, tous niveaux).
 //   Le gardien est toujours feinte, la super Feinte et un joueur gele jamais. En ligne, c'est la valeur du serveur.
@@ -45,6 +60,7 @@
 //     Gorille 110 -> +20   Taureau 101 -> +16   Dino 100 -> +16   Girafe 90 -> +12 (+12 pour la taille 147 : ballons aeriens, gardienne qui ne saute pas)
 //     Lion 62 -> +1   Poule/Panthere/Tigre 60, Ours/Panda 59.5 -> 0
 //     Grenouille 55 -> -2   Tortue 51 -> -4   Requin 48 -> -5   Robot 45 -> -6
+//     3.0 : Elephant 108 -> +19   Pingouin 52 -> -4 (dimensions choisies dans AIElephant / AIPenguin)
 
 !Team(s,i,i,i)
 !Effects(f,f,f)
@@ -52,25 +68,53 @@
 !KeeperMinReach(f)
 !KeeperMinWidth(f)
 !FeintChance(f)
+!KeeperNotice(f,f)
+!KeeperDistance(f,f,f)
+!KeeperDive(f)
+!Keeper(s,i)
 
 Effects(1.0, 2.6, 0.7)
 ForceEffects(0.5, 1.5)
-KeeperMinReach(95)
-KeeperMinWidth(90)
+KeeperMinReach(0)
+KeeperMinWidth(0)
 FeintChance(60)
+KeeperNotice(0.1, 3)          // 2026-12-13 : retard selon la stat Gardien ET plongeon (KeeperDive)
+KeeperDistance(400, 1500, 0.5)
+KeeperDive(1)                 // 2026-12-14 : seulement en dessous de 90 (plongeon/saut raccourcis), plus de bonus au-dessus
 
 //    Animal       Force  Precision  Reflexe    hitbox  profil
 Team("Bear",        95,     95,       90)    //   0    polyvalent
-Team("Bull",       105,     85,       82)    // +16    gros tireur lent
-Team("Chicken",     80,     90,      100)    //   0    rapide
-Team("Dino",       100,     84,       83)    // +16    costaud
+Team("Bull",       105,     89,       82)    // +16    gros tireur lent
+Team("Chicken",     80,     90,       97)    //   0    rapide
+Team("Dino",       100,     90,       83)    // +16    costaud
 Team("Frog",        86,     86,      100)    //  -2    rapide
 Team("Giraffe",     90,     88,       80)    // +24    grand, jeu aerien
-Team("Gorilla",     95,     89,       89)    // +20    mur defensif
+Team("Gorilla",     95,     92,       89)    // +20    mur defensif
 Team("Lion",       100,    105,       82)    //  +1    finisseur
 Team("Panther",     88,    100,       93)    //   0    vif et precis
 Team("Shark",      105,     92,       92)    //  -5    frappeur
 Team("Turtle",     100,    108,       88)    //  -4    sniper lent
-Team("Robo",        84,    106,       97)    //  -6    petit, precis, rapide
-Team("Panda",      105,     89,       90)    //   0    puissant
+Team("Robo",        90,    106,       97)    //  -6    petit, precis, rapide
+Team("Panda",      105,     92,       90)    //   0    puissant
 Team("Tiger",       95,     85,      105)    //   0    puissant et rapide (105 pour sa sortie, 2026-12-11)
+Team("Penguin",     86,     96,       98)    //  -4    petit, vif, meilleur gardien (3.0, 52 x 66)
+Team("Elephant",   114,     88,       83)    // +19    le plus fort, lent, pire gardien (3.0, 108 x 92 ; R 80 -> 83 le 2026-12-14)
+
+// Reflexe du gardien (3.0, 1re estimation a mesurer en serie 4) : range a l'envers de la largeur du modele
+//      Animal       Gardien   largeur / hauteur du modele
+Keeper("Giraffe",     70)   //  90 / 147
+Keeper("Dino",        78)   // 100 / 105
+Keeper("Gorilla",     85)   // 110 / 72.5
+Keeper("Bull",        85)   // 101 / 85
+Keeper("Bear",        94)   // 59.5 / 100
+Keeper("Panda",       88)   // 59.5 / 100
+Keeper("Lion",       100)   //  62 / 88
+Keeper("Chicken",     97)   //  60 / 76   (103 -> 97 le 2026-12-14)
+Keeper("Panther",    100)   //  60 / 74
+Keeper("Tiger",      101)   //  60 / 74
+Keeper("Frog",       103)   //  55 / 83.6
+Keeper("Turtle",     119)   //  51 / 77.4
+Keeper("Shark",      117)   //  48 / 84
+Keeper("Robo",       125)   //  45 / 57
+Keeper("Penguin",    121)   //  52 / 66   (3.0)
+Keeper("Elephant",    72)   // 108 / 92   (3.0 ; 65 -> 72 le 2026-12-14)

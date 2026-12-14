@@ -28,13 +28,14 @@ public class MenuChooseTeam extends SoccerUserInterface {
    static final float[] _TEX_ORANGE = new float[]{2.0F, 66.0F, 62.0F, 78.0F};
    static final float _BAR_X = 0.1F;
    static final float _BAR_W = 0.8F;
-   static final String[] _STAT_IDS = new String[]{"STRENGTH", "ACCURACY", "TURNING"};
-   static final String[] _STAT_KEYS = new String[]{"TeamStatStrength", "TeamStatAccuracy", "TeamStatSpeed"};
-   UIStatic[] m_tStatEffect = new UIStatic[3];
-   UIWindow[] m_tStatFill = new UIWindow[3];
-   UITexture[] m_tStatGreen = new UITexture[3];
-   UITexture[] m_tStatRed = new UITexture[3];
-   UITexture[] m_tStatOrange = new UITexture[3];
+   // [mod] 3.0 : 4e barre, réflexe du gardien (ETeams._STAT_KEEPER)
+   static final String[] _STAT_IDS = new String[]{"STRENGTH", "ACCURACY", "TURNING", "KEEPER"};
+   static final String[] _STAT_KEYS = new String[]{"TeamStatStrength", "TeamStatAccuracy", "TeamStatSpeed", "TeamStatKeeper"};
+   UIStatic[] m_tStatEffect = new UIStatic[4];
+   UIWindow[] m_tStatFill = new UIWindow[4];
+   UITexture[] m_tStatGreen = new UITexture[4];
+   UITexture[] m_tStatRed = new UITexture[4];
+   UITexture[] m_tStatOrange = new UITexture[4];
    boolean m_bStatsLogged = false;
    UIStatic m_cToWinText = null;
 
@@ -75,6 +76,9 @@ public class MenuChooseTeam extends SoccerUserInterface {
       if (ModLobby.IsMenu() && ModOnlineLeague.m_bPickTeam) {
          ModOnlineLeague.m_bPickTeam = false;
          ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_ONLINE_LEAGUE); // [mod] ligue en ligne
+      } else if (ModLobby.IsMenu() && ModOnlineCup.m_bPickTeam) {
+         ModOnlineCup.m_bPickTeam = false;
+         ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_ONLINE_CUP); // [mod] tournoi en ligne
       } else if (ModLobby.IsMenu()) {
          ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_ONLINE); // [mod] en ligne : retour au salon
       } else if (this.m_nPlayer != 0) {
@@ -196,7 +200,7 @@ public class MenuChooseTeam extends SoccerUserInterface {
          }
       }
 
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < _STAT_IDS.length; i++) {
          this.m_tStatEffect[i] = (UIStatic)this.GetElem("ID_EFFECT_" + _STAT_IDS[i]);
          this.m_tStatFill[i] = this.GetElem("ID_FILL_" + _STAT_IDS[i]);
          if (this.m_tStatFill[i] != null) {
@@ -251,7 +255,7 @@ public class MenuChooseTeam extends SoccerUserInterface {
       String sText = null;
       sText = this.tTeams[nTeam].m_sInfo;
       this.cTeamInfo.SetText(sText);
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < _STAT_IDS.length; i++) {
          this.ShowStat(i, this.tTeams[nTeam].m_nAnimalType);
       }
 
@@ -328,11 +332,12 @@ public class MenuChooseTeam extends SoccerUserInterface {
 
       this.m_bStatsLogged = true;
       String sLine = "[mod] stats menu (moyennes " + ETeams.GetStatAverage(0) + " / " + ETeams.GetStatAverage(1) + " / "
-         + ETeams.GetStatAverage(2) + ")\n";
+         + ETeams.GetStatAverage(2) + " / " + ETeams.GetStatAverage(3) + ")\n";
 
       for (int a = 0; a < EAnimals._ANIMALS_COUNT; a++) {
          sLine = sLine + "  " + EAnimals.m_sNames[a] + " : force " + ETeams.GetStatEffectPct(0, a) + " %, precision "
-            + ETeams.GetStatEffectPct(1, a) + " %, vitesse " + ETeams.GetStatEffectPct(2, a) + " %\n";
+            + ETeams.GetStatEffectPct(1, a) + " %, vitesse " + ETeams.GetStatEffectPct(2, a) + " %, gardien "
+            + ETeams.GetStatEffectPct(3, a) + " % (retard x" + ETeams.GetKeeperNoticeMul(a) + ")\n";
       }
 
       GameObject.CrashLog(sLine);
@@ -376,8 +381,38 @@ public class MenuChooseTeam extends SoccerUserInterface {
       // [mod] nouvelles equipes, en fin de carrousel
       this.tTeams[12] = ETeams.GetTeamData(EAnimals._ANIMAL_PANDA);
       this.tTeams[13] = ETeams.GetTeamData(EAnimals._ANIMAL_TIGER);
+      this.tTeams[14] = ETeams.GetTeamData(EAnimals._ANIMAL_PENGUIN);
+      this.tTeams[15] = ETeams.GetTeamData(EAnimals._ANIMAL_ELEPHANT);
       if (!SoccerGame.m_bMenuEditor) {
          m_cModuleShowFB = (SoccerMenuShowObjectModule)this.CreateObject("SoccerMenuShowObjectModule");
+      }
+   }
+
+   // [mod] test sans souris : ChooseTeamTest(animal) dans debugconf.scr ouvre cet écran sur cette équipe (MenuMain), une fois
+   private static int m_nDebugTest = -2;
+
+   static int GetDebugTest() {
+      if (m_nDebugTest == -2) {
+         m_nDebugTest = -1;
+
+         for (ParseKeyword key = GameObject.ParseFile("debugconf.scr"); key != null; key = key.GetNext()) {
+            if (key.Equals("ChooseTeamTest")) {
+               m_nDebugTest = key.GetIParam(0);
+            }
+         }
+
+         return m_nDebugTest;
+      }
+
+      return -1;
+   }
+
+   // place dans le carrousel de l'équipe de cet animal (0 si absente)
+   void ChooseAnimal(int nAnimal) {
+      for (int i = 0; i < this.tTeams.length; i++) {
+         if (this.tTeams[i] != null && this.tTeams[i].m_nAnimalType == nAnimal) {
+            this.m_nChosen = i;
+         }
       }
    }
 

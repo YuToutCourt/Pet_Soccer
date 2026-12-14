@@ -1,63 +1,59 @@
 ## Pet Soccer Online
 
-### Nouveautés de la 2.10
+### Nouveautés de la 3.0
 
-- **En ligne : nouvel écran d'accueil.** Le gros bouton vert « partie rapide » lance une partie classée. En
-  dessous : « entre amis » (code, rejoindre, créer) et « plus » (ligue, regarder). Ton rang et ton Elo restent
-  affichés ; le classement complet est sur le site.
-- **Ligue en ligne : forfait des absents.** Un joueur qui ne vient pas pendant **2 journées d'affilée** est déclaré
-  forfait tout seul, et l'IA reprend son équipe. Le créateur peut aussi le déclarer forfait tout de suite : clic
-  sur son nom dans la liste des joueurs.
-- **Nouveau profil : toutes les équipes sont disponibles** dès le départ.
-- La 2.10 joue en ligne avec toutes les 2.9 (le forfait de ligue demande le serveur à jour).
+La plus grosse mise à jour du mod. Détails et tableaux complets sur la page **Patch** du site.
 
-### Rappel de la 2.9.6
+#### Deux nouvelles équipes
 
-- **Discord : la bonne équipe quand tu commences à droite.** Hors ligne, si ton équipe était à droite au coup
-  d'envoi (en championnat, par exemple), ton statut Discord montrait l'équipe adverse en grand et le score à
-  l'envers. Il montre maintenant ton équipe, celle que tu joues, et le score dans le bon sens.
-- La 2.9.6 joue en ligne avec toutes les 2.9.
+- **Pingu Saint-Germain** (Pingouin) : petit et vif ; son gardien réagit très vite, mais il est minuscule.
+  Force 86, Précision 96, Réflexe 98, Gardien 121.
+- **Juvelephantus** (Éléphant) : la plus grosse et la plus forte équipe, mais lente ; son gardien énorme réagit tard.
+  Force 114, Précision 88, Réflexe 83, Gardien 72.
+- Les deux ont leurs propres modèles 3D, maillots, logos, joueurs et textes en français, anglais et polonais. Elles
+  sont dans toutes les compétitions : la ligue passe à 16 équipes, la ligue en ligne à 16 joueurs.
 
-### Rappel de la 2.9.5
+#### Gardiens : nouvelle stat « Gardien »
 
-- **Tigre : Réflexe de 95 à 105**, environ 7 % de vitesse en plus. En ligne, le serveur l'applique déjà à tout le
-  monde ; cette version l'apporte en solo, en Classé solo et dans la ligue hors ligne.
-- **Site : un match perdu par forfait garde ses statistiques.** Quand un joueur quitte (ou ferme son jeu) en plein
-  match, le site enregistre les statistiques de l'hôte telles qu'elles étaient quelques secondes avant.
-- La 2.9.5 joue en ligne avec toutes les 2.9.
+- **L'aide aux petits gardiens est retirée** : avant, un gardien comptait comme s'il faisait au moins 90 de large et
+  95 de haut, et on voyait parfois le ballon arrêté sans être touché. Chaque gardien a maintenant sa vraie taille.
+- **En échange, chaque équipe a une 4e stat, Gardien** (90 = neutre), affichée en 4e barre au choix de l'équipe.
+  Elle règle le temps de réaction du gardien : 3 % plus vif par point au-dessus de 90, 3 % plus lent par point en
+  dessous. Sous 90, le plongeon et le saut sont aussi plus courts (1 % par point).
+- Du plus vif au plus lent (la taille compte toujours à côté) : Robot 125, Pingouin 121, Tortue 119, Requin 117, Grenouille 103, Tigre 101, Lion et
+  Panthère 100, Poulet 97, Ours 94, Panda 88, Taureau et Gorille 85, Dino 78, Éléphant 72, Girafe 70.
+- Sur un tir de loin, le retard compte moins (entier jusqu'à 400 unités, la moitié à partir de 1500).
 
-### Rappel de la 2.9.4
+#### Équipes retouchées
 
-- **L'IA tire avec les stats de son équipe, comme toi.** Le jeu d'origine donnait aux tirs de l'IA un écart plus
-  grand que les tiens (1,0 contre 0,6) : jusqu'en Platine, l'IA visait moins bien qu'un joueur avec la même équipe.
-  Maintenant, une Tortue de l'IA vise aussi droit qu'une Tortue jouée par toi.
-- **Plus de bonus de tir pour l'IA en Expert, Maître et Légende.** La difficulté vient de son jeu (pressing, passes,
-  placement, marquage), pas de tirs plus précis que les tiens.
-- Les matchs en ligne ne changent pas : les deux équipes y étaient déjà jouées par des humains.
+- Robot : Force 84 → 90. Dino : Précision 84 → 90. Taureau : Précision 85 → 89. Gorille : Précision 89 → 92.
+  Panda : Précision 89 → 92. Poulet : Réflexe 100 → 97.
 
-### Rappel de la 2.9.3
+#### Tournois en ligne
 
-- **Stats des équipes hors ligne rétablies.** En 2.9.2, le solo, le Classé solo et la ligue hors ligne jouaient avec
-  les stats d'origine du jeu au lieu de celles du mod (barres du choix d'équipe fausses aussi). Les matchs en ligne
-  n'étaient pas touchés.
+- **16 joueurs humains**, 4 poules de 4 puis quarts, demies et finale au but en or. Tu choisis ton équipe avant
+  chaque match, et chaque match est une partie classée (ton Elo bouge).
+- Le créateur choisit le délai par tour (10 à 45 minutes, ou aucun) ; un match pas joué à temps est perdu 3-0 par
+  celui qui n'est pas venu. Dans le jeu : **En ligne > plus > tournoi**.
 
-### Rappel de la 2.9.2
+#### Classé : l'IA continue au-dessus de Légende
 
-- **En ligne : la réussite des feintes est fixée par le serveur**, comme les stats des équipes. L'hôte ne peut plus
-  la changer de son côté, et elle pourra être réglée sans nouvelle version. Elle reste à 60 % pour l'instant.
+- Au-dessus de 1800 Elo, l'IA ne reste plus bloquée à Légende : elle continue de se renforcer avec toi (pressing,
+  passes, placement, marquage) jusqu'à 2400 Elo. Son Elo reste égal au tien : une victoire rapporte environ +16 et un
+  nul ne coûte plus rien.
 
-### Rappel de la 2.9.1
+#### Et aussi
 
-- **Feintes : 60 % de réussite pour tout le monde** contre un joueur de champ : toi comme l'IA, en solo comme en
-  ligne, à tous les niveaux. Inchangé : le gardien ne se fait jamais feinter, et la super Feinte passe
-  toujours devant un joueur de champ.
-- **Ligue : logos des équipes** dans le classement.
-- **Playoffs : tableau refait.** Chaque match est une case « logo score logo », reliée par un trait au match où va
-  son vainqueur ; le perdant est grisé, le score de tes matchs est en or.
+- **IA : marquage refait.** Les défenseurs se répartissent les attaquants tous ensemble, chacun dans sa zone : plus
+  d'ailier qui rentre au milieu et laisse son côté vide.
+- **Plus de supers, tirés selon le score.** Une lettre toutes les 8 s de possession (avant 10), 6 tirs cadrés (8),
+  12 ballons récupérés (15), 6 arrêts (8). L'équipe menée tire plus souvent ses supers pour marquer (tir, feinte,
+  ballon fou, tir double), celle qui mène ses supers défensifs (mur, gel, aimant) : ×1,5 par but d'écart, ×2 au plus.
+- **Site** : les forfaits ne comptent plus dans la méta ni dans les stats par équipe.
 
 ### À savoir
 
-- Compatible en ligne avec toutes les 2.9. La mise à jour se fait toute seule au prochain lancement par le
+- **La 3.0 ne joue pas en ligne avec les 2.x** : tout le monde doit être à jour. La mise à jour se fait toute seule au prochain lancement par le
   raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer

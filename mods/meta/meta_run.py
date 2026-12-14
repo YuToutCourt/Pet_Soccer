@@ -6,7 +6,7 @@
 Chaque match est un match démo du jeu (ModMeta, notes/meta.md) : les deux équipes sont jouées par l'IA au niveau
 demandé, avec des mi-temps de 4 min comme une partie classée (RankedHalf de online.scr) et sans le super The World.
 Le jeu écrit meta_result.txt (statistiques au format PKT_MATCH_STATS) puis se ferme ; le résultat est enregistré
-comme un match en ligne (kind = ranked, non compté pour l'Elo, salon META, sans compte joueur).
+comme un match en ligne (kind = ranked, salon META) ; chaque équipe a son compte (TEAM_ACCOUNTS) et son Elo.
 
 Avant : mods\\build.ps1 -Out build\\meta\\base (le jeu modé, compilé à part de game_dev).
 Chaque jeu tourne dans sa copie build\\meta\\w<n> (fenêtré). Avancement dans build\\meta\\progress.json : relancer
@@ -40,7 +40,7 @@ META = os.path.join(ROOT, "build", "meta")
 BASE = os.path.join(META, "base")
 PROGRESS = os.path.join(META, "progress.json")
 DEFAULT_DB = "postgresql://pet-soccer:{password}@127.0.0.1:54320/pet-soccer"
-TEAMS = 14  # EAnimals 0..13
+TEAMS = 16  # EAnimals 0..15 (3.0 : + Pingouin, Éléphant)
 # fichiers propres à chaque copie (sauvegardes, réglages, journaux) : jamais recopiés depuis base
 OWN = ["debugconf.scr", "VideoSettings.scr", "settings.dat", "stats.dat", "elo.dat", "achievements.dat", "tactics.dat",
        "mods.dat", "league.dat", "online.dat", "crash.log", "meta_result.txt", "meta_result.txt.tmp"]
@@ -179,6 +179,17 @@ def play(d, job, half, speed, timeout):
     return lines if lines and lines[0] == "ok" else None
 
 
+# un compte par équipe (pseudo de 16 caractères au plus, store.NAME_MAX) : l'Elo de l'équipe sur le classement du site
+TEAM_ACCOUNTS = ["Bearchester Utd", "Bullrusia", "La Chickeno", "Dynamo Tirano", "Frogen", "Giraffinaikos",
+                 "Gorillakov", "Lyon Lions", "Ajax Panterdam", "Shalke Sharks", "Fc Turtelona", "As Robots",
+                 "Real Pandrid", "Tigermund", "Pingu SG", "Juvelephantus"]
+
+
+def team_player(store, animal, version):
+    """Le compte de l'équipe (créé au premier match) : jeton fixe par animal, comme un jeu qui garde online.dat."""
+    return store.login("metateam%08d" % animal, TEAM_ACCOUNTS[animal], version)
+
+
 def record(store, job, lines, half, version, room="META"):
     a, ca, b, cb, level, _half, stadium = (int(x) for x in lines[1].split())
     stats = P.read_match_stats(P.make_lobby(P.PKT_MATCH_STATS, 0, 0, bytes.fromhex(lines[5])))
@@ -186,11 +197,12 @@ def record(store, job, lines, half, version, room="META"):
     # La ligne 3 du résultat était inversée après la mi-temps avant le correctif de ModMeta du 2026-11-26.
     score = tuple(len(t["goals"]) for t in stats["teams"])
     real = int(lines[6]) if len(lines) > 6 and lines[6].strip() else None
-    name = "IA niveau %d" % level
-    sides = [dict(player=None, name=name, animal=a, clothes=ca, tactic=lines[3] or None),
-             dict(player=None, name=name, animal=b, clothes=cb, tactic=lines[4] or None)]
+    pa, pb = team_player(store, a, version), team_player(store, b, version)
+    sides = [dict(player=pa, name=pa.name, animal=a, clothes=ca, tactic=lines[3] or None),
+             dict(player=pb, name=pb.name, animal=b, clothes=cb, tactic=lines[4] or None)]
     started = time.time() - real if real else None
-    db_id, _ = store.record_match(sides, score, score, kind="ranked", rated=False, room_code=room, started=started,
+    # classé : chaque équipe a son compte (team_player), l'Elo bouge comme en partie classée (classement du site)
+    db_id, _ = store.record_match(sides, score, score, kind="ranked", rated=a != b, room_code=room, started=started,
                                   stadium=stadium, half_seconds=half, mod_version=version, stats=stats)
     return db_id, score
 

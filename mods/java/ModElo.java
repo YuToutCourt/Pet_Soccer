@@ -297,7 +297,7 @@ class ModElo {
    private static void Rate(int nFor, int nAgainst, String sWhat) {
       int[] tRecord = GetRecord();
       // [mod] Classé : niveau fractionnaire, l'IA a l'Elo interpolé (CoreLogic.GetDiffLevelF)
-      float fLevel = Math.max(1.0F, Math.min(CoreLogic.GetDiffLevelF(), (float)(m_nAIElo.length - 1)));
+      float fLevel = Math.max(1.0F, Math.min(CoreLogic.GetDiffLevelF(), ModDifficulty.GetMaxLevelF()));
       int nAIElo = Math.round(GetAIEloF(fLevel));
       float fExpected = (float)(1.0 / (1.0 + Math.pow(10.0, (nAIElo - tRecord[_ELO]) / 400.0)));
       float fScore = nFor > nAgainst ? 1.0F : (nFor == nAgainst ? 0.5F : 0.0F);
@@ -342,7 +342,7 @@ class ModElo {
       return nBest;
    }
 
-   // réglage Classé : niveau fractionnaire (1.0 .. 10.0) interpolé entre les Elo des niveaux (AIElo), pour que l'IA
+   // réglage Classé : niveau fractionnaire (1.0 .. 10.0, plus au-delà de 1800) interpolé entre les Elo des niveaux (AIElo), pour que l'IA
    // monte un peu à chaque division (et à chaque match) au lieu de sauter d'un niveau tous les 200 Elo.
    // Ex. 450 Elo -> 3.25 (entre le niveau 3 à 400 et le niveau 4 à 600). Voir Strategy.FixDifficultyLevelF.
    static float GetRankedLevelF() {
@@ -359,17 +359,22 @@ class ModElo {
          }
       }
 
-      return (float)nMax;
+      // [mod] au-delà de Légende : l'IA continue de monter (même écart d'Elo par niveau qu'entre 9 et 10),
+      // jusqu'à ce que tous ses réglages soient au plafond (ModDifficulty.GetMaxLevelF)
+      int nSpan = m_nAIElo[nMax] - m_nAIElo[nMax - 1];
+      float fOver = nSpan <= 0 ? 0.0F : (float)(nTarget - m_nAIElo[nMax]) / nSpan;
+      return Math.min(nMax + fOver, ModDifficulty.GetMaxLevelF());
    }
 
    // Elo de l'IA pour un niveau fractionnaire (interpolé entre deux niveaux)
    static float GetAIEloF(float fLevel) {
       Load();
       int nMax = m_nAIElo.length - 1;
-      fLevel = Math.max(1.0F, Math.min(fLevel, (float)nMax));
+      fLevel = Math.max(1.0F, fLevel);
       int nLo = (int)fLevel;
       if (nLo >= nMax) {
-         return m_nAIElo[nMax];
+         // au-delà de Légende : même écart d'Elo par niveau qu'entre 9 et 10
+         return m_nAIElo[nMax] + (fLevel - nMax) * (m_nAIElo[nMax] - m_nAIElo[nMax - 1]);
       }
 
       return m_nAIElo[nLo] + (fLevel - nLo) * (m_nAIElo[nLo + 1] - m_nAIElo[nLo]);

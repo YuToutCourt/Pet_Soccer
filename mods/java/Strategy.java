@@ -756,6 +756,22 @@ public class Strategy {
    }
 
    int GetDefenceType(AIFootBaller cGK, AIFootBaller.Shot cShot) {
+      int nType = this.GetDefenceTypeInner(cGK, cShot);
+      // [mod] 3.0 : journal des réactions du gardien (crash.log), hors matchs de méta. ecart = distance en X entre le
+      // gardien et le point d'arrivée du tir ; au-delà de ThrowScope (350), le gardien ne réagit pas (type 0)
+      if (!ModMeta.IsActive()) {
+         Vector vLen = new Vector(cShot.m_vDest);
+         vLen.Sub(cShot.m_vStartPos);
+         GameObject.CrashLog("[mod] gardien " + (cGK.m_nAnimalType >= 0 && cGK.m_nAnimalType < EAnimals.m_sNames.length ? EAnimals.m_sNames[cGK.m_nAnimalType] : "?") + " : tir de " + (int)vLen.Len()
+            + ", ecart " + (int)Math.abs(cShot.m_vDest.fX - cGK.GetPosition().fX) + " (limite " + (int)this.m_fThrowScope
+            + "), hauteur " + (int)(cShot.m_vDest.fY - cGK.GetPosition().fY) + " -> " + new String[]{"AUCUNE REACTION",
+            "plongeon gauche", "plongeon droite", "arret haut", "arret bas"}[Math.max(0, Math.min(4, nType))] + "\n");
+      }
+
+      return nType;
+   }
+
+   private int GetDefenceTypeInner(AIFootBaller cGK, AIFootBaller.Shot cShot) {
       float fHorizontDist = cShot.m_vDest.fX - cGK.GetPosition().fX;
       float fVecticalDist = cShot.m_vDest.fY - cGK.GetPosition().fY;
       boolean bLeft = false;
@@ -1221,7 +1237,29 @@ public class Strategy {
    // [mod] niveau fractionnaire (Classé) : chaque réglage est interpolé entre le niveau entier du dessous et celui du dessus,
    // bonus de difficulty.scr compris (ModDifficulty.SetBlend). Ex. 3.25 = 75 % niveau 3 + 25 % niveau 4.
    void FixDifficultyLevelF(float fLevel) {
-      fLevel = Math.max(1.0F, Math.min(fLevel, (float)ModDifficulty._MAX_LEVEL));
+      fLevel = Math.max(1.0F, Math.min(fLevel, ModDifficulty.GetMaxLevelF()));
+      if (fLevel > ModDifficulty._MAX_LEVEL + 0.001F) {
+         // [mod] au-delà de Légende (Elo > 1800) : niveau 10, puis chaque réglage plafonné continue (ModDifficulty.OverValue)
+         float fOver = fLevel - ModDifficulty._MAX_LEVEL;
+         this.FixDifficultyLevel(ModDifficulty._MAX_LEVEL);
+         m_fAttackInteria = ModDifficulty.OverValue(0, fOver, m_fAttackInteria);
+         m_fFreeBallInteria = ModDifficulty.OverValue(1, fOver, m_fFreeBallInteria);
+         this.m_fBallTakenInteria = ModDifficulty.OverValue(2, fOver, this.m_fBallTakenInteria);
+         this.m_fFeintChance = ModDifficulty.OverValue(3, fOver, this.m_fFeintChance);
+         this.m_fFeintChance_AI = ModDifficulty.OverValue(4, fOver, this.m_fFeintChance_AI);
+         this.m_fSuperUpgradeTime = ModDifficulty.OverValue(5, fOver, this.m_fSuperUpgradeTime);
+         this.m_fPassChoiceCoef = ModDifficulty.OverValue(6, fOver, this.m_fPassChoiceCoef);
+         this.m_fValidPosDeviation = ModDifficulty.OverValue(7, fOver, this.m_fValidPosDeviation);
+         this.m_fShotOpportunity = ModDifficulty.OverValue(8, fOver, this.m_fShotOpportunity);
+         this.m_fMaxShotDeviation = ModDifficulty.OverValue(9, fOver, this.m_fMaxShotDeviation);
+         this.m_fGKNoticeTime = ModDifficulty.OverValue(10, fOver, this.m_fGKNoticeTime);
+         ModDifficulty.SetOver(fOver);
+         GameObject.CrashLog("[mod] difficulte au-dela de Legende " + fLevel + " (pressing " + m_fAttackInteria + ", ballon libre "
+            + m_fFreeBallInteria + ", apres perte " + this.m_fBallTakenInteria + ", passes " + this.m_fPassChoiceCoef + ", placement "
+            + this.m_fValidPosDeviation + ", tir " + this.m_fShotOpportunity + ", distance " + ModDifficulty.GetMarkDistance() + ")\n");
+         return;
+      }
+
       int nLo = (int)fLevel;
       float t = fLevel - nLo;
       if (nLo >= ModDifficulty._MAX_LEVEL || t < 0.001F) {

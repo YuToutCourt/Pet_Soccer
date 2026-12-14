@@ -1,7 +1,7 @@
 // [mod] Écran « en ligne » (ModLobby), voir notes/online.md. Trois états :
 // - accueil (hors salon) : la ligne du joueur (rang, Elo, place), le gros bouton vert « partie rapide » (file d'attente
 //   d'une partie classée), puis « entre amis » (« rejoindre » le salon dont on tape le code, « créer » un salon) et
-//   « plus » (« ligue » : MenuOnlineLeague, « regarder ») ; le classement complet est sur le site ;
+//   « plus » (« ligue » : MenuOnlineLeague, « tournoi » : MenuOnlineCup, « regarder ») ; le classement complet est sur le site ;
 // - « regarder » : les deux cadres, à droite les parties classées et matchs de ligue en cours ; on en choisit un avec
 //   les flèches de la ligne « match », « regarder » (en bas) le charge en spectateur, « retour » ramène à l'accueil ;
 // - dans un salon : les deux joueurs et leur équipe, « équipe », « tactique », « prêt » (invité) ou « jouer » (hôte),
@@ -35,6 +35,7 @@ public class MenuOnline extends SoccerUserInterface {
    UIButton m_cHomeJoin = null;
    UIButton m_cHomeCreate = null;
    UIButton m_cHomeLeague = null;
+   UIButton m_cHomeCup = null;
    UIButton m_cHomeWatch = null;
    UIWindow[] m_tRoots = new UIWindow[_ROOTS.length];
    java.util.Hashtable m_tHide = new java.util.Hashtable(); // éléments à cacher dans l'état courant
@@ -89,6 +90,7 @@ public class MenuOnline extends SoccerUserInterface {
       this.m_cHomeJoin = (UIButton)this.GetElem("ID_HOME_JOIN");
       this.m_cHomeCreate = (UIButton)this.GetElem("ID_HOME_CREATE");
       this.m_cHomeLeague = (UIButton)this.GetElem("ID_HOME_LEAGUE");
+      this.m_cHomeCup = (UIButton)this.GetElem("ID_HOME_CUP");
       this.m_cHomeWatch = (UIButton)this.GetElem("ID_HOME_WATCH");
 
       for (int i = 0; i < _ROOTS.length; i++) {
@@ -154,6 +156,13 @@ public class MenuOnline extends SoccerUserInterface {
    // L'état du salon change sans que le joueur ne clique : on le relit régulièrement
    void Tick() {
       // tests de la ligue en ligne sans souris (NetAuto 5 et 6) : droit à l'écran de la ligue
+      if ((ModLobby.m_nAuto == 8 || ModLobby.m_nAuto == 9) && !MenuOnlineCup.m_bAutoOpened && ModLobby.m_nNet == ModLobby._NET_ONLINE) {
+         // tests sans souris : écran du tournoi en ligne (MenuOnlineCup.AutoFrame)
+         MenuOnlineCup.m_bAutoOpened = true;
+         ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_ONLINE_CUP);
+         return;
+      }
+
       if ((ModLobby.m_nAuto == 5 || ModLobby.m_nAuto == 6) && !MenuOnlineLeague.m_bAutoOpened && ModLobby.m_nNet == ModLobby._NET_ONLINE) {
          long lNow = System.currentTimeMillis();
          if (MenuOnlineLeague.m_lAutoNext == 0L) {
@@ -406,6 +415,7 @@ public class MenuOnline extends SoccerUserInterface {
       this.SetDisabled(this.m_cHomeJoin, !bOnline || bBusy);
       this.SetDisabled(this.m_cHomeCreate, !bOnline || bBusy);
       this.SetDisabled(this.m_cHomeLeague, bBusy);
+      this.SetDisabled(this.m_cHomeCup, bBusy);
       this.SetDisabled(this.m_cHomeWatch, bBusy);
       this.Set(this.m_cOk, T("OnlineWatch"));
       this.SetDisabled(this.m_cOk, !bOnline || bBusy || this.LiveIndex() < 0);
@@ -800,6 +810,8 @@ public class MenuOnline extends SoccerUserInterface {
          this.OnJoin();
       } else if (sId.equals("ID_HOME_LEAGUE") && !ModLobby.InRoom() && ModLobby.m_nWant == ModLobby._WANT_NONE) {
          ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_ONLINE_LEAGUE);
+      } else if (sId.equals("ID_HOME_CUP") && !ModLobby.InRoom() && ModLobby.m_nWant == ModLobby._WANT_NONE) {
+         ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_ONLINE_CUP);
       } else if (sId.equals("ID_HOME_WATCH") && !ModLobby.InRoom() && ModLobby.m_nWant == ModLobby._WANT_NONE) {
          this.ToggleLive();
       } else if (sId.equals("ID_ACTION1")) {

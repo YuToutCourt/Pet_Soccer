@@ -95,3 +95,57 @@ Règle : `(Force−90) + (Précision−90) + 2×(Réflexe−90) + bonus hitbox =
 À régler en jeu : le poids de la hitbox (0,8) et celui de la vitesse (×2) sont des estimations, pas des mesures.
 Les matchs simulés de la Ligue (`league.scr`, `RatingWeights`) moyennent les trois stats sans la hitbox :
 les grosses équipes y sont un peu sous-notées.
+
+## Réflexe du gardien (3.0, 2026-12-12)
+L'aide aux petits gardiens est retirée (`KeeperMinReach(0)`, `KeeperMinWidth(0)` : taille réelle du modèle). À la
+place, chaque équipe a une 4e stat, **Gardien** (`Keeper("Animal", n)`, 90 = neutre, absente = 90), qui joue sur le
+retard du gardien quand on tire (`AIFootBaller.GoalKeeperNotice` → `ETeams.GetKeeperNoticeDelay`) :
+
+    retard = max(retard d'avant, t) × max(0,1 ; 1 + (90 − Gardien) × k/100)      KeeperNotice(t, k)
+
+- « retard d'avant » : niveau de l'IA (`GKNoticeTime_level`) quand un humain tire (ou en Classé), `GKNoticeTime`
+  d'online.scr en ligne, 0 sinon. Sans le minimum `t`, les tirs de l'IA (et tous les matchs de méta) n'auraient
+  aucun retard et la stat ne servirait à rien. `t = 0.1` = la valeur en ligne et celle du niveau 8 : un gardien
+  moyen ne change presque pas. Tir de loin (> 400) : la moitié du retard, comme avant.
+- Le multi local, qui n'avait aucun retard, a maintenant le minimum.
+- Valeurs de départ (`KeeperNotice(0.1, 3)`) rangées à l'envers de la largeur du modèle : Girafe 70 (× 1,6) …
+  Robot 110 (× 0,4). À mesurer en série de méta (buts encaissés par tir).
+- Après 488 matchs de la série 4 (2026-12-12) : les petits gardiens prennent toujours 2,5 à 3 fois plus de buts par
+  tir (Robot 19 %, Girafe 6,5 %), même écart qu'en série 3. Hausse décroissante, +15 au premier (but : Robot au
+  plancher × 0,1) : Robot 125, Tortue 119, Pingouin 121, Requin 117, Poulet 103, Lion 100, Tigre 101,
+  Panthère 100, Grenouille 103, Ours 94. Au-delà de 120 le multiplicateur reste à 0,1 (Robot = Pingouin).
+- Le « tir de loin » (> 400 unités de trajet du ballon, ~7 % du terrain) concerne presque tous les tirs : le gardien y
+  attend le dernier moment puis ajoute le retard, il arrive donc en retard du retard appliqué. La moitié fixe est
+  remplacée par `KeeperDistance(proche, loin, f)` (2026-12-12) : tout le retard jusqu'à proche, descente linéaire
+  jusqu'à f à loin (`ETeams.GetKeeperDistanceFactor`). Réglage de départ (400, 1500, 0.5) ; absent = (400, 400, 0.5),
+  le jeu d'avant. En ligne : 3 floats à la fin de `PKT_RULES`, après les gardiens. Pas encore testé en jeu, ni en
+  série de méta (build\meta\base à recompiler avant). À mesurer : la longueur réelle des tirs.
+- Menu : 4e barre « Gardien » (« gardien N % plus vif / plus lent », sur le multiplicateur de retard), barres
+  remontées (`make_choose_team_scr.py`, `BAR_Y`). Textes `MenuChooseTeamLabelKeeper`, `TeamStatKeeperUp/Down`.
+- En ligne : à la fin de `PKT_RULES`, après FeintChance : `t`, `k` (floats) puis un short par équipe, dans l'ordre des
+  équipes envoyées (`team_rules.encode`, `ModLobby.ReadRules`). Un jeu 2.x ignore ces octets.
+- Test sans souris : `ChooseTeamTest(animal)` dans debugconf.scr ouvre le choix d'équipe sur cette équipe.
+
+### Plongeon selon la stat Gardien (2026-12-13, à tester en jeu)
+Série 5 : le retard ne compense pas la taille (Robot ×0,1 encaisse encore 17,3 % des tirs, Girafe ×1,6 : 6,4 %).
+Agrandir la zone d'arrêt (ancien `KeeperMinWidth`) donnait l'impression que le gardien arrêtait sans toucher le ballon.
+À la place, `KeeperDive(k)` : la vitesse du plongeon sur le côté (`AIFootBaller.SetLocalSpeed`, `rzut_lewo`/`rzut_prawo`)
+est multipliée par `max(0,5 ; 1 + (Gardien − 90) × k/100)` (`ETeams.GetKeeperDiveMul`) ; l'animation dure pareil, donc
+le corps va vraiment plus loin. Le saut (`m_fJumpSpeed`) prend la racine du multiplicateur, pour que la hauteur suive
+le même facteur. Réglage de départ `KeeperDive(1)` (Robot 125 → ×1,35, Éléphant 65 → ×0,75), d'abord avec `KeeperNotice(0.1, 0)` :
+même retard pour tous, la stat Gardien ne joue plus que sur le plongeon. Envoyé par le serveur (1 float après
+KeeperDistance), absent = 0 = jeu d'avant. Le temps d'attente avant de plonger (`GoalKeeperNotice`, `m_fSpeedThrowGK`)
+ne change pas.
+Série 6 (notes/meta.md) : sans le bonus de retard, les petits gardiens encaissent plus. Depuis le 2026-12-13 au soir :
+les deux ensemble, `KeeperNotice(0.1, 3)` et `KeeperDive(1)`.
+Test en jeu (vidéo du 2026-12-13, Poulet contre Robot) : le saut est bon, mais certains plongeons sur le côté allaient
+trop loin (le Robot finit à côté du poteau, le ballon rentre à l'intérieur). Correction : `AIFootBaller.GetKeeperDiveMul`
+limite le bonus au point d'arrivée du tir (`m_cDefence.m_vDest.fX`, posé par `ActionDefence` avant le plongeon) ;
+si le plongeon d'origine (vitesse × durée de l'animation) suffit, pas de bonus. Le malus (Gardien < 90) reste entier.
+
+**2026-12-14 (après la série 7)** : `KeeperDive` plafonné à ×1 (plus d'allongement au-dessus de 90). Stats demandées par
+l'utilisateur : Éléphant Force 110 → 114, Précision 82 → 88 ; Gorille Gardien 72 → 85, Précision 89 → 92 ; Robot
+Force 84 → 90 ; Pingouin Force 80 → 86 ; Taureau Gardien 75 → 85, Précision 85 → 89 ; Dino Gardien 72 → 78, Précision
+84 → 90 ; Panda Précision 89 → 92 ; Poulet Réflexe 100 → 97. La règle de somme à 10 n'est plus tenue : un vrai joueur ne
+joue pas comme l'IA, la méta n'est qu'un indicateur.
+- 2026-12-14 (après lancement série 8) : Poulet Gardien 103 → 98, Éléphant Gardien 65 → 72 et Réflexe 80 → 84 (pas dans la série 8).

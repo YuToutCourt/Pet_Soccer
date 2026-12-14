@@ -21,6 +21,10 @@ public class MenuChooseTeamColors extends SoccerUserInterface {
          // [mod] ligue en ligne : l'équipe choisie part au serveur (avant le départ de la ligue)
          ModOnlineLeague.OnTeamChosen(this.m_nAnimal, this.m_nClothes);
          ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_ONLINE_LEAGUE);
+      } else if (ModLobby.IsMenu() && ModOnlineCup.m_bPickTeam) {
+         // [mod] tournoi en ligne : l'équipe de mes prochains matchs
+         ModOnlineCup.OnTeamChosen(this.m_nAnimal, this.m_nClothes);
+         ((SoccerMainMenuModule)this.GetModule()).ShowUI(SoccerMainMenuModule._UI_ONLINE_CUP);
       } else if (ModLobby.IsMenu()) {
          // [mod] en ligne : chacun ne choisit que son équipe, puis retourne au salon
          ModLobby.SetMyTeam(this.m_nAnimal, this.m_nClothes);
