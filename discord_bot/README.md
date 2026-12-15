@@ -33,12 +33,6 @@ Au premier démarrage, il envoie les logos d'équipe et les badges de rang comme
 
 Sans `DISCORD_GUILD_ID`, les commandes sont globales et peuvent mettre jusqu'à une heure à apparaître. Sans `SITE_URL`, les embeds n'ont ni liens ni images.
 
-## Aperçu sans Discord
-
-```
-python discord_bot/preview.py --lang en --out apercu.html
-```
-
-Le script lit la base locale (`--db`, par défaut le Postgres de développement sur le port 54320) et écrit une page qui imite l'affichage de Discord. Il faut `pip install -r discord_bot/requirements.txt`.
+## Textes
 
 Les équipes, rangs et textes du jeu sont recopiés de `web/lib/game.ts` dans `texts.py` : si tu modifies l'un des deux, modifie aussi l'autre.
