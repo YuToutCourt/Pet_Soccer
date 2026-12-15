@@ -2,10 +2,9 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "Nouveautés de la 3.1")
-String("PatchLine1", "- IA : défend mieux les centres")
-String("PatchLine2", "- La tête n'est pas affaiblie")
-String("PatchLine3", "- Buts de la tête dans les stats")
-String("PatchLine4", "- Site : face-à-face entre 2 joueurs")
-String("PatchLine5", "- Site : buts de la tête sur le profil")
-String("PatchLine6", "- Joue en ligne avec la 3.0")
+String("PatchTitle", "Nouveautés de la 3.2")
+String("PatchLine1", "- IA : coupe les passes (niveau 6+)")
+String("PatchLine2", "- IA : va au-devant des passes lentes")
+String("PatchLine3", "- En ligne : relais à Francfort")
+String("PatchLine4", "- Moins de ping sans liaison directe")
+String("PatchLine5", "- Joue en ligne avec la 3.1")

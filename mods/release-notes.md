@@ -1,22 +1,22 @@
 ## Pet Soccer Online
 
-### Nouveautés de la 3.1
+### Nouveautés de la 3.2
 
 Une mise à jour courte. Détails sur la page **Patch** du site.
 
-- **L'IA défend mieux les centres.** Quand l'adversaire centre près de son but, l'IA envoie tout de suite ses deux
-  défenseurs les plus proches au point de chute, et le premier arrivé dégage de la tête. La tête elle-même ne change
-  pas. Contre deux pivots au bord de la surface et un ailier qui centre, les buts de la tête ont été divisés par deux
-  (39 → 18 en 24 matchs IA contre IA), sans rien changer au reste du jeu de l'IA.
-- **Buts de la tête dans les stats.** Chaque but et chaque tir de la tête est enregistré en ligne : sur le profil,
-  dans le fil du match et sur la carte des tirs du site.
-- **Site : face-à-face.** Nouvelle page qui compare deux joueurs l'un contre l'autre (bilan, Elo échangé, moyennes,
-  équipes, tactiques, tirs). On l'ouvre depuis la section « Adversaires » d'un profil, ou avec « Comparer avec… ».
+- **L'IA coupe les passes.** À partir du niveau 6 (en Classé, vers 800 Elo), l'IA lit une partie des passes :
+  sur une passe adverse, le joueur qui arrive le premier sur la trajectoire va la couper ; sur ses propres passes
+  lentes ou menacées, le receveur vient au-devant du ballon au lieu de l'attendre. Plus le niveau est haut, plus
+  elle en lit (toutes au niveau 10). Environ 6 coupes par match en IA contre IA, dont 85 % réussies.
+- **Moins de ping en ligne sans liaison directe.** Quand deux joueurs ne peuvent pas se joindre en direct (4G/5G,
+  certaines box), le match passait toujours par le serveur, en France. Il peut maintenant passer par un relais à
+  Francfort, plus proche des joueurs d'Europe de l'Est : le jeu mesure le ping de chaque chemin et prend le plus
+  rapide, tout seul.
 
 ### À savoir
 
-- **La 3.1 joue en ligne avec la 3.0.** La mise à jour se fait toute seule au prochain lancement par le raccourci
-  « Pet Soccer (mod) ».
+- **La 3.2 joue en ligne avec la 3.1.** Le relais de Francfort ne sert que si les deux joueurs ont la 3.2. La mise à
+  jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 

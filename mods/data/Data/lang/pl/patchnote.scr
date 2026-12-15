@@ -2,10 +2,9 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "Nowoœci w 3.1")
-String("PatchLine1", "- SI: lepiej broni doœrodkowañ")
-String("PatchLine2", "- G³ówki nie s¹ os³abione")
-String("PatchLine3", "- Gole g³ow¹ w statystykach")
-String("PatchLine4", "- Strona: starcia 2 graczy")
-String("PatchLine5", "- Strona: gole g³ow¹ w profilu")
-String("PatchLine6", "- Gra online z wersj¹ 3.0")
+String("PatchTitle", "Nowoœci w 3.2")
+String("PatchLine1", "- SI: przecina podania (poziom 6+)")
+String("PatchLine2", "- SI: wychodzi do wolnych podañ")
+String("PatchLine3", "- Online: przekaŸnik we Frankfurcie")
+String("PatchLine4", "- Ni¿szy ping bez po³¹czenia P2P")
+String("PatchLine5", "- Gra online z wersj¹ 3.1")
