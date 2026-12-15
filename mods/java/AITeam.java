@@ -622,6 +622,7 @@ public class AITeam extends Team {
    }
 
    void UpdateGame() {
+      ModIntercept.Watch(this); // [mod] trace des interceptions (DebugLog)
       if (this.m_bSuperWallToCall && !((AIFootBaller)super.m_cGoalKeeper).IsDefence() && !SoccerModule.m_cMatch.IsWaiting()) {
          this.DoSuperDefence();
       }
@@ -655,11 +656,17 @@ public class AITeam extends Team {
          case 0:
             AIFootBaller cNearest = this.FindNearest();
             boolean bNearestChanged = false;
-            if (cNearest != null && cActiveFB != cNearest && (cActiveFB == null || !cActiveFB.IsPassDest()) && super.m_cStrategy.CanBeChangeNearest(cNearest)) {
+            // [mod] l'IA coupe la trajectoire d'une passe adverse, ou son receveur vient au-devant d'une passe lente
+            AIFootBaller cInterceptor = ModIntercept.Update(this);
+            if (cInterceptor != null) {
+               cActiveFB = cInterceptor;
+            } else if (cNearest != null && cActiveFB != cNearest && (cActiveFB == null || !cActiveFB.IsPassDest()) && super.m_cStrategy.CanBeChangeNearest(cNearest)) {
                cActiveFB = (AIFootBaller)this.SetActive(cNearest);
             }
 
-            this.DefendCross(cActiveFB); // [mod] centre adverse : deux défenseurs au point de chute tout de suite
+            if (cInterceptor == null) {
+               this.DefendCross(cActiveFB); // [mod] centre adverse : deux défenseurs au point de chute tout de suite
+            }
 
             if (GameField.m_cBall.IsDestReached()) {
                if (cActiveFB != null && !cActiveFB.HasFocus()) {

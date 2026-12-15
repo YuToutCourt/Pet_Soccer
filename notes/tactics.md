@@ -146,6 +146,25 @@
   Contrôle ORIGINE contre ORIGINE (18 + 18 matchs) : 4,89 buts par match des deux côtés, passes et récupérations
   identiques : le jeu normal ne change pas. Pas encore validé en jeu par l'utilisateur.
 
+## Interception des passes par l'IA (`ModIntercept`, `Intercept_level` dans `difficulty.scr`, 2026-12-14)
+- Demande : sur certaines passes lentes, l'IA restait immobile au lieu d'aller chercher le ballon ; à partir d'un
+  certain Elo, elle doit couper la trajectoire quand elle le peut, passes adverses comprises.
+- Jeu d'origine : sur un ballon libre, le joueur actif est le plus proche du **point d'arrivée** (`FindNearest`), qui
+  y part après `FreeBallInteria` ; le receveur d'une passe attend au point d'arrivée. Personne ne coupe la trajectoire.
+- Mod (équipes IA, jeu en cours, ballon qui file vers son point d'arrivée, pas un tir) : trajectoire prédite (vitesse
+  constante jusqu'au point d'arrivée, hauteur d'un lob avec la gravité `10 x masse`), pas de 0,05 s. Pour chaque
+  joueur : premier point où il peut être avant le ballon (`FBSpeed` x Vitesse de l'équipe, portée
+  `fCanAttachBallDistance`, ballon sous `fHeight + ReceiveBrust`, 0,1 s de démarrage, réaction 0,15 s après la passe).
+  - passe adverse : notre meilleur joueur y va (il devient le joueur actif) s'il arrive 0,1 s avant tout adversaire ;
+  - notre passe : le receveur vient au-devant si la passe est lente (≤ 1000, passe courte = 800) ou si un adversaire
+    peut la couper, et s'il gagne au moins 0,25 s. Pas pour une passe dans la course (`ModMovement.IsMeetFB`).
+  - Les centres adverses près de notre but restent à `DefendCross`.
+- `Intercept_level` = chance que l'IA lise une passe (un tirage par passe) : 0 aux niveaux 1 à 5, 0,3 / 0,5 / 0,7 /
+  0,85 / 1 aux niveaux 6 à 10. En Classé : à partir d'environ 800 Elo (mélange avec le niveau 5), 0,3 à 1000 Elo.
+- Sans effet en ligne entre humains. Empreinte de `difficulty.scr` de la 3.1 gardée dans `extra` de
+  `server/game_files.json`.
+- Trace avec `DebugLog(1)` : `[mod] intercept <équipe> n<joueur> coupe|au-devant a <s> (adv <s>, arrivee <s>, ballon <v>)`.
+
 ## Déplacements sans ballon : démarquage, appels, une-deux, passe dans la course (`ModMovement`)
 Demande du 2026-11-11 (« passes en profondeur, se démarquer »). Choix de l'utilisateur : passe en profondeur **automatique
 sur S** (pas de nouvelle touche), pour **les deux équipes**, réglée **par le rôle**.

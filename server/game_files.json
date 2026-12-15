@@ -11,14 +11,15 @@
   "current": {
     "Data/supers.scr": "54157ff9",
     "Data/roles.scr": "a8aee877",
-    "Data/difficulty.scr": "75268287",
+    "Data/difficulty.scr": "6aa58f33",
     "Data/ai_params.scr": "9dc1844e",
     "Data/Animals_scr/AIFootballer.scr": "5a155c2b",
     "Data/Animals_scr/AIGoalkeeper.scr": "029004ce"
   },
   "extra": {
     "Data/difficulty.scr": [
-      "e6f9a4d0"
+      "e6f9a4d0",
+      "75268287"
     ],
     "Data/roles.scr": [
       "53c91a65"

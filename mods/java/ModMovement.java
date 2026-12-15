@@ -818,6 +818,12 @@ class ModMovement {
       return vDefault;
    }
 
+   // ModIntercept : cFB reçoit une passe dans la course (il doit rester dans sa course, pas venir au-devant du ballon)
+   static boolean IsMeetFB(AIFootBaller cFB) {
+      float fAge = Now() - m_fMeetTime;
+      return cFB != null && cFB == m_cMeetFB && fAge >= 0.0F && fAge < 3.0F;
+   }
+
    // AITeam : le porteur IA sert un coureur dans sa course (à la place de sa décision de passe habituelle)
    static boolean AIThroughPass(AITeam cTeam, AIFootBaller cHolder) {
       if (!IsEnabled() || cTeam.m_bUserControled || cHolder.IsGoalKeeper() || !cHolder.HasBall() || !AIMatch.IsMatchState(0)) {

@@ -6,13 +6,14 @@ class ModDifficulty {
    static final String[] _PARAMS = new String[]{
       "AttackInteria", "FreeBallInteria", "BallTakenInteria", "FeintChance", "FeintChance_AI", "SuperUpgradeTime",
       "PassChoiceCoef", "ValidPosDeviation", "ShotOpportunity", "MaxShotDeviation", "GKNoticeTime",
-      "AIShotDeviation", "AISpeedMul", "AIShotPowerMul", "Marking", "MarkDistance"
+      "AIShotDeviation", "AISpeedMul", "AIShotPowerMul", "Marking", "MarkDistance", "Intercept"
    };
    static final int _AI_SHOT_DEVIATION = 11;
    static final int _AI_SPEED_MUL = 12;
    static final int _AI_SHOT_POWER_MUL = 13;
    static final int _MARKING = 14;
    static final int _MARK_DISTANCE = 15;
+   static final int _INTERCEPT = 16;
    private static float[][] m_fValues = new float[_PARAMS.length][_MAX_LEVEL + 1];
    private static boolean[][] m_bDefined = new boolean[_PARAMS.length][_MAX_LEVEL + 1];
    private static boolean m_bLoaded = false;
@@ -212,6 +213,12 @@ class ModDifficulty {
    // force du marquage des équipes IA (0 = jeu d'origine, 1 = marquage serré), voir ModTactics
    static float GetMarking() {
       return GetLevel(_MARKING, 0.0F);
+   }
+
+   // chance (0..1) que l'IA lise une passe pour couper sa trajectoire ou venir au-devant du ballon (0 = jeu d'origine),
+   // voir ModIntercept
+   static float GetIntercept() {
+      return GetLevel(_INTERCEPT, 0.0F);
    }
 
    // distance entre le marqueur IA et son adversaire, côté but

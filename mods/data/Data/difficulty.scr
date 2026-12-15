@@ -20,6 +20,7 @@
 !AIShotPowerMul_level(i,f)
 !Marking_level(i,f)
 !MarkDistance_level(i,f)
+!Intercept_level(i,f)
 !AttackInteria_max(f)
 !FreeBallInteria_max(f)
 !BallTakenInteria_max(f)
@@ -105,6 +106,16 @@ MarkDistance_level(7, 180)
 MarkDistance_level(8, 150)
 MarkDistance_level(9, 130)
 MarkDistance_level(10, 110)
+
+// Interception des passes par l'IA (ModIntercept, voir notes/tactics.md) : chance (0..1) que l'IA lise une passe.
+// Passe adverse : un joueur va couper la trajectoire s'il y arrive avant l'adversaire. Notre passe lente (ou menacee) :
+// le receveur vient au-devant du ballon au lieu de l'attendre. Niveaux 1..5 : 0 (jeu d'origine).
+// En Classe, ca commence au-dessus de 800 Elo (melange avec le niveau 5) et vaut 0.3 a 1000 Elo.
+Intercept_level(6, 0.3)
+Intercept_level(7, 0.5)
+Intercept_level(8, 0.7)
+Intercept_level(9, 0.85)
+Intercept_level(10, 1.0)
 
 // Vitesse et puissance des tirs de l'IA : desactivees (1.0), la difficulte doit venir du comportement, pas des stats.
 // Pour les remettre : AISpeedMul_level(10, 1.15) / AIShotPowerMul_level(10, 1.15)
