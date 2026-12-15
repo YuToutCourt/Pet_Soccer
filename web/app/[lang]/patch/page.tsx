@@ -9,6 +9,7 @@ import { getLang } from "@/lib/lang";
 import { PatchV3, V3_META_DESC } from "./v3";
 import { PatchV31 } from "./v31";
 import { PatchV32 } from "./v32";
+import { PatchV33 } from "./v33";
 
 // Stats avant / après (mods/data/Data/team_stats.scr). Ordre : Force, Précision, Réflexe.
 type Stats = [number, number, number];
@@ -1142,7 +1143,10 @@ export default async function Page() {
   const t = T[lang];
   return (
     <div className="space-y-14">
-      <PatchV32 lang={lang} />
+      <PatchV33 lang={lang} />
+      <div className="border-t border-white/10 pt-10">
+        <PatchV32 lang={lang} />
+      </div>
       <div className="border-t border-white/10 pt-10">
         <PatchV31 lang={lang} />
       </div>

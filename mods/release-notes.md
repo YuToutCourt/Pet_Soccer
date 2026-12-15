@@ -1,29 +1,22 @@
 ## Pet Soccer Online
 
-### Nouveautés de la 3.2.1
+### Nouveautés de la 3.3
 
-- **Image plus fluide en ligne sur une connexion irrégulière (4G, Wi-Fi chargé).** Chez celui qui rejoint le salon,
-  l'image ne se fige plus et ne ralentit plus à chaque pic de lag : le jeu garde son avance d'affichage 30 s après un
-  pic au lieu de 2 à 3 s. En contrepartie, sur une telle connexion, le match s'affiche un peu plus tard (jusqu'à 0,2 s).
-  Sur une connexion stable, rien ne change. Joue en ligne avec la 3.1 et la 3.2.
+Détails sur la page **Patch** du site.
 
-### Nouveautés de la 3.2
-
-Une mise à jour courte. Détails sur la page **Patch** du site.
-
-- **L'IA coupe les passes.** À partir du niveau 6 (en Classé, vers 800 Elo), l'IA lit une partie des passes :
-  sur une passe adverse, le joueur qui arrive le premier sur la trajectoire va la couper ; sur ses propres passes
-  lentes ou menacées, le receveur vient au-devant du ballon au lieu de l'attendre. Plus le niveau est haut, plus
-  elle en lit (toutes au niveau 10). Environ 6 coupes par match en IA contre IA, dont 85 % réussies.
-- **Moins de ping en ligne sans liaison directe.** Quand deux joueurs ne peuvent pas se joindre en direct (4G/5G,
-  certaines box), le match passait toujours par le serveur, en France. Il peut maintenant passer par un relais à
-  Francfort, plus proche des joueurs d'Europe de l'Est : le jeu mesure le ping de chaque chemin et prend le plus
-  rapide, tout seul.
+- **Têtes moins fortes.** Dans la surface, une tête ne ratait presque jamais. Elle est maintenant 1,6 fois moins
+  précise qu'un tir au pied (plus de têtes à côté ou au-dessus), et le ballon met 25 % de temps en plus pour arriver :
+  le gardien a le temps de plonger. Pareil pour toi et pour l'IA.
+- **Requin et Dino : vue dégagée.** Les arbres et le décor qui passaient devant la caméra quand on dézoome sont
+  retirés, du côté de la caméra seulement.
+- **En ligne : plus de joueur fantôme.** Quitter puis rouvrir vite le menu en ligne comptait un joueur de plus pendant
+  30 s.
+- Rappel de la 3.2.1 : image plus fluide en ligne sur une connexion irrégulière (4G).
 
 ### À savoir
 
-- **La 3.2 joue en ligne avec la 3.1.** Le relais de Francfort ne sert que si les deux joueurs ont la 3.2. La mise à
-  jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ».
+- **La 3.3 joue en ligne avec la 3.2.** En ligne, c'est l'hôte qui calcule le match : ce sont ses têtes qui comptent
+  pour les deux joueurs. La mise à jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 

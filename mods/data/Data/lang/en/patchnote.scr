@@ -2,10 +2,9 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "What's new in 3.2.1")
-String("PatchLine1", "- Online: smoother picture (4G)")
-String("PatchLine2", "- AI: cuts passing lanes (level 6+)")
-String("PatchLine3", "- AI: meets slow passes")
-String("PatchLine4", "- Online: relay in Frankfurt")
-String("PatchLine5", "- Lower ping without a direct link")
-String("PatchLine6", "- Plays online with 3.1")
+String("PatchTitle", "What's new in 3.3")
+String("PatchLine1", "- Headers: less accurate, slower")
+String("PatchLine2", "- Keepers get more time on headers")
+String("PatchLine3", "- Shark, Dino: clearer camera view")
+String("PatchLine4", "- Online: no more ghost players")
+String("PatchLine5", "- Plays online with 3.2")
