@@ -10,6 +10,8 @@
     - ajoute les classes du mod à code.pak (en repartant de l'original) et refait l'index code_inf.pak ;
     - copie les fichiers de données du mod dans Data\ ;
     - écrit l'adresse du serveur dans Data\online.scr ;
+    - remet le jeu comme avant l'installation si elle échoue en cours de route (copie dans <jeu>\mod_restauration,
+      retirée à la fin) : un jeu à moitié mis à jour ne se lance pas ou plante ;
     - met le lanceur en place : <jeu>\mod_maj (update.ps1 et le mod.txt de cette version), <jeu>\Jouer.bat et le
       raccourci « Pet Soccer (mod) » sur le bureau. Lancé par eux, le jeu se met à jour tout seul (voir update.ps1).
   Les sauvegardes (*.dat) ne sont jamais touchées. Relancer l'installation met le mod à jour.
@@ -33,9 +35,62 @@ $Data      = Join-Path $Here 'data'
 $Enc       = [Text.Encoding]::GetEncoding(1252)   # les .scr du jeu sont en cp1252 + CRLF
 $LocalHost = '127.0.0.1'
 
+# Copie des fichiers que l'installation va changer, pour les remettre si elle échoue en cours de route
+$Restore = $null      # dossier de la copie (<jeu>\mod_restauration), une fois faite
+$RestoreList = @()    # chemins relatifs au dossier du jeu
+$RestoreAbsent = @()  # ceux qui n'existaient pas : retirés en cas d'échec
+
+function Save-BeforeInstall([string]$GameDir, [string[]]$Paths) {
+    $dir = Join-Path $GameDir 'mod_restauration'
+    if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }   # reste d'une installation coupée net (panne)
+    New-Item -ItemType Directory -Force $dir | Out-Null
+    $script:RestoreList = @($Paths | Where-Object { $_ } | Sort-Object -Unique)
+    $script:RestoreAbsent = @()
+    foreach ($rel in $script:RestoreList) {
+        $src = Join-Path $GameDir $rel
+        if (Test-Path -LiteralPath $src -PathType Leaf) {
+            $dst = Join-Path $dir $rel
+            New-Item -ItemType Directory -Force (Split-Path -Parent $dst) | Out-Null
+            Copy-Item -LiteralPath $src -Destination $dst -Force
+        } elseif (-not (Test-Path -LiteralPath $src)) {
+            $script:RestoreAbsent += $rel
+        }
+    }
+    $script:Restore = $dir
+}
+
+function Restore-BeforeInstall {
+    if (-not $script:Restore) { return }
+    $dir = $script:Restore
+    $script:Restore = $null   # une seule fois, même si la remise échoue à son tour
+    Write-Host 'Retour à la version d''avant...' -ForegroundColor Yellow
+    $failed = 0
+    foreach ($rel in $script:RestoreList) {
+        $target = Join-Path $GameDir $rel
+        try {
+            if ($script:RestoreAbsent -contains $rel) {
+                if (Test-Path -LiteralPath $target -PathType Leaf) { Remove-Item -LiteralPath $target -Force }
+            } else {
+                $saved = Join-Path $dir $rel
+                if (Test-Path -LiteralPath $saved) {
+                    New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
+                    Copy-Item -LiteralPath $saved -Destination $target -Force
+                }
+            }
+        } catch { $failed++ }
+    }
+    if ($failed -eq 0) {
+        Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host 'Le jeu est comme avant l''installation.'
+    } else {
+        Write-Host "$failed fichier(s) non remis : la copie reste dans « $dir »." -ForegroundColor Red
+    }
+}
+
 function Stop-Install([string]$Message) {
     Write-Host ''
     Write-Host "ERREUR : $Message" -ForegroundColor Red
+    Restore-BeforeInstall
     if (-not $Quiet) { Read-Host 'Appuie sur Entrée pour fermer' | Out-Null }
     exit 1
 }
@@ -270,6 +325,11 @@ if ($modInfo['code_pak_sha256'] -and $sha -ne $modInfo['code_pak_sha256']) {
     }
 }
 
+# Ce que la suite change dans le jeu, copié avant : remis si l'installation échoue en cours de route
+$touched = @('code.pak', 'code_inf.pak', 'lang.dat', 'Jouer.bat', 'mod_maj\update.ps1', 'mod_maj\mod.txt',
+             'mod_backup\fichiers_du_mod.txt') + $dataFiles + $known + @($known | ForEach-Object { "mod_backup\$_" })
+Save-BeforeInstall $GameDir $touched
+
 # code.pak : l'original + les classes du mod
 $pak = Join-Path $GameDir 'code.pak'
 Copy-Item (Join-Path $Backup 'code.pak') $pak -Force
@@ -360,6 +420,10 @@ if (Test-Path (Join-Path $Here 'update.ps1')) {
     }
     $launcher = $true
 }
+
+# installation finie : la copie d'avant ne sert plus
+Remove-Item $Restore -Recurse -Force -ErrorAction SilentlyContinue
+$Restore = $null
 
 Write-Host ''
 Write-Host "Mod installé (version $($modInfo['release']), version en ligne $($modInfo['version']), paquet du $($modInfo['date'])) : $($classFiles.Count) classes, $($dataFiles.Count) fichiers." -ForegroundColor Green
