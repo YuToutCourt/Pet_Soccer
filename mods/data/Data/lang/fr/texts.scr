@@ -492,6 +492,7 @@ String("MenuControlsKeySelect", "Joueurs 1-6")
 String("MenuControlsKeyboard", "Clavier")
 String("MenuControlsJoystick", "Manette ")
 
+String("MenuChampionshipsInfoTitle", "Tour éliminatoire") // titre du panneau, remplace par le tour en cours (MenuChampionships)
 String("MenuChampionshipsInfoTitle1", "Tour éliminatoire ")
 String("MenuChampionshipsInfoTitle2", " sur ") //Eliminations x sur 6
 //String("MenuChampionshipsInfoExplanation", "Les deux meilleures équipes de chaque groupe se qualifient pour les quarts de finale. Consultez les résultats de votre groupe après chaque match. Bonne chance !")
