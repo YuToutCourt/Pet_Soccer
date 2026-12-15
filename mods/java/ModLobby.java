@@ -112,6 +112,7 @@ class ModLobby {
    static int m_nTeammateLevel = 5; // niveau de l'IA des coéquipiers, le même pour tous les matchs en ligne
    static int m_nRankedHalf = 4; // minutes d'une mi-temps en partie classée
    static int m_nHalfBreak = 60; // secondes de pause à la mi-temps d'un match en ligne (0 : pas de limite)
+   static int m_nSetPieceWait = 10; // secondes pour tirer une touche, un corner ou un dégagement en ligne (0 : pas de limite)
    static float m_fGKNoticeTime = 0.1F; // retard des gardiens sur un tir en ligne (AIFootBaller.GoalKeeperNotice)
    static boolean m_bDirect = true; // liaison directe entre les deux jeux quand c'est possible
    static int m_nDebugDirect = -1; // NetDirect(0 ou 1) : remplace la ligne Direct de online.scr
@@ -306,6 +307,10 @@ class ModLobby {
             m_nHalfBreak = Math.max(0, Math.min(250, key.GetIParam(0)));
          }
 
+         if (key.Equals("SetPieceWait")) {
+            m_nSetPieceWait = Math.max(0, Math.min(60, key.GetIParam(0)));
+         }
+
          if (key.Equals("Direct")) {
             m_bDirect = key.GetIParam(0) != 0;
          }
@@ -329,6 +334,12 @@ class ModLobby {
    static int GetHalfBreak() {
       LoadConfig();
       return m_nHalfBreak;
+   }
+
+   // Secondes laissées au tireur d'une touche, d'un corner ou d'un dégagement en ligne, chez l'hôte (ModSetPiece)
+   static int GetSetPieceWait() {
+      LoadConfig();
+      return m_nSetPieceWait;
    }
 
    // Retard des deux gardiens sur un tir en ligne, en secondes, chez l'hôte qui simule (data\online.scr)

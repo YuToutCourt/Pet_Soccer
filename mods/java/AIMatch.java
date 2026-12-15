@@ -504,6 +504,7 @@ public class AIMatch extends Match {
    }
 
    void UpdateSpecialBall() {
+      ModSetPiece.Update(this); // [mod] en ligne : délai pour tirer une touche, un corner ou un dégagement
       if (this.m_bSpecialBallStarted) {
          if (!this.m_bGoneToSpecialBall && this.m_cSpecialFB == null && this.m_test_cLatestSpecialFB != null) {
             this.m_cSpecialFB = this.m_test_cLatestSpecialFB;
