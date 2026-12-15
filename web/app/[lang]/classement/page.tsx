@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { Crown } from "lucide-react";
 import { Empty, PageSkeleton, RankBadge, SoloRank, TeamLogo, TeamTag, WLBar } from "@/components/ui";
 import PlayerSearch from "@/components/PlayerSearch";
-import { fmtAgo, nowSec, rankName, RANKS, score, STREAK_MIN, tierOf, type Rank } from "@/lib/game";
+import { fmtAgo, nowSec, rankImg, rankName, RANKS, score, STREAK_MIN, tierOf, type Rank } from "@/lib/game";
 import { count, dict, href as langHref, type Lang, type PluralForms } from "@/lib/i18n";
 import { DESC, pageMeta } from "@/lib/seo";
 import { getLang } from "@/lib/lang";
@@ -193,7 +193,7 @@ function RankFilter({ lang, query, current, counts, solo }: { lang: Lang; query:
             style={on ? { borderColor: r.color } : undefined}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/img/ranks/${r.badge}`} alt="" width={22} height={22} className="rounded-full" />
+            <img src={rankImg(r.badge, lang)} alt="" width={22} height={22} className="rounded-full" />
             <span style={on ? { color: r.color } : undefined}>{rankName(r, lang)}</span>
             <span className="tabular text-ink-muted">{n}</span>
           </Link>
