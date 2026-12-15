@@ -3,6 +3,7 @@
 #   T_Logo_PinguSG.png (Pingu Saint-Germain) et T_Logo_Juvelephantus.png (Juvelephantus).
 # Réutilise l'anneau métal, le texte en arc et la couronne de make_rank_logos.py.
 # Usage : python mods/art/make_team_logos.py  ->  mods/data/Data/Menu/logos/
+#   (et en 512x512 dans mods/art/discord/<equipe>.png pour la Rich Presence Discord)
 import math
 import os
 
@@ -13,6 +14,7 @@ from make_rank_logos import (C, DX, DY, GOLD, OUT_DIR, R, R_BAND, R_DISC, R_META
                              draw_crown, lerp, paste_array, text_on_arc)
 
 INK = (20, 16, 12, 255)
+DISCORD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "discord")
 
 
 def ellipse(d, cx, cy, rx, ry, **kw):
@@ -51,6 +53,9 @@ def finish(img, name):
     glo = Image.new("RGBA", (W, W), (255, 255, 255, 0))
     glo.putalpha(Image.fromarray(gl.astype(np.uint8), "L"))
     img.alpha_composite(glo)
+    # Version 512x512 (dessin suréchantillonné, net) pour les Art Assets de Discord : clé = nom en minuscules
+    os.makedirs(DISCORD_DIR, exist_ok=True)
+    img.save(os.path.join(DISCORD_DIR, name.lower() + ".png"), optimize=True)
     out = img.resize((128, 128), Image.LANCZOS)
     out.save(os.path.join(OUT_DIR, "T_Logo_%s.png" % name))
     return out

@@ -29,3 +29,5 @@ mods/art/tda/selftest.py
 
 # images Discord en 1024 (refaites par mods/art/make_discord_*.py)
 mods/art/discord/
+
+*.dump
