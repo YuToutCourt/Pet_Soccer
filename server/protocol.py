@@ -34,6 +34,13 @@ PKT_SPEC_SNAP = 5  # copie de l'état du match pour les spectateurs : jeu de l'h
 PKT_PING = 6  # mesure du ping, invité -> hôte, par le serveur et en direct (ModNet). Relayé comme les paquets du match,
 #               mais ne prouve pas que le match se joue
 PKT_PONG = 7  # le PKT_PING renvoyé par l'hôte, par où il est venu
+PKT_RELAY = 8  # jeu <-> relais d'appoint (relay.py), jamais au serveur de salons : clé du salon (int), numéro du match
+#                (int), rôle (octet : 1 hôte, 2 invité), drapeaux (octet). Le relais répond par le même paquet, avec
+#                RELAY_PEER dans les drapeaux quand l'autre jeu du match s'est aussi présenté.
+RELAY_SIZE = 15
+RELAY_HOST = 1
+RELAY_GUEST = 2
+RELAY_PEER = 1
 
 # Jeu -> serveur. Tous commencent par : identifiant du jeu (int), numéro du paquet (int), secret de session (int non
 # signé, donné par PKT_INFO) ; sauf PKT_HELLO, où le secret vient après la version du dialogue (elle reste au même
