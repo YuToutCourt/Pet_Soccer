@@ -36,6 +36,7 @@ class ModLobby {
    static final int _PKT_CREATE = 17;
    static final int _PKT_JOIN = 18;
    static final int _PKT_LEAVE = 19;
+   static final int _LEAVE_QUIT = 1; // octet de PKT_LEAVE : on ferme le menu en ligne
    static final int _PKT_STATE = 20;
    static final int _PKT_QUEUE = 21; // partie rapide : file d'attente
    static final int _PKT_MATCH = 22; // où en est mon match classé
@@ -656,7 +657,11 @@ class ModLobby {
             FlushReport();
 
             for (int i = 0; i < 2; i++) {
-               Send(Begin(_PKT_LEAVE));
+               // _LEAVE_QUIT : le serveur nous oublie tout de suite, sinon on resterait compté en ligne 30 s
+               // (revenir vite dans le menu en ligne ajoutait un joueur fantôme : nouvel identifiant à chaque Open)
+               ByteBuffer b = Begin(_PKT_LEAVE);
+               b.put((byte)_LEAVE_QUIT);
+               Send(b);
             }
          } catch (Throwable e) {
          }

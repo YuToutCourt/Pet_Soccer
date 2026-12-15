@@ -336,6 +336,11 @@ class Server:
         elif ptype == P.PKT_JOIN:
             join_error = lobby.join(session, P.read_join(data), now)
         elif ptype == P.PKT_LEAVE:
+            if data[P.LOBBY_HEAD_SIZE] == P.LEAVE_QUIT:
+                # menu en ligne fermé : le jeu ne parlera plus avec cet identifiant (il en tire un neuf en revenant).
+                # Sans ça, chaque aller-retour rapide laissait un joueur fantôme compté en ligne pendant --timeout s.
+                lobby.drop(session, "menu en ligne fermé")
+                return  # le jeu a fermé sa socket : pas de réponse
             lobby.leave(session)
         elif ptype == P.PKT_SPECTATE:
             join_error = lobby.spectate(session, *P.read_spectate(data))

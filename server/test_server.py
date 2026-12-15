@@ -278,6 +278,16 @@ def test_timeout(port):
     check("hôte silencieux oublié : le salon ferme", info["code"] == "")
     check("l'hôte oublié doit se présenter de nouveau", a.ask(P.PKT_STATE, b"")["status"] == P.STATUS_UNKNOWN)
 
+    # quitter le menu en ligne puis revenir vite (nouvel identifiant) ne doit pas compter un joueur de plus
+    c = Game(port, 13, "Carol")
+    before = c.hello()["online"]
+    c.seq += 1
+    c.sock.sendto(P.make_lobby(P.PKT_LEAVE, c.client_id, c.seq, bytes([P.LEAVE_QUIT]), c.secret), c.server)
+    time.sleep(0.2)
+    after = Game(port, 14, "Carol").hello()["online"]
+    check("menu en ligne fermé puis rouvert : pas de joueur fantôme (%d puis %d en ligne)" % (before, after), after == before)
+    check("le jeu fermé est oublié", c.ask(P.PKT_STATE, b"")["status"] == P.STATUS_UNKNOWN)
+
 
 def test_stale(port):
     a, b, c = Game(port, 31, "Alice"), Game(port, 32, "Bob"), Game(port, 33, "Bob revenu")

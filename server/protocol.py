@@ -51,7 +51,11 @@ PKT_HELLO = 16  # + version du dialogue (short), secret de session (int, 0 si le
 #                 a changé (box, 4G) doit donner son secret : il en reçoit un nouveau, à sa nouvelle adresse.
 PKT_CREATE = 17  # crée un salon
 PKT_JOIN = 18  # + code du salon (chaîne)
-PKT_LEAVE = 19  # quitte le salon ou la file d'attente
+PKT_LEAVE = 19  # quitte le salon ou la file d'attente ; + octet LEAVE_QUIT (3.2.2) : le jeu ferme le menu en ligne, le
+#                 serveur l'oublie tout de suite (sinon il resterait compté en ligne jusqu'à --timeout). Les jeux
+#                 d'avant complètent par des zéros (LEAVE_STAY) ; les serveurs d'avant ignorent l'octet.
+LEAVE_STAY = 0
+LEAVE_QUIT = 1
 PKT_STATE = 20  # + ce que le joueur montre à l'autre (équipe, prêt, tactique...), recopié tel quel ; le serveur en
 #                 garde une copie lue (read_state) : équipes et tactiques du match enregistré
 PKT_QUEUE = 21  # partie rapide : entre dans la file d'attente (répété tant que le joueur attend)
