@@ -146,6 +146,16 @@
   Contrôle ORIGINE contre ORIGINE (18 + 18 matchs) : 4,89 buts par match des deux côtés, passes et récupérations
   identiques : le jeu normal ne change pas. Pas encore validé en jeu par l'utilisateur.
 
+## Têtes moins fortes (`HeadShotDeviation` / `HeadShotTime` dans `roles.scr`, 2026-12-15)
+- Demande (todo.md) : les têtes sont trop fortes, trop faciles à marquer dans la surface. L'utilisateur revient sur
+  son choix du 2026-12-14 et accepte maintenant d'affaiblir la tête (pour l'humain comme pour l'IA).
+- Jeu d'origine : un tir de la tête prend la même visée qu'un tir au pied (`Strategy.GetShotDescription`), dont la
+  dispersion est proportionnelle à la distance au but : dans la surface, elle est presque nulle. Le vol (lob,
+  `Ball.KickToLob`) est court, et le gardien (`GoalKeeperNotice`) calcule son temps d'après la vitesse du tir.
+- Mod : `HeadShotDeviation` multiplie la dispersion d'une tête (largeur et hauteur, donc plus de têtes à côté ou
+  au-dessus), `HeadShotTime` allonge la durée du vol vers le même point (le gardien a plus de temps). `1` et `1`
+  reviennent au jeu d'origine. Fichier de règles : `game_files.json` change, serveur à mettre à jour avec les jeux.
+
 ## Interception des passes par l'IA (`ModIntercept`, `Intercept_level` dans `difficulty.scr`, 2026-12-14)
 - Demande : sur certaines passes lentes, l'IA restait immobile au lieu d'aller chercher le ballon ; à partir d'un
   certain Elo, elle doit couper la trajectoire quand elle le peut, passes adverses comprises.

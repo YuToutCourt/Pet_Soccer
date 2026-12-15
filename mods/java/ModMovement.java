@@ -35,6 +35,8 @@ class ModMovement {
    private static int m_nMaxRunners = 1;
    private static float m_fHeadCooldown = 0.0F; // délai minimal entre deux têtes, tous joueurs confondus (secondes)
    private static float m_fLastHead = -100.0F;
+   private static float m_fHeadShotDeviation = 1.0F; // dispersion d'un tir de la tête x ce facteur (1 = comme au pied)
+   private static float m_fHeadShotTime = 1.0F; // durée de vol d'un tir de la tête x ce facteur (> 1 = plus lent)
    private static float m_fChestDelay = 0.3F; // l'IA garde le ballon après un contrôle de la poitrine (secondes)
    private static AIMatch m_cHeadMatch = null;
    private static float m_fChestChainWindow = 1.0F; // une frappe moins de ce temps après le contrôle = jeu en une touche
@@ -114,6 +116,10 @@ class ModMovement {
             m_fRunDepth = key.GetFParam(0);
          } else if (key.Equals("HeadCooldown")) {
             m_fHeadCooldown = key.GetFParam(0);
+         } else if (key.Equals("HeadShotDeviation")) {
+            m_fHeadShotDeviation = key.GetFParam(0);
+         } else if (key.Equals("HeadShotTime")) {
+            m_fHeadShotTime = key.GetFParam(0);
          } else if (key.Equals("ChestDelay")) {
             m_fChestDelay = key.GetFParam(0);
          } else if (key.Equals("ChestChainWindow")) {
@@ -170,6 +176,17 @@ class ModMovement {
 
       float fSince = Now() - m_fLastHead;
       return fSince >= 0.0F && fSince < m_fHeadCooldown;
+   }
+
+   // [mod] tir de la tête : plus imprécis (Strategy.GetShotDescription) et plus lent (Ball.KickToLob) qu'au pied
+   static float HeadShotDeviation() {
+      Load();
+      return m_fHeadShotDeviation;
+   }
+
+   static float HeadShotTime() {
+      Load();
+      return m_fHeadShotTime > 0.1F ? m_fHeadShotTime : 1.0F;
    }
 
    static float ChestDelay() {

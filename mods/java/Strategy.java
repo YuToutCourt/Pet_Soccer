@@ -1053,6 +1053,12 @@ public class Strategy {
       }
 
       fDevX = GameObject.RandomFloat(GameField.m_fGateWidth * fAccuracyCoeff * fMaxShotDeviation * fDevMulX);
+      if (cFBaller.m_bHeadShot) {
+         // [mod] tête : dispersion x HeadShotDeviation (roles.scr), en largeur comme en hauteur
+         float fHeadDev = ModMovement.HeadShotDeviation();
+         fDevX *= fHeadDev;
+         cShot.m_vDest.fY += fDevY * (fHeadDev - 1.0F);
+      }
       float fXMove = 0.0F;
       Vector vGateDist = new Vector(vGatePos);
       vGateDist.Sub(cShot.m_vStartPos);

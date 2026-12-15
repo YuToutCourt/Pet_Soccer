@@ -886,6 +886,17 @@ public class Ball extends FieldObject {
                fPower = fDistance / fShotTime;
                fPowerUp = fTargetHeight / fShotTime + fGravity * fShotTime / 2.0F;
             }
+
+            // [mod] tête : vol plus long (HeadShotTime, roles.scr), même point d'arrivée ; le gardien a plus de temps
+            // (GoalKeeperNotice lit la vitesse du tir)
+            float fHeadTime = bHeadShot ? ModMovement.HeadShotTime() : 1.0F;
+            if (fHeadTime != 1.0F) {
+               float fGravity = 10.0F * this.GetMass();
+               float fTargetHeight = fSh / fMulCoef;
+               fShotTime *= fHeadTime;
+               fPower = fDistance / fShotTime;
+               fPowerUp = fTargetHeight / fShotTime + fGravity * fShotTime / 2.0F;
+            }
          } else {
             GameObject.CrashLog("ERROR:  KickToLob: cShot == null");
          }

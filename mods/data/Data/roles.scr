@@ -53,6 +53,8 @@
 !RunPassWindow(f)        // pendant ce temps apres le depart de l'appel, le coureur compte comme en jeu
 !RunCooldown(f)          // repos d'un joueur entre deux appels (secondes)
 !HeadCooldown(f)         // delai minimal entre deux tetes, tous joueurs confondus, IA et humain (secondes, 0 = aucun)
+!HeadShotDeviation(f)    // dispersion d un tir de la tete x ce facteur, en largeur et en hauteur (1 = comme au pied)
+!HeadShotTime(f)         // duree de vol d un tir de la tete x ce facteur (plus de 1 = plus lent, le gardien a plus de temps)
 !ChestDelay(f)           // l IA garde le ballon apres un controle de la poitrine si la passe recue etait une tete ou un jeu en une touche depuis la poitrine (secondes, 0 = jeu d origine)
 !ChestChainWindow(f)     // une frappe moins de ce temps apres un controle de la poitrine compte comme un jeu en une touche (secondes)
 !MaxRunners(i)           // appels en profondeur simultanes par equipe
@@ -308,6 +310,8 @@ RunDepth(0.14)
 RunPassWindow(1.0)
 RunCooldown(3.0)
 HeadCooldown(0)
+HeadShotDeviation(1.6)
+HeadShotTime(1.25)
 ChestDelay(0.3)
 ChestChainWindow(1.0)
 MaxRunners(1)
