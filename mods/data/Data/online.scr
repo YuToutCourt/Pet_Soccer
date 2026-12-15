@@ -6,6 +6,7 @@
 !RankedHalf(i)
 !HalfBreak(i)
 !Direct(i)
+!Relay(s,i)
 !GKNoticeTime(f)
 
 // adresse (nom ou IP) et port UDP du serveur de salons (server\server.py)
@@ -23,6 +24,10 @@ HalfBreak(60)
 
 // liaison directe entre les deux jeux quand c'est possible (1), ou tout par le serveur (0)
 Direct(1)
+
+// relais d'appoint (server\relay.py), 4 au plus : quand la liaison directe ne se fait pas (CGNAT, 4G/5G), le match
+// peut passer par l'un d'eux au lieu du serveur, si son ping est meilleur. Celui-ci est a Francfort.
+Relay("130.61.243.8", 7777)
 
 // retard des deux gardiens sur un tir, en secondes (0 = reflexe parfait), au lieu de celui du niveau TeammateLevel.
 // C'est le reglage de l'hote qui compte (il simule le match).

@@ -114,6 +114,14 @@ class ModLobby {
    static int m_nHalfBreak = 60; // secondes de pause à la mi-temps d'un match en ligne (0 : pas de limite)
    static float m_fGKNoticeTime = 0.1F; // retard des gardiens sur un tir en ligne (AIFootBaller.GoalKeeperNotice)
    static boolean m_bDirect = true; // liaison directe entre les deux jeux quand c'est possible
+   // [mod] relais d'appoint (server\relay.py), lignes Relay de online.scr : un match dont la liaison directe ne se fait
+   // pas peut passer par l'un d'eux au lieu du relais du serveur de salons, si son ping est meilleur (ModNet)
+   static final int _MAX_RELAYS = 4;
+   static String[] m_tRelayHost = new String[_MAX_RELAYS];
+   static int[] m_tRelayPort = new int[_MAX_RELAYS];
+   static int m_nRelayLines = 0;
+   static SocketAddress[] m_tRelay = new SocketAddress[_MAX_RELAYS]; // adresses trouvées à l'ouverture de la liaison
+   static int m_nRelays = 0;
    static int m_nDebugDirect = -1; // NetDirect(0 ou 1) : remplace la ligne Direct de online.scr
    static boolean m_bConfigLoaded = false;
    static String m_sDebugHost = null; // NetServer("ip", port)
@@ -308,6 +316,12 @@ class ModLobby {
 
          if (key.Equals("Direct")) {
             m_bDirect = key.GetIParam(0) != 0;
+         }
+
+         if (key.Equals("Relay") && m_nRelayLines < _MAX_RELAYS) {
+            m_tRelayHost[m_nRelayLines] = key.GetSParam(0);
+            m_tRelayPort[m_nRelayLines] = key.GetIParam(1);
+            m_nRelayLines++;
          }
 
          if (key.Equals("GKNoticeTime")) {
@@ -522,6 +536,8 @@ class ModLobby {
          return;
       }
 
+      FindRelays();
+
       m_nClientId = (int)((System.currentTimeMillis() ^ (long)(Math.random() * 2.147483647E9)) & 0x7FFFFFFFL);
       if (m_nClientId == 0) {
          m_nClientId = 1;
@@ -597,6 +613,32 @@ class ModLobby {
    // La liaison directe est permise ici (online.scr, debugconf.scr) et le serveur a donné de quoi la tenter
    static boolean CanLink() {
       return m_bDirect && m_sRoom != null && m_nLinkKey != 0;
+   }
+
+   // [mod] Les relais d'appoint servent à ce match : il y en a, et le serveur a donné la clé du salon, que les deux
+   // jeux présentent au relais. Pas de clé quand le serveur ne donne pas de liaison directe (joueur sur sa machine ou
+   // son réseau local, --no-direct) : le relais du serveur suffit alors. Indépendant de Direct(0).
+   static boolean CanRelay() {
+      return m_nRelays > 0 && m_sRoom != null && m_nLinkKey != 0;
+   }
+
+   // [mod] Adresses des relais d'appoint (lignes Relay de online.scr), cherchées une fois à l'ouverture de la liaison
+   static void FindRelays() {
+      m_nRelays = 0;
+
+      for (int i = 0; i < m_nRelayLines; i++) {
+         try {
+            InetSocketAddress cAddr = new InetSocketAddress(m_tRelayHost[i], m_tRelayPort[i]);
+            if (cAddr.isUnresolved()) {
+               Log("relais d'appoint introuvable : " + m_tRelayHost[i]);
+            } else if (!cAddr.equals(m_cServer)) {
+               m_tRelay[m_nRelays++] = cAddr;
+               Log("relais d'appoint : " + cAddr);
+            }
+         } catch (Throwable e) {
+            Log("relais d'appoint " + m_tRelayHost[i] + " : " + e);
+         }
+      }
    }
 
    // MenuMain.Show : retour au menu principal, on quitte le salon et le serveur

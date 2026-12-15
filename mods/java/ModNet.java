@@ -44,6 +44,11 @@ class ModNet {
    // le paquet tel quel en _PKT_PONG, par où il est venu. Un jeu ou un serveur plus ancien les ignore.
    static final int _PKT_PING = 6;
    static final int _PKT_PONG = 7;
+   // [mod] Présentation à un relais d'appoint (server\relay.py), jamais au serveur de salons : clé du salon (int),
+   // numéro du match (int), rôle (octet : 1 hôte, 2 invité), drapeaux (octet). Le relais répond par le même paquet,
+   // drapeau 1 quand l'autre jeu s'y est aussi présenté, puis recopie les paquets du match de l'un à l'autre.
+   static final int _PKT_RELAY = 8;
+   static final int _RELAY_SIZE = 15;
    static final long _SPEC_WINDOW_MS = 500L; // événements redits aux spectateurs pendant ce temps
    static final long _SPEC_RESYNC_MS = 1500L; // état durable redit pendant ce temps après une arrivée
    static final long _SPEC_END_MS = 3000L; // spectateur : retour à l'écran « en ligne » après ce temps sans hôte
@@ -98,12 +103,17 @@ class ModNet {
    static final float _DELAY_MARGIN = 0.012F;
    static final float _JITTER_FADE = 0.995F; // par état reçu : un pic de gigue s'oublie en ~5 s à 30 états/s
    static final long _SNAP_SOON_MS = 10L; // hôte : après une touche de l'invité, l'état suivant part sans attendre
-   // Ping de l'invité, mesuré par chemin (0 : relais du serveur, 1 : direct) avec _PKT_PING / _PKT_PONG
+   // Chemins des paquets du match : relais du serveur de salons, direct, puis les relais d'appoint (ModLobby.m_tRelay)
+   static final int _PATH_SERVER = 0;
+   static final int _PATH_DIRECT = 1;
+   static final int _PATH_RELAY = 2; // + numéro du relais d'appoint
+   static final int _PATHS = _PATH_RELAY + ModLobby._MAX_RELAYS;
+   // Ping de l'invité, mesuré par chemin (_PATH_*) avec _PKT_PING / _PKT_PONG
    static final long _PING_MS = 1000L;
    static final long _PING_FRESH_MS = 4000L; // une mesure plus vieille ne compte plus
    static final int _PING_MIN_COUNT = 3; // mesures avant de comparer les deux chemins
-   static final int _PING_RELAY_BETTER = 15; // le relais doit battre le direct de tant de ms pour qu'on le prenne
-   static final int _PING_DIRECT_BACK = 5; // ... et le direct le rebattre de tant pour y revenir
+   static final int _PING_RELAY_BETTER = 15; // un relais doit battre le chemin en cours de tant de ms pour qu'on le prenne
+   static final int _PING_DIRECT_BACK = 5; // ... et le direct le battre de tant pour y revenir
    static final int _SNAP_RING = 32;
    static final int _CAM_NONE = -1; // cible de la caméra : rien, un joueur (son index), le ballon, le viseur
    static final int _CAM_BALL = 100;
@@ -181,8 +191,17 @@ class ModNet {
    static long m_lNextPunch = 0L;
    static long m_lPunchStart = 0L;
    static long m_lDirectHold = 0L; // pas de liaison directe avant cette heure
-   static long m_lDirectSince = 0L;
    static boolean m_bOnDirect = false; // les paquets du match passent en direct
+   static int m_nPath = _PATH_SERVER; // [mod] chemin des paquets du match (_PATH_*)
+   static long m_lPathSince = 0L;
+
+   // --- [mod] relais d'appoint (RelayFrame) : chaque jeu s'y présente, l'invité y passe si son ping est meilleur ---
+   static ByteBuffer m_cRelayOut = ByteBuffer.allocate(32);
+   static long[] m_tRelaySeen = new long[ModLobby._MAX_RELAYS]; // dernière réponse du relais
+   static long[] m_tRelayPeer = new long[ModLobby._MAX_RELAYS]; // ... où l'autre jeu s'y était aussi présenté
+   static long[] m_tRelayHold = new long[ModLobby._MAX_RELAYS]; // pas de passage par ce relais avant cette heure
+   static boolean[] m_tRelayLogged = new boolean[ModLobby._MAX_RELAYS];
+   static long m_lNextRelay = 0L;
 
    // --- pause de mi-temps en ligne : le match reprend quand les deux joueurs ont cliqué « continuer », ou à la fin
    // du temps (HalfBreak de online.scr) ---
@@ -243,10 +262,9 @@ class ModNet {
    static int m_nJitterSnap = 0; // états déjà mesurés
    static float m_fDelayLocal = -1.0F; // heure du module à la frame précédente
    static long m_lNextPing = 0L;
-   static int[] m_tPing = new int[2]; // ping moyen par chemin, en ms
-   static int[] m_tPingCount = new int[2];
-   static long[] m_tPingAt = new long[2];
-   static boolean m_bRelayFaster = false; // le relais a un meilleur ping que le direct : on y reste
+   static int[] m_tPing = new int[_PATHS]; // ping moyen par chemin, en ms
+   static int[] m_tPingCount = new int[_PATHS];
+   static long[] m_tPingAt = new long[_PATHS];
    static ByteBuffer m_cPing = ByteBuffer.allocate(32);
    static boolean m_bPuppets = false; // les objets du match ont été figés
    static int m_nShownScoreLeft = -1;
@@ -424,6 +442,9 @@ class ModNet {
       m_lLastRecv = 0L;
       m_nHalfSeconds = nHalfSeconds;
       DirectReset();
+      RelayReset();
+      m_nPath = _PATH_SERVER;
+      m_lPathSince = 0L;
       m_lPunchStart = 0L;
       m_lDirectHold = 0L;
       m_lHalfEnd = 0L;
@@ -541,16 +562,15 @@ class ModNet {
             }
 
             Log("stat : recus " + m_nStatIn + ", envoyes " + m_nStatOut + ", evenements " + m_nStatEvents + " en 5 s, pair " + m_cPeer
-               + (m_nRole != _ROLE_NONE && bLobby ? (m_bOnDirect ? " (direct)" : " (relais)") : "") + sMatch);
+               + (m_nRole != _ROLE_NONE && bLobby ? " (" + PathName(m_nPath) + ")" : "") + sMatch);
          }
 
          // Ping, même hors du mode debug (toutes les 10 s) : un joueur qui se plaint du lag a de quoi montrer
          if (++m_nPingLogTick >= 2 && !m_bLeft && m_nRole != _ROLE_NONE && !m_bSpectator && MatchReady()) {
             m_nPingLogTick = 0;
-            String sPath = bLobby ? (m_bOnDirect ? "direct" : "relais") : "sans serveur";
+            String sPath = bLobby ? PathName(m_nPath) : "sans serveur";
             if (m_nRole == _ROLE_CLIENT) {
-               Log("ping : " + sPath + ", relais " + (m_tPingCount[0] > 0 ? m_tPing[0] + " ms" : "?") + ", direct " + (m_tPingCount[1] > 0 ? m_tPing[1] + " ms" : "?")
-                  + ", affichage " + (int)(m_fDelay * 1000.0F + 0.5F) + " ms (gigue " + (int)(m_fJitter * 1000.0F + 0.5F) + " ms)");
+               Log("ping : " + sPath + PathPings() + ", affichage " + (int)(m_fDelay * 1000.0F + 0.5F) + " ms (gigue " + (int)(m_fJitter * 1000.0F + 0.5F) + " ms)");
             } else {
                Log("ping : " + sPath + ", " + ShownPing(lNow) + " ms d'apres l'invite");
             }
@@ -602,7 +622,19 @@ class ModNet {
          int nType = m_cIn.get();
          m_nStatIn++;
          // Dans un salon, seuls le serveur et l'autre joueur (liaison directe) sont écoutés
-         if (ModLobby.IsOpen() && !cFrom.equals(ModLobby.m_cServer)) {
+         int nRelay = ModLobby.IsOpen() ? RelayIndex(cFrom) : -1;
+         if (nRelay >= 0) {
+            // [mod] relais d'appoint : ses réponses, et les paquets du match de l'autre jeu qu'il recopie (il ne
+            // recopie que ceux d'un jeu présenté avec la clé du salon)
+            if (nType == _PKT_RELAY) {
+               ReadRelay(nRelay, lNow);
+               continue;
+            }
+
+            if (nType >= ModLobby._PKT_FIRST || m_nRole == _ROLE_NONE || m_bSpectator || !ModLobby.CanRelay()) {
+               continue;
+            }
+         } else if (ModLobby.IsOpen() && !cFrom.equals(ModLobby.m_cServer)) {
             // debugconf.scr, NetDirect(2) : le chemin direct casse 20 s après le début du match (test du retour au relais)
             if (ModLobby.m_nDebugDirect == 2 && m_lPunchStart != 0L && lNow - m_lPunchStart > 20000L) {
                continue;
@@ -621,7 +653,7 @@ class ModNet {
             if (!cFrom.equals(m_cDirect) && (m_nSession == 0 || m_cIn.remaining() < 4 || m_cIn.getInt(m_cIn.position()) != m_nSession)) {
                continue;
             }
-         } else if (nType == _PKT_PUNCH) {
+         } else if (nType == _PKT_PUNCH || nType == _PKT_RELAY) {
             continue;
          }
 
@@ -670,7 +702,11 @@ class ModNet {
       m_lDirectAck = 0L;
       m_lNextPunch = 0L;
       m_bOnDirect = false;
-      m_tPingCount[1] = 0; // le ping du direct est à refaire
+      if (m_nPath == _PATH_DIRECT) {
+         m_nPath = _PATH_SERVER;
+      }
+
+      m_tPingCount[_PATH_DIRECT] = 0; // le ping du direct est à refaire
    }
 
    static boolean DirectUp(long lNow) {
@@ -725,6 +761,12 @@ class ModNet {
 
    // Chaque frame d'un match de salon : envoie les sondes, et choisit chez le client le chemin des paquets du match
    static void PunchFrame(long lNow) {
+      if (m_lPunchStart == 0L) {
+         m_lPunchStart = lNow;
+      }
+
+      RelayFrame(lNow);
+      boolean bUp = false;
       if (!ModLobby.CanLink()) {
          // refusée dans online.scr, ou le serveur n'a pas d'adresse à donner (autre joueur parti, chemins différents)
          if (m_cDirect != null || m_bOnDirect) {
@@ -734,19 +776,19 @@ class ModNet {
 
             DirectReset();
          }
+      } else {
+         bUp = DirectUp(lNow);
+         PunchSend(lNow, bUp);
+      }
 
-         if (m_nRole == _ROLE_CLIENT) {
-            m_cPeer = ModLobby.m_cServer;
-         }
-
+      if (m_nRole != _ROLE_CLIENT || m_bSpectator) {
          return;
       }
 
-      boolean bUp = DirectUp(lNow);
-      if (m_lPunchStart == 0L) {
-         m_lPunchStart = lNow;
-      }
+      ChoosePath(lNow, bUp);
+   }
 
+   static void PunchSend(long lNow, boolean bUp) {
       if (lNow >= m_lNextPunch) {
          m_lNextPunch = lNow + (bUp ? _PUNCH_SLOW_MS : (lNow - m_lPunchStart < _PUNCH_GIVE_UP_MS ? _PUNCH_FAST_MS : 2L * _PUNCH_SLOW_MS));
          boolean bSeen = m_cDirect != null && lNow - m_lDirectSeen < _DIRECT_FRESH_MS;
@@ -767,30 +809,190 @@ class ModNet {
             }
          }
       }
+   }
 
-      if (m_nRole != _ROLE_CLIENT) {
+   // Client, chaque frame d'un match de salon : par quel chemin envoyer ses touches. L'hôte répond par où elles
+   // arrivent. Le direct d'abord dès que les sondes passent ; ensuite le chemin au meilleur ping, avec un écart pour
+   // ne pas changer sans arrêt (le relais du serveur gagne parfois entre opérateurs mal reliés, un relais d'appoint
+   // proche des deux joueurs quand le direct ne se fait pas). Le relais du serveur reste le secours.
+   static void ChoosePath(long lNow, boolean bDirectUp) {
+      // sans état de l'hôte depuis un moment par le direct ou un relais d'appoint : retour au relais du serveur
+      if (m_nPath != _PATH_SERVER && m_lLastRecv != 0L && lNow - m_lLastRecv > _DIRECT_STALL_MS && lNow - m_lPathSince > _DIRECT_STALL_MS) {
+         if (m_nPath == _PATH_DIRECT) {
+            m_lDirectHold = lNow + _DIRECT_HOLD_MS;
+            bDirectUp = false;
+         } else {
+            m_tRelayHold[m_nPath - _PATH_RELAY] = lNow + _DIRECT_HOLD_MS;
+         }
+
+         Log(PathName(m_nPath) + " : muet depuis " + (lNow - m_lLastRecv) + " ms");
+         SetPath(_PATH_SERVER, lNow);
+      }
+
+      int nPath = PathUsable(m_nPath, bDirectUp, lNow) ? m_nPath : _PATH_SERVER;
+      if (nPath == _PATH_SERVER && bDirectUp && !PingFresh(_PATH_DIRECT, lNow)) {
+         nPath = _PATH_DIRECT; // le direct sans attendre la mesure de son ping
+      }
+
+      if (PingFresh(nPath, lNow)) {
+         int nBest = nPath;
+
+         for (int p = 0; p < _PATHS; p++) {
+            if (p != nPath && PingFresh(p, lNow) && PathUsable(p, bDirectUp, lNow)
+               && m_tPing[p] + (p == _PATH_DIRECT ? _PING_DIRECT_BACK : _PING_RELAY_BETTER) < m_tPing[nPath]
+               && (nBest == nPath || m_tPing[p] < m_tPing[nBest])) {
+               nBest = p;
+            }
+         }
+
+         if (nBest != nPath) {
+            Log("ping :" + PathPings().substring(1) + " : " + PathName(nBest) + " est plus rapide que " + PathName(nPath));
+            nPath = nBest;
+         }
+      }
+
+      SetPath(nPath, lNow);
+      m_cPeer = PathAddr(m_nPath);
+   }
+
+   static boolean PathUsable(int nPath, boolean bDirectUp, long lNow) {
+      if (nPath == _PATH_SERVER) {
+         return true;
+      }
+
+      if (nPath == _PATH_DIRECT) {
+         return bDirectUp && m_cDirect != null;
+      }
+
+      int i = nPath - _PATH_RELAY;
+      return i < ModLobby.m_nRelays && ModLobby.CanRelay() && RelayAlive(i, lNow) && lNow >= m_tRelayHold[i];
+   }
+
+   static SocketAddress PathAddr(int nPath) {
+      if (nPath == _PATH_DIRECT && m_cDirect != null) {
+         return m_cDirect;
+      }
+
+      if (nPath >= _PATH_RELAY && nPath - _PATH_RELAY < ModLobby.m_nRelays) {
+         return ModLobby.m_tRelay[nPath - _PATH_RELAY];
+      }
+
+      return ModLobby.m_cServer;
+   }
+
+   static String PathName(int nPath) {
+      return nPath == _PATH_SERVER ? "relais" : nPath == _PATH_DIRECT ? "direct" : "relais " + nPath; // relais d'appoint : 2, 3...
+   }
+
+   // Pings mesurés de chaque chemin, pour le journal : « , relais 120 ms, direct ?, relais 2 34 ms »
+   static String PathPings() {
+      String s = "";
+
+      for (int p = 0; p < _PATH_RELAY + ModLobby.m_nRelays; p++) {
+         s = s + ", " + PathName(p) + " " + (m_tPingCount[p] > 0 ? m_tPing[p] + " ms" : "?");
+      }
+
+      return s;
+   }
+
+   // Chemin des paquets du match : celui que l'invité choisit, ou chez l'hôte celui par où ses touches arrivent
+   static void SetPath(int nPath, long lNow) {
+      if (nPath == m_nPath) {
          return;
       }
 
-      // Client : en direct tant que les sondes passent et que les états de l'hôte arrivent, sinon par le serveur
-      if (m_bOnDirect && bUp && m_lLastRecv != 0L && lNow - m_lLastRecv > _DIRECT_STALL_MS && lNow - m_lDirectSince > _DIRECT_STALL_MS) {
-         m_lDirectHold = lNow + _DIRECT_HOLD_MS;
-         bUp = false;
-         Log("liaison directe muette depuis " + (lNow - m_lLastRecv) + " ms");
+      m_nPath = nPath;
+      m_bOnDirect = nPath == _PATH_DIRECT;
+      m_lPathSince = lNow;
+      Log(nPath == _PATH_SERVER ? "relais par le serveur" : nPath == _PATH_DIRECT ? "liaison directe avec " + PathAddr(nPath)
+         : "relais d'appoint " + PathAddr(nPath) + " (" + PathName(nPath) + ")");
+   }
+
+   // ------------------------------------------------------------------ relais d'appoint
+   //
+   // [mod] Quand la liaison directe ne se fait pas (CGNAT, 4G/5G), le relais du serveur de salons peut être loin des
+   // deux joueurs. Chaque jeu se présente donc aux relais d'appoint de online.scr (server\relay.py) avec la clé du
+   // salon et le numéro du match ; un relais qui les a vus tous les deux le dit dans sa réponse, et recopie ensuite
+   // les paquets du match de l'un à l'autre. L'invité y mesure le ping comme sur les autres chemins (ChoosePath).
+
+   static void RelayReset() {
+      for (int i = 0; i < ModLobby._MAX_RELAYS; i++) {
+         m_tRelaySeen[i] = 0L;
+         m_tRelayPeer[i] = 0L;
+         m_tRelayHold[i] = 0L;
+         m_tRelayLogged[i] = false;
+         m_tPingCount[_PATH_RELAY + i] = 0;
       }
 
-      // les deux chemins marchent : on garde le plus rapide (le relais gagne parfois, entre opérateurs mal reliés)
-      if (bUp && RelayFaster(lNow)) {
-         bUp = false;
+      m_lNextRelay = 0L;
+   }
+
+   static int RelayIndex(SocketAddress cFrom) {
+      for (int i = 0; i < ModLobby.m_nRelays; i++) {
+         if (cFrom.equals(ModLobby.m_tRelay[i])) {
+            return i;
+         }
       }
 
-      if (bUp != m_bOnDirect) {
-         m_bOnDirect = bUp;
-         m_lDirectSince = lNow;
-         Log(bUp ? "liaison directe avec " + m_cDirect : "relais par le serveur");
+      return -1;
+   }
+
+   // Le relais répond, et l'autre jeu s'y est présenté : les paquets du match peuvent y passer
+   static boolean RelayAlive(int i, long lNow) {
+      return lNow - m_tRelaySeen[i] < _DIRECT_FRESH_MS && lNow - m_tRelayPeer[i] < _DIRECT_FRESH_MS;
+   }
+
+   static void RelayFrame(long lNow) {
+      if (!ModLobby.CanRelay() || m_bSpectator || m_nRole == _ROLE_NONE || lNow < m_lNextRelay) {
+         return;
       }
 
-      m_cPeer = m_bOnDirect ? m_cDirect : ModLobby.m_cServer;
+      boolean bAllUp = true;
+
+      for (int i = 0; i < ModLobby.m_nRelays; i++) {
+         bAllUp = bAllUp && RelayAlive(i, lNow);
+         ByteBuffer b = m_cRelayOut;
+         b.clear();
+         b.putInt(_MAGIC);
+         b.put((byte)_PKT_RELAY);
+         b.putInt(ModLobby.m_nLinkKey);
+         b.putInt(ModLobby.m_nLastMatchId);
+         b.put((byte)(m_nRole == _ROLE_HOST ? 1 : 2));
+         b.put((byte)0);
+         b.flip();
+
+         try {
+            m_cChannel.send(b, ModLobby.m_tRelay[i]);
+         } catch (Throwable e) {
+            // relais injoignable d'ici : les autres chemins restent
+         }
+      }
+
+      // vite tant qu'un relais attend l'autre jeu, au début du match ; ensuite de quoi garder le passage ouvert
+      m_lNextRelay = lNow + (!bAllUp && lNow - m_lPunchStart < _PUNCH_GIVE_UP_MS ? _PUNCH_FAST_MS : _PUNCH_SLOW_MS);
+   }
+
+   static void ReadRelay(int i, long lNow) {
+      if (m_cIn.remaining() < _RELAY_SIZE - 5 || m_nRole == _ROLE_NONE || m_bLeft || !ModLobby.CanRelay()) {
+         return;
+      }
+
+      int nKey = m_cIn.getInt();
+      int nMatch = m_cIn.getInt();
+      int nRole = m_cIn.get();
+      int nFlags = m_cIn.get();
+      if (nKey != ModLobby.m_nLinkKey || nMatch != ModLobby.m_nLastMatchId || nRole != (m_nRole == _ROLE_HOST ? 1 : 2)) {
+         return;
+      }
+
+      m_tRelaySeen[i] = lNow;
+      if ((nFlags & 1) != 0) {
+         m_tRelayPeer[i] = lNow;
+         if (!m_tRelayLogged[i]) {
+            m_tRelayLogged[i] = true;
+            Log("relais d'appoint " + ModLobby.m_tRelay[i] + " : l'autre jeu y est aussi");
+         }
+      }
    }
 
    // ------------------------------------------------------------------ ping
@@ -800,13 +1002,12 @@ class ModNet {
    // chemin (pour le choisir et l'afficher) ; l'hôte lit dans le paquet le ping que l'invité affiche.
 
    static void PingReset() {
-      for (int i = 0; i < 2; i++) {
+      for (int i = 0; i < _PATHS; i++) {
          m_tPing[i] = 0;
          m_tPingCount[i] = 0;
          m_tPingAt[i] = 0L;
       }
 
-      m_bRelayFaster = false;
       m_lNextPing = 0L;
       m_nPeerPing = -1;
       m_lPeerPingAt = 0L;
@@ -814,26 +1015,6 @@ class ModNet {
 
    static boolean PingFresh(int nPath, long lNow) {
       return m_tPingCount[nPath] >= _PING_MIN_COUNT && lNow - m_tPingAt[nPath] < _PING_FRESH_MS;
-   }
-
-   // Client : le relais est-il nettement plus rapide que le direct ? Avec un écart pour ne pas changer sans arrêt.
-   static boolean RelayFaster(long lNow) {
-      boolean bWas = m_bRelayFaster;
-      if (!PingFresh(0, lNow)) {
-         m_bRelayFaster = false; // le relais ne répond plus : rien ne prouve qu'il soit meilleur
-      } else if (PingFresh(1, lNow)) {
-         if (!m_bRelayFaster && m_tPing[1] > m_tPing[0] + _PING_RELAY_BETTER) {
-            m_bRelayFaster = true;
-         } else if (m_bRelayFaster && m_tPing[1] + _PING_DIRECT_BACK < m_tPing[0]) {
-            m_bRelayFaster = false;
-         }
-      }
-
-      if (m_bRelayFaster != bWas) {
-         Log("ping : direct " + m_tPing[1] + " ms, relais " + m_tPing[0] + " ms : " + (m_bRelayFaster ? "le relais est plus rapide" : "le direct repasse devant"));
-      }
-
-      return m_bRelayFaster;
    }
 
    // Ping à afficher, en ms, -1 si inconnu. Client : celui du chemin en cours ; hôte : celui que l'invité affiche.
@@ -846,7 +1027,7 @@ class ModNet {
          return -1;
       }
 
-      int nPath = m_bOnDirect ? 1 : 0;
+      int nPath = m_nPath;
       return m_tPingCount[nPath] > 0 && lNow - m_tPingAt[nPath] < _PING_FRESH_MS ? m_tPing[nPath] : -1;
    }
 
@@ -885,9 +1066,17 @@ class ModNet {
          return;
       }
 
-      SendPing(_PKT_PING, ModLobby.m_cServer, m_nSession, (int)lNow, 0, nShown);
+      SendPing(_PKT_PING, ModLobby.m_cServer, m_nSession, (int)lNow, _PATH_SERVER, nShown);
       if (ModLobby.CanLink() && m_cDirect != null && lNow - m_lDirectSeen < _DIRECT_FRESH_MS) {
-         SendPing(_PKT_PING, m_cDirect, m_nSession, (int)lNow, 1, nShown);
+         SendPing(_PKT_PING, m_cDirect, m_nSession, (int)lNow, _PATH_DIRECT, nShown);
+      }
+
+      if (ModLobby.CanRelay()) {
+         for (int i = 0; i < ModLobby.m_nRelays; i++) {
+            if (RelayAlive(i, lNow)) {
+               SendPing(_PKT_PING, ModLobby.m_tRelay[i], m_nSession, (int)lNow, _PATH_RELAY + i, nShown);
+            }
+         }
       }
    }
 
@@ -918,13 +1107,17 @@ class ModNet {
 
       int nSession = b.getInt();
       int nStamp = b.getInt();
-      int nPath = b.get() & 1;
+      int nPath = b.get() & 0xFF;
+      if (nPath >= _PATHS) {
+         return;
+      }
+
       int nRtt = (int)lNow - nStamp;
       if (nSession != m_nSession || nRtt < 0 || nRtt > (int)_TIMEOUT_MS) {
          return;
       }
 
-      if (nPath == 1 && ModLobby.m_nDebugDirect == 3) {
+      if (nPath == _PATH_DIRECT && ModLobby.m_nDebugDirect == 3) {
          nRtt += 60; // debugconf.scr, NetDirect(3) : direct ralenti pour de faux (test du choix du relais)
       }
 
@@ -1276,11 +1469,8 @@ class ModNet {
       m_cPeer = cFrom; // l'hôte répond par où les touches arrivent : en direct ou par le serveur, au choix du client
       m_lLastRecv = lNow;
       if (ModLobby.IsOpen()) {
-         boolean bDirect = !cFrom.equals(ModLobby.m_cServer);
-         if (bDirect != m_bOnDirect) {
-            m_bOnDirect = bDirect;
-            Log(bDirect ? "liaison directe avec " + cFrom : "relais par le serveur");
-         }
+         int nRelay = RelayIndex(cFrom);
+         SetPath(cFrom.equals(ModLobby.m_cServer) ? _PATH_SERVER : nRelay >= 0 ? _PATH_RELAY + nRelay : _PATH_DIRECT, lNow);
       }
 
       if (nAckEvent > m_nEventAcked && nAckEvent < m_nEventNext) {

@@ -103,6 +103,7 @@ par l'état du salon : une perte se rattrape au paquet suivant.
 | 34 `RANKS` | serveur → jeu | les 8 premiers du classement (nom, Elo, victoires, nuls, défaites), le rang du joueur, le nombre de classés |
 | 1, 2, 3 | les deux sens | paquets du match (`ModNet`), recopiés tels quels |
 | 4 `PUNCH` | jeu → jeu | sonde de la liaison directe. Ne passe jamais par le serveur. |
+| 8 `RELAY` | jeu ↔ relais d'appoint | présentation au relais (clé du salon, numéro du match, rôle) ; sa réponse dit si l'autre jeu s'y est aussi présenté. Jamais au serveur de salons. |
 
 - Tous les paquets jeu → serveur portent l'identifiant du jeu (tiré à l'ouverture de l'écran) et un numéro. `INFO`
   rend ce numéro : après un changement d'avis (créer, rejoindre, quitter), les réponses plus anciennes sont ignorées.
@@ -285,14 +286,56 @@ ne garde que le salon et l'Elo. Il reste le secours : rien n'est à régler chez
 - **Partie classée** : en direct, le serveur ne voit plus passer les paquets du match. Chaque jeu lui dit donc
   « j'envoie des paquets de match » dans son `MATCH` : c'est ce qui prouve que le match a commencé et qu'un joueur
   est encore là.
-- **Le plus rapide des deux** : l'invité mesure le ping de chaque chemin (`PING`/`PONG` ci-dessous). Si
+- **Le plus rapide** (voir aussi « Relais d'appoint ») : l'invité mesure le ping de chaque chemin (`PING`/`PONG` ci-dessous). Si
   le direct est plus lent que le relais de plus de 15 ms (3 mesures récentes de chaque côté), il reste sur le
   relais ; il revient au direct quand celui-ci repasse devant de 5 ms. Les sondes continuent, le direct reste
-  ouvert. Journal : `ping : direct 60 ms, relais 2 ms : le relais est plus rapide`. Test : `online-test.ps1
+  ouvert. Journal : `ping : relais 2 ms, direct 60 ms : relais est plus rapide que direct`. Test : `online-test.ps1
   -SlowDirect` (`NetDirect(3)` : l'invité ajoute 60 ms au ping du direct).
 - Journal : `[mod] net liaison directe avec …`, `relais par le serveur`, et `(direct)` ou `(relais)` dans la ligne
   `net stat` du mode debug.
 - Pour la couper : `Direct(0)` dans `online.scr` (un seul des deux joueurs suffit), ou `--no-direct` au serveur.
+
+## Relais d'appoint
+
+Quand la liaison directe ne se fait pas (deux joueurs derrière un CGNAT, en 4G/5G), tout le match passe par le relais
+du serveur de salons, parfois loin des deux joueurs : deux Polonais relayés par la France font l'aller-retour
+Pologne → France → Pologne dans chaque sens. Un **relais d'appoint** (`server/relay.py`) posé près d'eux raccourcit
+le trajet. Il ne connaît ni salon, ni compte, ni base : il recopie seulement les paquets du match entre deux jeux
+qui s'y sont présentés.
+
+- **Réglage** : lignes `Relay("adresse", port)` de `online.scr`, 4 au plus. Le jeu cherche leurs adresses à
+  l'ouverture de la liaison (`ModLobby.FindRelays`). Relais actuel : Francfort (Oracle Cloud, offre gratuite).
+- **Présentation** (`ModNet.RelayFrame`) : pendant un match de salon, chaque jeu envoie `RELAY` à chaque relais
+  (4 par seconde au début, puis 1 par seconde), avec la clé du salon et le numéro du match que le serveur donne aux
+  deux joueurs seulement. Le relais répond par le même paquet, drapeau 1 quand l'autre jeu s'y est aussi présenté.
+- **Choix du chemin** (`ModNet.ChoosePath`, chez l'invité) : le direct d'abord dès que les sondes passent ;
+  ensuite le chemin au meilleur ping parmi relais du serveur, direct et relais d'appoint. Un relais doit battre le
+  chemin en cours de 15 ms pour qu'on le prenne, le direct de 5 ms. Sans état de l'hôte depuis 1,5 s par le
+  direct ou un relais d'appoint, retour au relais du serveur (10 s avant un nouvel essai par ce chemin). L'hôte
+  répond toujours par où les touches arrivent.
+- **Quand** : seulement si le serveur a donné la clé du salon (pas pour un joueur sur sa machine ou son réseau
+  local, ni avec `--no-direct`). `Direct(0)` ne coupe pas les relais d'appoint. Un jeu plus ancien ne s'y présente
+  pas : le relais ne sert alors pas, rien ne casse.
+- **Journal** : `relais d'appoint 130.61.243.8:7777 : l'autre jeu y est aussi`, `relais d'appoint … (relais 2)`,
+  et dans la ligne `ping` : `relais 120 ms, direct ?, relais 2 34 ms`.
+- **Sécurité** : le relais ne renvoie un paquet qu'à un jeu présenté avec la clé et le numéro du match, chaque
+  rôle n'envoie que ses propres paquets (l'hôte ses états et `PONG`, l'invité ses touches et `PING`), sa réponse à
+  une présentation n'est jamais plus grosse qu'elle, et chaque adresse a un débit borné (300 paquets/s).
+- **Tests** : `python server/test_relay.py` (sans base).
+
+### Installer un relais (Oracle Cloud, offre « Always Free »)
+
+1. Machine Ubuntu 24.04 (`VM.Standard.A1.Flex` ou `VM.Standard.E2.1.Micro`), dans une région proche des
+   joueurs (Francfort pour la Pologne), avec une adresse IPv4 publique.
+2. Sous-réseau → *Security List* → *Add Ingress Rules* : source `0.0.0.0/0`, protocole **UDP**, port de
+   destination `7777`.
+3. Sur la machine (`ssh -i cle.key ubuntu@adresse`) :
+   `curl -fsSL https://raw.githubusercontent.com/YuToutCourt/Pet_Soccer/master/server/install_relay.sh | sudo sh`
+   Le script copie `relay.py` et `protocol.py` dans `/opt/pet-soccer-relay`, crée le service `pet-soccer-relay`
+   et ouvre le port dans le pare-feu de la machine. Relancé, il met le relais à jour.
+4. Journal : `journalctl -u pet-soccer-relay -f` (`match … : hôte …, invité …` puis `match … fini : N paquets
+   relayés`).
+5. Ajouter la ligne `Relay("adresse", 7777)` à `online.scr` et publier le mod.
 
 ## Pause de mi-temps (phase 5)
 
