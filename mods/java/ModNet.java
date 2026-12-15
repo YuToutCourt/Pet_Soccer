@@ -101,7 +101,13 @@ class ModNet {
    static final float _DELAY_MIN = 0.03F;
    static final float _DELAY_MAX = 0.2F;
    static final float _DELAY_MARGIN = 0.012F;
-   static final float _JITTER_FADE = 0.995F; // par état reçu : un pic de gigue s'oublie en ~5 s à 30 états/s
+   // [mod] Un pic de gigue est gardé _JITTER_HOLD_S secondes (prolongé par tout pic presque aussi fort), puis s'efface
+   // avec une constante de temps de _JITTER_DECAY_S : sur un réseau qui a des pics réguliers (4G, relais chargé), le
+   // retard d'affichage reste assez grand pour que l'image ne se fige et ne ralentisse pas à chaque pic. Compté en
+   // secondes, pas en états reçus (l'ancien facteur par état s'effaçait deux fois plus vite à 60 états/s).
+   static final float _JITTER_HOLD_S = 30.0F;
+   static final float _JITTER_DECAY_S = 10.0F;
+   static final float _JITTER_REFRESH = 0.75F; // un pic d'au moins 75 % du pic gardé le prolonge
    static final long _SNAP_SOON_MS = 10L; // hôte : après une touche de l'invité, l'état suivant part sans attendre
    // Chemins des paquets du match : relais du serveur de salons, direct, puis les relais d'appoint (ModLobby.m_tRelay)
    static final int _PATH_SERVER = 0;
@@ -257,7 +263,8 @@ class ModNet {
    static int m_nLastSnapSeq = 0;
    static float m_fTimeOffset = 0.0F; // horloge de l'hôte - horloge locale
    static boolean m_bOffsetSet = false;
-   static float m_fJitter = 0.0F; // retard des états sur le plus rapide, pic qui s'efface (ClientDelay)
+   static float m_fJitter = 0.0F; // retard des états sur le plus rapide, pic gardé puis qui s'efface (ClientDelay)
+   static float m_fJitterAt = -1.0F; // heure du module du dernier pic qui l'a fixé ou prolongé
    static float m_fDelay = _INTERP_DELAY; // retard d'affichage en cours
    static int m_nJitterSnap = 0; // états déjà mesurés
    static float m_fDelayLocal = -1.0F; // heure du module à la frame précédente
@@ -3001,16 +3008,27 @@ class ModNet {
          }
 
          if (s.nSpeed == 100 && fLate >= 0.0F && fLate < 0.5F) { // pas pendant un ralenti
-            m_fJitter = Math.max(fLate, m_fJitter * _JITTER_FADE);
+            if (fLate >= m_fJitter * _JITTER_REFRESH) {
+               m_fJitter = Math.max(fLate, m_fJitter);
+               m_fJitterAt = fLocal;
+            }
          }
       }
 
-      float fTarget = Math.max(_DELAY_MIN, Math.min(_DELAY_MAX, _SNAP_MS / 1000.0F + m_fJitter + _DELAY_MARGIN));
       float fDt = m_fDelayLocal < 0.0F ? 0.0F : fLocal - m_fDelayLocal;
       m_fDelayLocal = fLocal;
       if (fDt < 0.0F || fDt > 0.5F) {
          fDt = 0.0F;
       }
+
+      // le pic s'efface seulement après _JITTER_HOLD_S sans pic comparable (heure du module revenue en arrière : on repart)
+      if (m_fJitterAt < 0.0F || fLocal < m_fJitterAt) {
+         m_fJitterAt = fLocal;
+      } else if (fLocal - m_fJitterAt > _JITTER_HOLD_S) {
+         m_fJitter = Math.max(0.0F, m_fJitter * (1.0F - Math.min(1.0F, fDt / _JITTER_DECAY_S)));
+      }
+
+      float fTarget = Math.max(_DELAY_MIN, Math.min(_DELAY_MAX, _SNAP_MS / 1000.0F + m_fJitter + _DELAY_MARGIN));
 
       if (fTarget > m_fDelay) {
          m_fDelay = Math.min(fTarget, m_fDelay + fDt * 0.5F); // l'image avance à mi-vitesse le temps de rattraper
@@ -3513,6 +3531,7 @@ class ModNet {
       m_nSnapCount = 0;
       m_bOffsetSet = false;
       m_fJitter = 0.0F;
+      m_fJitterAt = -1.0F;
       m_fDelay = _INTERP_DELAY;
       m_nJitterSnap = 0;
       m_fDelayLocal = -1.0F;

@@ -655,7 +655,9 @@ Le jeu envoie à la fin de `HELLO` le CRC32 de chaque fichier de règles, sans l
   sans physique.
 - Interpolation entre deux états, avec un retard réglé sur la liaison (`ClientDelay`) : un intervalle entre deux
   états (16 ms) + la gigue + 12 ms, borné entre 30 et 200 ms. La gigue est le retard de chaque état sur le plus
-  rapide, plus le trou d'un état perdu ; un pic s'oublie en ~5 s. Le retard monte vite, redescend de 3 %
+  rapide, plus le trou d'un état perdu ; un pic est gardé 30 s (prolongé par tout pic d'au moins 75 %),
+  puis s'efface en ~10 s (3.2.1 : avant, il s'oubliait en 2 à 3 s et l'image se figeait puis ralentissait à chaque
+  pic d'un réseau irrégulier). Le retard monte vite, redescend de 3 %
   (invisible). Mesuré hors ralentis. Les spectateurs gardent 100 ms (`_INTERP_DELAY`). Sur ce PC, avec
   `-Lag 40 -Loss 2` : 38 à 45 ms (contre 100 ms fixes avant).
 - **Ping à l'écran** : en haut, à droite de l'horloge (`ID_PING` dans `Hud*.scr`, `ModNet.UpdatePingLabel`), chez

@@ -1,5 +1,12 @@
 ## Pet Soccer Online
 
+### Nouveautés de la 3.2.1
+
+- **Image plus fluide en ligne sur une connexion irrégulière (4G, Wi-Fi chargé).** Chez celui qui rejoint le salon,
+  l'image ne se fige plus et ne ralentit plus à chaque pic de lag : le jeu garde son avance d'affichage 30 s après un
+  pic au lieu de 2 à 3 s. En contrepartie, sur une telle connexion, le match s'affiche un peu plus tard (jusqu'à 0,2 s).
+  Sur une connexion stable, rien ne change. Joue en ligne avec la 3.1 et la 3.2.
+
 ### Nouveautés de la 3.2
 
 Une mise à jour courte. Détails sur la page **Patch** du site.
