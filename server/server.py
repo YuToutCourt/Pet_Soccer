@@ -65,8 +65,10 @@ class RateLimit:
 
 class Server:
     def __init__(self, sock, lobby, lag=0.0, jitter=0.0, loss=0.0, verbose=False, ip_rate=60.0, ip_hello=2.0, files=None,
-                 rules=None):
+                 rules=None, min_mod_version=0):
         self.sock = sock
+        self.min_mod_version = min_mod_version  # version en ligne du mod (ModNet._MOD_VERSION) en dessous de laquelle
+        #                                         un jeu reçoit « mod pas à jour » (STATUS_BAD_PROTO) ; 0 : pas de minimum
         self.rules = rules  # team_rules.TeamRules : stats d'équipe imposées aux jeux (None : chacun garde les siennes)
         self.files = files  # game_files.Checker : empreintes acceptées des fichiers de règles (None : pas de contrôle)
         self.modified = {}  # identifiant du jeu -> masque : refus pour fichiers modifiés déjà écrits au journal
@@ -190,6 +192,11 @@ class Server:
             return
         if len(data) < P.LOBBY_MIN_SIZE:
             return  # le jeu complète son bonjour : ainsi la réponse n'est jamais plus grosse (pas d'amplification)
+        if mod_version < self.min_mod_version:
+            # mod trop ancien (mise à jour ratée, jeu lancé sans le lanceur) : le jeu affiche « Mod pas à jour » au lieu
+            # d'attendre sans fin un adversaire de sa version dans la file de la partie rapide
+            self.reply(data, P.make_info(seq, P.STATUS_BAD_PROTO), addr)
+            return
         if self.files is not None:
             # anti-triche : l'hôte simule le match avec ses fichiers de règles, ils doivent être ceux du mod
             mask = self.files.check(crcs)
@@ -538,6 +545,8 @@ def main():
     ap.add_argument("--rules-check", type=float, default=2.0, help="secondes entre deux regards sur le fichier de stats")
     ap.add_argument("--no-file-check", action="store_true",
                     help="accepte les jeux aux fichiers de règles modifiés (anti-triche coupé : essais d'équilibrage)")
+    ap.add_argument("--min-mod-version", type=int, default=0,
+                    help="version en ligne du mod (ModNet._MOD_VERSION) minimale : un jeu plus ancien voit « Mod pas à jour » (0 : pas de minimum)")
     ap.add_argument("-v", "--verbose", action="store_true", help="statistiques toutes les 10 s, paquets illisibles")
     args = ap.parse_args()
     if not args.db:
@@ -561,7 +570,8 @@ def main():
                                  check_every=args.rules_check)
     sock = open_socket(args.host, args.port)
     server = Server(sock, lobby, args.lag / 1000.0, args.jitter / 1000.0, args.loss / 100.0, args.verbose,
-                    ip_rate=args.ip_rate, ip_hello=args.ip_hello, files=files, rules=rules)
+                    ip_rate=args.ip_rate, ip_hello=args.ip_hello, files=files, rules=rules,
+                    min_mod_version=args.min_mod_version)
     extras = []
     if files is None:
         extras.append("fichiers de règles non contrôlés" + ("" if args.no_file_check else " : game_files.json absent"))

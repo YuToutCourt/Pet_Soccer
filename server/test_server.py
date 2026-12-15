@@ -1682,6 +1682,15 @@ def test_no_file_check(port):
     check("--no-file-check : supers.scr modifié accepté", info and info["status"] == P.STATUS_OK)
 
 
+def test_min_version(port):
+    """Serveur lancé avec --min-mod-version : un jeu plus ancien est refusé dès son bonjour, avec le statut que tous
+    les jeux comprennent (« Mod pas à jour »), au lieu d'attendre sans fin dans la file de la partie rapide."""
+    old = Game(port, 17, "Ancien", mod_version=MOD_VERSION - 1).hello()
+    check("--min-mod-version : jeu plus ancien refusé, mod pas à jour", old and old["status"] == P.STATUS_BAD_PROTO)
+    cur = Game(port, 18, "AJour").hello()
+    check("--min-mod-version : jeu à jour accepté", cur and cur["status"] == P.STATUS_OK)
+
+
 print("--- empreintes des fichiers de règles")
 test_game_files()
 print("--- stats d'équipe du serveur : fichier")
@@ -1713,6 +1722,7 @@ for name, test, args in (("salons", test_rooms, []), ("silence", test_timeout, [
                          ("sécurité : secret de session, amplification", test_security, []),
                          ("anti-triche : fichiers de règles modifiés", test_modified, []),
                          ("anti-triche coupé (--no-file-check)", test_no_file_check, ["--no-file-check"]),
+                         ("mod pas à jour (--min-mod-version)", test_min_version, ["--min-mod-version", str(MOD_VERSION)]),
                          ("stats d'équipe imposées par le serveur", test_rules,
                           ["--team-stats", RULES_FILE, "--rules-check", "0.2"]),
                          ("sécurité : jeux par adresse IP, débit", test_limits, ["--ip-sessions", "4", "--ip-rate", "20"]),
