@@ -338,9 +338,9 @@ public class MenuMain extends SoccerUserInterface {
    void StartDemo() {
       PlayerSave player = CoreLogic.GetPlayer();
       int nLastAvailable = -1;
-      int[] nAvailableTeams = new int[12];
+      int[] nAvailableTeams = new int[16]; // [mod] les 16 equipes
 
-      for (int i = 0; i < 12; i++) {
+      for (int i = 0; i < 16; i++) {
          if (player.IsTeamAvailable(i)) {
             nAvailableTeams[++nLastAvailable] = i;
          }

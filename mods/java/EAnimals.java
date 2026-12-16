@@ -626,6 +626,16 @@ public class EAnimals {
    }
 
    static int SelectReferee(int nLeftAnimalType, int nRightAnimalType) {
+      // [mod] les 4 nouvelles equipes (12 a 15) arbitrent aussi, 10 chances sur 170 chacune comme la plupart des
+      // animaux d'origine ; sinon (ou si elle joue le match), le tirage d'origine parmi les 12.
+      float fNew = GameObject.RandomFloat(170.0F);
+      if (fNew >= 130.0F) {
+         int nNew = Math.min(15, 12 + (int)((fNew - 130.0F) / 10.0F));
+         if (nNew != nLeftAnimalType && nNew != nRightAnimalType) {
+            return nNew;
+         }
+      }
+
       float fRnd = GameObject.RandomFloat(130.0F);
       if (fRnd > 120.0F && nLeftAnimalType != 3 && nRightAnimalType != 3) {
          return 3;
@@ -709,6 +719,19 @@ public class EAnimals {
             break;
          case 11:
             sClassName = "AIRoboReferee";
+            break;
+         // [mod] nouvelles equipes
+         case 12:
+            sClassName = "AIPandaReferee";
+            break;
+         case 13:
+            sClassName = "AITigerReferee";
+            break;
+         case 14:
+            sClassName = "AIPenguinReferee";
+            break;
+         case 15:
+            sClassName = "AIElephantReferee";
       }
 
       return sClassName;

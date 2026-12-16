@@ -581,7 +581,7 @@ public class SoccerGame extends Game {
       }
 
       CoreLogic.m_cTeamDataRight = CoreLogic.m_cTeamDataLeft;
-      CoreLogic.m_cTeamDataLeft = ETeams.GetTeamData((CoreLogic.m_cTeamDataLeft.m_nAnimalType + 1) % 12);
+      CoreLogic.m_cTeamDataLeft = ETeams.GetTeamData((CoreLogic.m_cTeamDataLeft.m_nAnimalType + 1) % 16); // [mod] 16 equipes
       activeLevelModule.Deactivate();
       activeLevelModule.delete();
       this.RunModule();
@@ -602,7 +602,7 @@ public class SoccerGame extends Game {
       }
 
       CoreLogic.m_cTeamDataRight = CoreLogic.m_cTeamDataLeft;
-      CoreLogic.m_cTeamDataLeft = ETeams.GetTeamData((CoreLogic.m_cTeamDataLeft.m_nAnimalType + 1) % 12);
+      CoreLogic.m_cTeamDataLeft = ETeams.GetTeamData((CoreLogic.m_cTeamDataLeft.m_nAnimalType + 1) % 16); // [mod] 16 equipes
       activeLevelModule.Deactivate();
       activeLevelModule.delete();
       this.RunModule();

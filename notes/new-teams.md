@@ -56,7 +56,7 @@ niveaux de détail ont la même tête, plus ou moins fine. `panda.ini` / `tygrys
   joues, oreilles en triangle arrondi (intérieur blanc, dos noir à tache blanche) ; cou ×3,2, bras ×1,5,
   cuisses et mollets ×1,45, queue ×2. Les yeux d'origine (`Oko_*`, pièces fixes) sont réduits à un point.
 - Matériau des pièces neuves = celui de la peau (panthère : n° 1, le n° 0 est le sifflet). Le sifflet (`Gwizdek_0`)
-  n'a pas été déplacé : seuls les animaux 0 à 11 peuvent être arbitres (`EAnimals.SelectReferee`).
+  n'a pas été déplacé (pas de défaut visible sur l'arbitre Panda ou Tigre en jeu, 2026-12-16).
 
 ## Textures (générées, ne pas retoucher à la main)
 
@@ -92,8 +92,8 @@ Le jeu dessine son propre curseur, piloté par des mouvements **relatifs** de la
 
 ## Limites
 - Commentaires audio : les deux équipes reprennent les voix de l'ours et de la panthère (fichiers absents de l'installation de toute façon).
-- L'arbitre reste tiré parmi les 12 animaux d'origine (`EAnimals.SelectReferee`). Le public, lui, prend l'espèce des deux équipes en jeu (`Watcher.GetRandomSpecies`, textures `_P`).
-- Écran de démo (`MenuMain.StartDemo`) et touches de debug `[` / `]` : toujours limités aux 12 équipes d'origine.
+- Arbitre (2026-12-16, #14) : les 16 animaux. `EAnimals.SelectReferee` tire une nouvelle équipe 40 fois sur 170 (10 chacune, sauf si elle joue), sinon le tirage d'origine ; classes `AIPandaReferee`, `AITigerReferee`, `AIPenguinReferee`, `AIElephantReferee` (collision des joueurs). Le public, lui, prend l'espèce des deux équipes en jeu (`Watcher.GetRandomSpecies`, textures `_P`).
+- Écran de démo (`MenuMain.StartDemo`) et touches de debug `[` / `]` : les 16 équipes (2026-12-16, #14).
 - Les dimensions de collision (`vMeshExtents`) restent celles de l'ours et de la panthère, même si le Panda est plus
   rond et le Tigre plus massif : la taille du modèle pèse beaucoup sur les arrêts (méta, `meta.md`).
 
