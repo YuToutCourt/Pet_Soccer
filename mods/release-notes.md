@@ -1,22 +1,19 @@
 ## Pet Soccer Online
 
-### Nouveautés de la 3.3
+### Nouveautés de la 3.4
 
 Détails sur la page **Patch** du site.
 
-- **Têtes moins fortes.** Dans la surface, une tête ne ratait presque jamais. Elle est maintenant 1,6 fois moins
-  précise qu'un tir au pied (plus de têtes à côté ou au-dessus), et le ballon met 25 % de temps en plus pour arriver :
-  le gardien a le temps de plonger. Pareil pour toi et pour l'IA.
-- **Requin et Dino : vue dégagée.** Les arbres et le décor qui passaient devant la caméra quand on dézoome sont
-  retirés, du côté de la caméra seulement.
-- **En ligne : plus de joueur fantôme.** Quitter puis rouvrir vite le menu en ligne comptait un joueur de plus pendant
-  30 s.
-- Rappel de la 3.2.1 : image plus fluide en ligne sur une connexion irrégulière (4G).
+- **En ligne : remises en jeu en 10 s maximum.** Un joueur pouvait faire attendre l'autre sans fin sur une touche, un
+  corner ou un dégagement. Au bout de 10 secondes, la passe part toute seule vers le coéquipier que l'IA aurait choisi.
+- **Nouveaux arbitres.** Panda, Tigre, Pingouin et Éléphant peuvent arbitrer, et passent aussi dans l'écran de démo.
+- **Mise à jour plus claire.** Quand le mod n'est pas à jour, ou pas à la même version que celui de ton ami, le
+  message dit quoi faire.
 
 ### À savoir
 
-- **La 3.3 joue en ligne avec la 3.2.** En ligne, c'est l'hôte qui calcule le match : ce sont ses têtes qui comptent
-  pour les deux joueurs. La mise à jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ».
+- **La 3.4 joue en ligne avec la 3.3.** En ligne, c'est l'hôte qui calcule le match : la limite de 10 s s'applique
+  quand l'hôte est en 3.4. La mise à jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 

@@ -2,9 +2,8 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "Nowoœci w 3.3")
-String("PatchLine1", "- G³ówki mniej celne i wolniejsze")
-String("PatchLine2", "- Bramkarz ma wiêcej czasu")
-String("PatchLine3", "- Rekiny, Dinozaury: lepszy widok")
-String("PatchLine4", "- Online: koniec graczy-duchów")
-String("PatchLine5", "- Gra online z wersj¹ 3.2")
+String("PatchTitle", "Nowoœci w 3.4")
+String("PatchLine1", "- Online: wznowienie maks. 10 s")
+String("PatchLine2", "- Nowe dru¿yny te¿ sêdziuj¹")
+String("PatchLine3", "- Jaœniejszy komunikat aktualizacji")
+String("PatchLine4", "- Gra online z wersj¹ 3.3")
