@@ -263,6 +263,15 @@ test.describe("introuvable", () => {
     expect((await request.get("/fr/cette-page-nexiste-pas")).status()).toBe(404);
     expect((await request.get("/en/match/abc/def")).status()).toBe(404);
   });
+
+  test("joueur, match, équipe, ligue, tournoi, face-à-face absents : 404 pour un navigateur ou un robot", async ({ request }) => {
+    const html = { accept: "text/html" };
+    for (const path of ["/fr/match/999999", "/en/player/999999", "/pl/player/personne-ici", "/fr/meta/99", "/en/ligues/99",
+      "/fr/tournois/99", "/fr/h2h/999998/999999"]) {
+      expect((await request.get(path, { headers: html })).status(), path).toBe(404);
+    }
+    expect((await request.get("/fr/classement", { headers: html })).status()).toBe(200);
+  });
 });
 
 test.describe("API", () => {

@@ -1,7 +1,19 @@
 // proxy.ts : la langue dans l'adresse. Sans langue, redirection vers le cookie, puis Accept-Language, puis le français.
+// Une page de joueur, de match... absente de la base : réécrite vers la page introuvable (404), lib/exists.ts simulé.
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const pageExists = vi.hoisted(() => vi.fn<(segments: string[]) => Promise<boolean>>());
+vi.mock("@/lib/exists", () => ({ pageExists }));
+
 import { config, proxy } from "@/proxy";
+
+const HTML = { accept: "text/html,application/xhtml+xml,*/*;q=0.8" };
+
+beforeEach(() => {
+  pageExists.mockReset();
+  pageExists.mockResolvedValue(true);
+});
 
 function request(path: string, headers: Record<string, string> = {}) {
   return new NextRequest(new URL(path, "http://site.test"), { headers });
@@ -24,23 +36,63 @@ describe("redirection des adresses sans langue", () => {
     ["/", { "accept-language": "de, it" }, "/fr"],
     ["/", { "accept-language": "en", cookie: "lang=pl" }, "/pl"],
     ["/records", { cookie: "lang=xx", "accept-language": "en" }, "/en/records"],
-  ])("%s %j -> %s", (path, headers, to) => {
-    expect(redirectOf(proxy(request(path, headers)))).toBe(to);
+  ])("%s %j -> %s", async (path, headers, to) => {
+    expect(redirectOf(await proxy(request(path, headers)))).toBe(to);
+    expect(pageExists).not.toHaveBeenCalled();
   });
 });
 
 describe("adresse avec langue", () => {
-  it("laisse passer et retient la langue dans un cookie d'un an", () => {
-    const res = proxy(request("/en/classement"));
+  it("laisse passer et retient la langue dans un cookie d'un an", async () => {
+    const res = await proxy(request("/en/classement"));
     expect(res.headers.get("location")).toBeNull();
     expect(res.headers.get("x-middleware-next")).toBe("1");
     const cookie = res.cookies.get("lang");
     expect(cookie).toMatchObject({ value: "en", path: "/", maxAge: 31536000, sameSite: "lax" });
   });
 
-  it("cookie déjà bon : pas réécrit", () => {
-    const res = proxy(request("/pl", { cookie: "lang=pl" }));
+  it("cookie déjà bon : pas réécrit", async () => {
+    const res = await proxy(request("/pl", { cookie: "lang=pl" }));
     expect(res.cookies.get("lang")).toBeUndefined();
+  });
+});
+
+describe("page introuvable : 404 avant que la page commence", () => {
+  it("page absente demandée par un navigateur : réécrite vers /<langue>/introuvable, adresse et cookie gardés", async () => {
+    pageExists.mockResolvedValue(false);
+    const res = await proxy(request("/en/player/999999", HTML));
+    expect(pageExists).toHaveBeenCalledWith(["player", "999999"]);
+    expect(new URL(res.headers.get("x-middleware-rewrite")!).pathname).toBe("/en/introuvable");
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.cookies.get("lang")?.value).toBe("en");
+  });
+
+  it("page qui existe : laissée passer", async () => {
+    const res = await proxy(request("/fr/match/12", HTML));
+    expect(pageExists).toHaveBeenCalledWith(["match", "12"]);
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(res.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("navigation dans le site ou préchargement (pas de text/html) : pas de requête à la base", async () => {
+    pageExists.mockResolvedValue(false);
+    const res = await proxy(request("/fr/player/999999", { accept: "*/*", rsc: "1" }));
+    expect(pageExists).not.toHaveBeenCalled();
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+
+  it("autre méthode que GET : pas vérifiée", async () => {
+    pageExists.mockResolvedValue(false);
+    const res = await proxy(new NextRequest(new URL("/fr/player/999999", "http://site.test"), { method: "HEAD", headers: HTML }));
+    expect(pageExists).not.toHaveBeenCalled();
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+
+  it("base injoignable : la page décide, comme avant", async () => {
+    pageExists.mockRejectedValue(new Error("connexion refusée"));
+    const res = await proxy(request("/pl/ligues/4", HTML));
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(res.headers.get("x-middleware-next")).toBe("1");
   });
 });
 

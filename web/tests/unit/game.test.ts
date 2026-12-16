@@ -1,7 +1,9 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   divisionLines, DIVISIONS, fmtAgo, fmtDate, fmtDay, fmtDelta, fmtName, footballerName, FOOTBALLERS, KIND_KEYS, KINDS,
-  nextTier, parseKind, pct, RANK_NAMES, rankName, rankOf, RANKS, ROLES, SCHEMES, score, SHOT_LABELS, SHOT_RESULTS, SUPERS,
+  nextTier, parseKind, pct, RANK_NAMES, rankImg, rankName, rankOf, RANKS, ROLES, SCHEMES, score, SHOT_LABELS, SHOT_RESULTS, SUPERS,
   KEEPER_STAT_LABEL, KEEPER_STATS, team, TEAM_STAT_LABELS, TEAM_STATS, TEAMS, tierOf,
 } from "@/lib/game";
 import { LANGS } from "@/lib/i18n";
@@ -97,6 +99,22 @@ describe("rangs", () => {
     expect(nextTier(1790, "pl")?.label).toBe("Challenger");
     expect(tierOf(450, "pl").label).toBe("Brąz 2");
     expect(rankName(rankOf(1000), "en")).toBe("Gold");
+  });
+
+  it("badge dans la langue de la page : le français à la racine, les autres dans leur dossier", () => {
+    expect(rankImg("T_Rank_Or_3.png", "fr")).toBe("/img/ranks/T_Rank_Or_3.png");
+    expect(rankImg("T_Rank_Or_3.png", "en")).toBe("/img/ranks/en/T_Rank_Or_3.png");
+    expect(rankImg("T_Rank_Challenger.png", "pl")).toBe("/img/ranks/pl/T_Rank_Challenger.png");
+  });
+
+  it("chaque badge existe dans chaque langue", () => {
+    const pub = path.join(import.meta.dirname, "..", "..", "public");
+    for (const lang of LANGS) {
+      for (const elo of [0, 150, 299, 450, 950, 1350, 1750, 2500]) {
+        const file = path.join(pub, rankImg(tierOf(elo, lang).badge, lang));
+        expect(fs.existsSync(file), file).toBe(true);
+      }
+    }
   });
 
   it("traits de division : deux par rang sous Challenger", () => {
