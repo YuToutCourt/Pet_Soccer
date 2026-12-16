@@ -114,9 +114,4 @@ ruff check --select F server/tests discord_bot/tests mods/tests web/tests web/e2
 |---|---|
 | Qualité (`quality.yml`) | ruff ; ESLint, TypeScript et build de production du site |
 | Tests (`tests.yml`) | serveur (unitaires avec JDK 8, intégration, fonctionnels), bot (unitaires, intégration), site (unitaires, intégration, Playwright avec rapport en artefact si échec), mod (textes), installateur Linux (ShellCheck, `install.sh` sur un faux jeu) |
-| Sécurité (`security.yml`) | CodeQL (Python, TypeScript, workflows), `npm audit` et `pip-audit` ; chaque lundi en plus |
-| Images Docker (`docker.yml`) | build des trois images (sans les tests dedans), puis la pile `docker compose` : le site répond et voit le statut écrit par le serveur de jeu |
-| Conflits (`merge-conflicts.yml`) | étiquette « merge conflict » sur les pull requests à rebaser |
-| Workflows (`workflows.yml`) | actionlint et zizmor sur les workflows eux-mêmes |
 
-Les dépendances (pip, npm, actions, images Docker) sont mises à jour par Dependabot (`.github/dependabot.yml`).
