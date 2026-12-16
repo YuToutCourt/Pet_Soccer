@@ -325,7 +325,7 @@ qui s'y sont présentés.
 - **Sécurité** : le relais ne renvoie un paquet qu'à un jeu présenté avec la clé et le numéro du match, chaque
   rôle n'envoie que ses propres paquets (l'hôte ses états et `PONG`, l'invité ses touches et `PING`), sa réponse à
   une présentation n'est jamais plus grosse qu'elle, et chaque adresse a un débit borné (300 paquets/s).
-- **Tests** : `python server/test_relay.py` (sans base).
+- **Tests** : `python -m pytest tests/unit/test_relay.py` (logique, sans base) et `tests/functional/test_relay_udp.py` (relay.py lancé), depuis `server/`.
 
 ### Installer un relais (Oracle Cloud, offre « Always Free »)
 
