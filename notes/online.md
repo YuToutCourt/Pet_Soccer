@@ -130,7 +130,10 @@ par l'état du salon : une perte se rattrape au paquet suivant.
   qu'il n'a pas encore joué charge le même match. Les réglages viennent tous de l'hôte.
 - **Version** : `ModNet._MOD_VERSION` (11 depuis l'équilibrage de la méta, `notes/team-stats.md` ; 10 depuis les spectateurs ; 9 depuis le secret de session ; 8 depuis les statistiques en ligne ; 7 depuis la caméra propre au client ; 6 depuis le match entre amis de la ligue en ligne). Le serveur refuse l'entrée dans un salon dont l'hôte a une autre version,
   et la file d'attente ne réunit que des joueurs de même version. À augmenter dès que les paquets ou les règles du
-  match changent.
+  match changent. Avec `--min-mod-version N` (0 par défaut : pas de minimum), le serveur répond « autre version »
+  (`STATUS_BAD_PROTO`) au `HELLO` d'un jeu de version plus ancienne : le jeu affiche « Mod pas à jour : relance le jeu
+  par Pet Soccer (mod) » au lieu d'attendre sans fin un adversaire de sa version. Le mettre à la version de la
+  dernière release une fois qu'elle est publiée (le lanceur met à jour les jeux à leur prochain lancement).
 - **Version du dialogue** : `ModLobby._LOBBY_PROTO` et `protocol.LOBBY_PROTO` (3 depuis la phase 5, 4 depuis la
   ligue en ligne, `notes/online-league.md`, 5 depuis `MATCH_STATS`, 6 depuis le secret de session, 7 depuis les
   spectateurs, 8 depuis l'empreinte des fichiers de règles, 9 depuis le compte à rebours du salon classé et les
