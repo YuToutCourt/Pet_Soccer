@@ -1,4 +1,4 @@
-"""Mise en forme des embeds. Fonctions pures (données de data.py → discord.Embed), essayées par preview.py sans Discord."""
+"""Mise en forme des embeds. Fonctions pures (données de data.py → discord.Embed)."""
 import discord
 
 from texts import (KINDS, RANK_NAMES, T, TEAMS, Tier, ago, footballer, number, scheme_name, team_color, team_name)
