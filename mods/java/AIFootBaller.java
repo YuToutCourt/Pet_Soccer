@@ -395,6 +395,27 @@ public class AIFootBaller extends FootBaller {
       }
    }
 
+   // [mod] ModSetPiece : le tireur humain n'a pas tiré dans le délai. Le curseur va sur le coéquipier que l'IA aurait
+   // choisi (comme DoSpecialBall), puis la passe part comme si le joueur avait appuyé (PassSpecialBall, branche humaine).
+   void AutoSpecialBall() {
+      ((AITeam)super.m_cTeam).CalculateParamsForAll();
+      float fScope = this.IsGoalKeeper() ? Strategy.m_fSpecialBallScopeGK : Strategy.m_fSpecialBallScope;
+      AIFootBaller cDestFB = (AIFootBaller)super.m_cStrategy.FindBestFootBaller(this, fScope);
+      if (cDestFB == null) {
+         cDestFB = (AIFootBaller)super.m_cStrategy.FindPassPlayer(this, fScope);
+      }
+
+      if (cDestFB == null) {
+         cDestFB = ((AITeam)super.m_cTeam).FindNearestExclude(this);
+      }
+
+      if (cDestFB != null) {
+         SoccerModule.m_cMatch.SetSelectionDestPos(cDestFB.GetPosition());
+      }
+
+      this.PassSpecialBall();
+   }
+
    public void PassSpecialBall() {
       this.DisableCallMethod("PassSpecialBall");
       GameObject.LogLine(this + " PASS special BALL");

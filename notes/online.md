@@ -50,7 +50,8 @@ python server\test_server.py                 # vérifie le serveur sans le jeu (
   salon peut être remplacé (jeu planté puis relancé, voir « Coupures »).
 - Adresse du serveur côté jeu : `Data\online.scr`, ligne `Server("127.0.0.1", 7777)`. Même fichier :
   `TeammateLevel(5)`, niveau de l'IA des coéquipiers en ligne, `RankedHalf(4)`, minutes d'une mi-temps en
-  partie classée, `HalfBreak(30)`, secondes de pause à la mi-temps, `Direct(1)`, liaison directe permise, et
+  partie classée, `HalfBreak(30)`, secondes de pause à la mi-temps, `SetPieceWait(10)`, secondes pour tirer une touche, un corner ou un
+  dégagement (`ModSetPiece`), `Direct(1)`, liaison directe permise, et
   `GKNoticeTime(0.1)` (2026-12-10), retard des deux gardiens sur un tir, à la place de celui du niveau 5 (0 avant :
   réflexe parfait). Réglage de l'hôte, non imposé par le serveur (`AIFootBaller.GoalKeeperNotice`).
 
@@ -806,9 +807,9 @@ Outils de test dans `server\` :
   refuse donc un faux score, mais pas un match truqué par un `code.pak` recompilé.
 - Partie classée : l'hôte joue sans retard, l'invité avec le sien. Seul le tirage au sort de l'hôte rééquilibre ;
   le « délai d'entrée de l'hôte » du plan n'est pas fait.
-- Dans un salon classé, rien ne presse un joueur qui ne se met pas prêt : l'autre quitte, sans rien perdre.
-- Après la pause de mi-temps, le coup d'envoi attend encore la passe de l'équipe qui engage, comme hors ligne :
-  un joueur absent bloque la reprise jusqu'à ce que l'autre quitte.
+- Touche, corner, dégagement : le tireur humain a `SetPieceWait` secondes (10 par défaut, réglage de l'hôte), puis
+  la passe part toute seule vers le coéquipier que l'IA aurait choisi (`ModSetPiece`, 2026-12-15). Avant, un
+  joueur absent ou qui traînait faisait attendre l'autre sans limite. Aucun compte à rebours n'est affiché.
 - Liaison directe : pas entre un joueur du PC (ou du réseau) du serveur et un joueur d'Internet, où le relais
   vaut autant ; elle échoue avec les box et les réseaux mobiles qui changent de port selon le destinataire.
   Testée sur ce PC seulement (deux jeux et le serveur sur la même machine), jamais par Internet.
