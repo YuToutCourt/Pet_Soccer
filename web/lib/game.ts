@@ -177,6 +177,12 @@ export interface Tier {
   badge: string;
 }
 
+/** Image d'un badge de rang dans la langue de la page : le nom du rang est écrit dessus. Les badges anglais et
+ *  polonais sont dans /img/ranks/<langue>/ (copies de mods/data/Data/Menu/logos/<langue>, make_rank_logos.py). */
+export function rankImg(badge: string, lang: Lang): string {
+  return lang === "fr" ? `/img/ranks/${badge}` : `/img/ranks/${lang}/${badge}`;
+}
+
 export function tierOf(elo: number, lang: Lang): Tier {
   const rank = rankOf(elo);
   const i = RANKS.indexOf(rank);

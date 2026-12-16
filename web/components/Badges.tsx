@@ -1,5 +1,5 @@
 // Logo d'équipe et pastille de rang : sans accès serveur, ils servent aussi dans les composants client (PlayerSearch).
-import { team, tierOf } from "@/lib/game";
+import { rankImg, team, tierOf } from "@/lib/game";
 import type { Lang } from "@/lib/i18n";
 
 export function TeamLogo({ animal, size = 24, className = "" }: { animal: number | null; size?: number; className?: string }) {
@@ -37,7 +37,7 @@ export function SoloRank({ elo, games, lang, size = 16, withElo = false, online 
     <span className="inline-flex items-center gap-1 whitespace-nowrap align-middle" title={(online ? ONLINE_TITLE : SOLO_TITLE)[lang](t.label, elo, games)}>
       <span className="text-[0.65rem] font-bold uppercase tracking-wide text-ink-muted">{online ? ONLINE_LABEL[lang] : "Solo"}</span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/img/ranks/${t.badge}`} alt="" width={size} height={size} className="rounded-full" style={{ width: size, height: size }} />
+      <img src={rankImg(t.badge, lang)} alt="" width={size} height={size} className="rounded-full" style={{ width: size, height: size }} />
       <span style={{ color: t.rank.color }}>{t.label}</span>
       {withElo && <span className="tabular text-ink-muted">{elo}</span>}
     </span>
@@ -50,7 +50,7 @@ export function RankBadge({ elo, lang, size = 32, withName = false }: { elo: num
   return (
     <span className="inline-flex items-center gap-2" title={`${t.label} (${elo} Elo)`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/img/ranks/${t.badge}`} alt={t.label} width={size} height={size} className="rounded-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" style={{ width: size, height: size }} />
+      <img src={rankImg(t.badge, lang)} alt={t.label} width={size} height={size} className="rounded-full drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]" style={{ width: size, height: size }} />
       {withName && (
         <span className="chip" style={{ color: r.color, background: `${r.color}1f`, border: `1px solid ${r.color}55` }}>
           {t.label}

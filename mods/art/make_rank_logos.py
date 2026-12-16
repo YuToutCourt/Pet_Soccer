@@ -2,7 +2,7 @@
 # (data/menu/logos/T_Logo_*.png) : anneau métallique, disque coloré, nom en arc, emblème, reflet.
 # Usage : python mods/art/make_rank_logos.py  ->  mods/data/Data/Menu/logos/T_Rank_*.png (et web/public/img/ranks)
 # Les badges en anglais et en polonais (nom du rang traduit) vont dans logos/en et logos/pl : ModElo.LoadBadges
-# prend ceux de la langue du jeu (ModLang).
+# prend ceux de la langue du jeu (ModLang). Ils sont copiés aussi dans web/public/img/ranks/en et /pl pour le site.
 # Un badge par rang (T_Rank_<Rang>.png, étoiles = numéro du rang) et un par division (T_Rank_<Rang>_<div>.png :
 # 1 étoile = division 3, la plus basse ; 3 étoiles = division 1). Le dernier rang (Challenger) n'a pas de division.
 import math
@@ -336,6 +336,9 @@ def make(index, name, text, mat, disc, emblem, deco, div=0, lang=None):
     if lang:
         os.makedirs(os.path.join(OUT_DIR, lang), exist_ok=True)
         out.save(os.path.join(OUT_DIR, lang, fname))
+        if os.path.isdir(WEB_DIR):
+            os.makedirs(os.path.join(WEB_DIR, lang), exist_ok=True)
+            out.save(os.path.join(WEB_DIR, lang, fname))
         return out
     out.save(os.path.join(OUT_DIR, fname))
     if os.path.isdir(WEB_DIR):
