@@ -847,7 +847,7 @@ class ModStats {
       Record r = new Record();
       r.m_sDate = new SimpleDateFormat("dd/MM/yy HH:mm").format(new Date());
       int[] v = r.m_tValues;
-      v[_MODE] = CoreLogic.m_bChampionships ? _MODE_CUP : (SoccerGame.GetSoccerModule().m_nLevelID >= 15 ? _MODE_EXTRA : _MODE_FRIENDLY);
+      v[_MODE] = CoreLogic.m_bChampionships ? _MODE_CUP : (CoreLogic.IsExtraLevel(SoccerGame.GetSoccerModule().m_nLevelID) ? _MODE_EXTRA : _MODE_FRIENDLY);
       if (ModSurvival.IsActive()) {
          v[_MODE] = _MODE_SURVIVAL;
          v[_SURVIVAL_WAVE] = ModSurvival.GetWave();

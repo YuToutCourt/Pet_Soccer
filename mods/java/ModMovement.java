@@ -37,6 +37,8 @@ class ModMovement {
    private static float m_fLastHead = -100.0F;
    private static float m_fHeadShotDeviation = 1.0F; // dispersion d'un tir de la tête x ce facteur (1 = comme au pied)
    private static float m_fHeadShotTime = 1.0F; // durée de vol d'un tir de la tête x ce facteur (> 1 = plus lent)
+   private static float m_fHeadShotArc = 0.0F; // une tête monte au plus de ça au-dessus du départ ou de la cible (0 = d'origine)
+   private static float m_fHeadShotSpeed = 1000.0F; // vitesse maximale d'une tête quand HeadShotArc est actif (pied : 2000)
    private static float m_fChestDelay = 0.3F; // l'IA garde le ballon après un contrôle de la poitrine (secondes)
    private static AIMatch m_cHeadMatch = null;
    private static float m_fChestChainWindow = 1.0F; // une frappe moins de ce temps après le contrôle = jeu en une touche
@@ -120,6 +122,10 @@ class ModMovement {
             m_fHeadShotDeviation = key.GetFParam(0);
          } else if (key.Equals("HeadShotTime")) {
             m_fHeadShotTime = key.GetFParam(0);
+         } else if (key.Equals("HeadShotArc")) {
+            m_fHeadShotArc = key.GetFParam(0);
+         } else if (key.Equals("HeadShotSpeed")) {
+            m_fHeadShotSpeed = key.GetFParam(0);
          } else if (key.Equals("ChestDelay")) {
             m_fChestDelay = key.GetFParam(0);
          } else if (key.Equals("ChestChainWindow")) {
@@ -187,6 +193,17 @@ class ModMovement {
    static float HeadShotTime() {
       Load();
       return m_fHeadShotTime > 0.1F ? m_fHeadShotTime : 1.0F;
+   }
+
+   // [mod] trajectoire tendue d'une tête (Ball.KickToLob)
+   static float HeadShotArc() {
+      Load();
+      return m_fHeadShotArc;
+   }
+
+   static float HeadShotSpeed() {
+      Load();
+      return m_fHeadShotSpeed > 100.0F ? m_fHeadShotSpeed : 100.0F;
    }
 
    static float ChestDelay() {

@@ -26,6 +26,7 @@ public class AIFootBaller extends FootBaller {
    boolean m_bIsFalling = false;
    boolean m_bJumping = false;
    boolean m_bHeadShot = false;
+   float m_fOneTouchKey = -100.0F; // [mod] moment du dernier appui sur tir, ballon libre (ModOneTouch)
    boolean m_bChestReact = false; // [mod] contrôle de la poitrine de l'IA : garde le ballon ChestDelay avant de jouer
    boolean m_bBallTakenSucces = false;
    boolean m_bAttackKick = false;

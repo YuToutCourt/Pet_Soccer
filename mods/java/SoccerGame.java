@@ -567,17 +567,14 @@ public class SoccerGame extends Game {
    }
 
    void NextLevel() {
+      // [mod] saute intro/outro/onefb (12-14), enroule sur tous les niveaux (stades 21-24 compris)
       CoreLogic.m_nNextLevel++;
       if (CoreLogic.m_nNextLevel > 11 && CoreLogic.m_nNextLevel < 15) {
          CoreLogic.m_nNextLevel = 15;
       }
 
-      if (CoreLogic.m_nNextLevel == 21) {
+      if (CoreLogic.m_nNextLevel >= CoreLogic._LEVELS_COUNT || CoreLogic.m_nNextLevel < 0) {
          CoreLogic.m_nNextLevel = 0;
-      }
-
-      if (CoreLogic.m_nNextLevel < 0) {
-         CoreLogic.m_nNextLevel = 20;
       }
 
       CoreLogic.m_cTeamDataRight = CoreLogic.m_cTeamDataLeft;
@@ -590,15 +587,11 @@ public class SoccerGame extends Game {
    void PreviousLevel() {
       CoreLogic.m_nNextLevel += -1;
       if (CoreLogic.m_nNextLevel > 11 && CoreLogic.m_nNextLevel < 15) {
-         CoreLogic.m_nNextLevel = 15;
+         CoreLogic.m_nNextLevel = 11; // [mod] d'origine : 15, on ne pouvait pas revenir en arrière depuis 15
       }
 
-      if (CoreLogic.m_nNextLevel == 21) {
-         CoreLogic.m_nNextLevel = 0;
-      }
-
-      if (CoreLogic.m_nNextLevel < 0) {
-         CoreLogic.m_nNextLevel = 20;
+      if (CoreLogic.m_nNextLevel < 0 || CoreLogic.m_nNextLevel >= CoreLogic._LEVELS_COUNT) {
+         CoreLogic.m_nNextLevel = CoreLogic._LEVELS_COUNT - 1;
       }
 
       CoreLogic.m_cTeamDataRight = CoreLogic.m_cTeamDataLeft;

@@ -1058,6 +1058,11 @@ public class Strategy {
          float fHeadDev = ModMovement.HeadShotDeviation();
          fDevX *= fHeadDev;
          cShot.m_vDest.fY += fDevY * (fHeadDev - 1.0F);
+      } else if (ModOneTouch.Computing()) {
+         // [mod] reprise en première intention : dispersion x OneTouchDeviation (roles.scr)
+         float fOneDev = ModOneTouch.Deviation();
+         fDevX *= fOneDev;
+         cShot.m_vDest.fY += fDevY * (fOneDev - 1.0F);
       }
       float fXMove = 0.0F;
       Vector vGateDist = new Vector(vGatePos);
@@ -2254,6 +2259,14 @@ public class Strategy {
       Vector vShotDir;
       if (cFBaller.IsUserControled()) {
          vShotDir = cFBaller.m_cTeam.GetTeamController().GetFieldDirFromKeys();
+         if (vShotDir == null && ModOneTouch.Computing()) {
+            // [mod] reprise sans flèche tenue : le receveur fait face au ballon, il frappe droit au but
+            vShotDir = cOppGate.GetPosition();
+            vShotDir.Sub(cFBaller.GetPositionVectorVolatile());
+            vShotDir.fY = 0.0F;
+            vShotDir.Normalize();
+         }
+
          if (vShotDir == null) {
             vShotDir = cFBaller.GetForwardVector();
          }

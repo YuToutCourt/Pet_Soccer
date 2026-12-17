@@ -11,6 +11,7 @@ import { PatchV31 } from "./v31";
 import { PatchV32 } from "./v32";
 import { PatchV33 } from "./v33";
 import { PatchV34 } from "./v34";
+import { PatchV35 } from "./v35";
 
 // Stats avant / après (mods/data/Data/team_stats.scr). Ordre : Force, Précision, Réflexe.
 type Stats = [number, number, number];
@@ -1144,7 +1145,10 @@ export default async function Page() {
   const t = T[lang];
   return (
     <div className="space-y-14">
-      <PatchV34 lang={lang} />
+      <PatchV35 lang={lang} />
+      <div className="border-t border-white/10 pt-10">
+        <PatchV34 lang={lang} />
+      </div>
       <div className="border-t border-white/10 pt-10">
         <PatchV33 lang={lang} />
       </div>

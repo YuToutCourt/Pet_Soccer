@@ -104,7 +104,7 @@ class ModLobby {
    static final int _NOTICE_DODGED = 1;
    static final int _NOTICE_PEER_DODGED = 2;
    static final int _CODE_LENGTH = 4;
-   static final int _LEVELS = 12; // stades proposés : ceux des 12 équipes d'origine
+   static final int _LEVELS = ModStadiums._ONLINE_COUNT; // stades proposés : un par équipe (numéro de l'équipe, ModStadiums.OnlineLevel)
    static final long _SILENCE_MS = 6000L;
 
    // --- réglages (data\online.scr, puis debugconf.scr pour les tests) ---
@@ -952,7 +952,7 @@ class ModLobby {
 
    static void NextLevel(int nDelta) {
       if (IsHost() && !m_bRanked) {
-         // -1 (au hasard), puis les 12 stades
+         // -1 (au hasard), puis les 16 stades
          m_nLevel = (m_nLevel + 1 + nDelta + _LEVELS + 1) % (_LEVELS + 1) - 1;
          m_lNextSend = 0L;
       }
@@ -1097,7 +1097,7 @@ class ModLobby {
       CoreLogic.m_cTeamDataLeft.SetClothesId(tTeams[1]);
       CoreLogic.m_cTeamDataRight = new TeamData(ETeams.GetTeamData(tTeams[2]));
       CoreLogic.m_cTeamDataRight.SetClothesId(tTeams[3]);
-      CoreLogic.m_nNextLevel = nLevel;
+      CoreLogic.m_nNextLevel = ModStadiums.OnlineLevel(nLevel); // [mod] stade = numéro de son équipe
       if (m_bCupRoom && !bSpectator) {
          ModOnlineCup.OnFriendMatchBegin(bHost); // retour à l'écran du tournoi, but en or dans le tableau
       } else if (m_bLeagueRoom && !bSpectator) {

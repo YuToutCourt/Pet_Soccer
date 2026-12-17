@@ -2,6 +2,8 @@
 // carte du terrain avec les 6 joueurs de champ (numéros 2 à 7, le gardien est le 1) ; clic sur un joueur pour le
 // sélectionner, clic sur le terrain pour le déplacer. Une carte par situation : jeu, coup d'envoi, touche, dégagement.
 // À droite : schéma (préréglage de tous les rôles), rôle du joueur sélectionné.
+// [mod] Stratégies du joueur (2026-12-17) : nom tapé dans ID_STRAT_NAME, « enregistrer » / « supprimer » ; elles
+// suivent les schémas dans la liste « < > » et gardent rôles et placements de toutes les situations (strategies.dat).
 public class MenuTactics extends SoccerUserInterface {
    static final String _TEX = "data/menu/tactics_field.png";
    // rectangles de la planche (512x512), alignés sur mods/art/make_tactics_field.py
@@ -24,10 +26,12 @@ public class MenuTactics extends SoccerUserInterface {
    UIStatic m_cGK = null;
    UIStatic m_cBall = null;
    UIStatic[] m_tTokens = new UIStatic[ModTactics._SLOTS];
+   UIEdit m_cName = null; // [mod] nom de la stratégie à enregistrer
+   String[] m_tStrats = new String[0]; // [mod] stratégies du profil, après les schémas dans la liste « < > »
    UITexture[][] m_tTokenTex = new UITexture[ModTactics._SLOTS][];
    int m_nAnimal = -1;
    ModTactics.Composition m_cComp = null;
-   int m_nSchemeIndex = -1; // -1 = personnalisé
+   int m_nSchemeIndex = -1; // -1 = personnalisé ; au-delà des schémas de roles.scr : stratégie du joueur
    int m_nSituation = ModTactics._SIT_PLAY;
    int m_nSelected = 0;
    boolean m_bOpen = false; // [mod] l'écran est affiché
@@ -49,6 +53,10 @@ public class MenuTactics extends SoccerUserInterface {
       this.m_cField = this.GetElem("ID_FIELD");
       this.m_cGK = (UIStatic)this.GetElem("ID_TOK_GK");
       this.m_cBall = (UIStatic)this.GetElem("ID_TOK_BALL");
+      this.m_cName = (UIEdit)this.GetElem("ID_STRAT_NAME");
+      if (this.m_cName != null) {
+         this.m_cName.m_sForbiddenChars = ";&\"\\";
+      }
 
       for (int i = 0; i < ModTactics._SLOTS; i++) {
          this.m_tTokens[i] = (UIStatic)this.GetElem("ID_TOK" + i);
@@ -108,6 +116,13 @@ public class MenuTactics extends SoccerUserInterface {
       this.m_sBaseTitle = Text.Get("&TacticsTitle&") + (td != null ? " : " + td.m_sName : "");
       this.m_cTitle.SetText(this.m_sBaseTitle);
       this.m_nSchemeIndex = this.FindScheme(this.m_cComp.m_sScheme);
+      this.ReloadStrategies();
+      String sStrat = ModTactics.FindStrategy(this.m_cComp);
+      if (sStrat != null && this.StrategyPos(sStrat) >= 0) {
+         this.m_nSchemeIndex = this.BuiltinCount() + this.StrategyPos(sStrat);
+      }
+
+      this.SetNameText(sStrat != null ? sStrat : "");
       this.m_nSituation = ModTactics._SIT_PLAY;
       this.m_nSelected = 0;
       this.Refresh();
@@ -193,7 +208,9 @@ public class MenuTactics extends SoccerUserInterface {
    // ---------------------------------------------------------------- affichage
 
    void Refresh() {
-      if (this.m_nSchemeIndex >= 0) {
+      if (this.IsStrategyIndex()) {
+         this.m_cScheme.SetText(this.StrategyName());
+      } else if (this.m_nSchemeIndex >= 0) {
          this.m_cScheme.SetText(Text.Get("&" + ModTactics.GetScheme(this.m_nSchemeIndex).m_sText + "&"));
       } else {
          this.m_cScheme.SetText(Text.Get("&SchemeCustom&"));
@@ -258,6 +275,11 @@ public class MenuTactics extends SoccerUserInterface {
    }
 
    void ShowSchemeInfo() {
+      if (this.IsStrategyIndex()) {
+         this.m_cInfo.SetText(Text.Get("&TacticsStratInfo&"));
+         return;
+      }
+
       String sKey = this.m_nSchemeIndex >= 0 ? ModTactics.GetScheme(this.m_nSchemeIndex).m_sText : "SchemeCustom";
       this.m_cInfo.SetText(Text.Get("&" + sKey + "Info&") + Text.Get("&TacticsHint&"));
    }
@@ -297,17 +319,39 @@ public class MenuTactics extends SoccerUserInterface {
             break;
          }
       }
+
+      // [mod] composition identique à une stratégie enregistrée : son nom
+      String sStrat = ModTactics.FindStrategy(this.m_cComp);
+      if (sStrat != null && this.StrategyPos(sStrat) >= 0) {
+         this.m_nSchemeIndex = this.BuiltinCount() + this.StrategyPos(sStrat);
+      }
    }
 
    // un schéma remet tous les rôles et tous les placements par défaut
    void OnScheme(int nDelta) {
-      int nCount = ModTactics.GetSchemeCount();
+      int nBuiltin = this.BuiltinCount();
+      int nCount = nBuiltin + this.m_tStrats.length;
       if (nCount == 0) {
          return;
       }
 
       int nIndex = this.m_nSchemeIndex < 0 ? (nDelta > 0 ? 0 : nCount - 1) : (this.m_nSchemeIndex + nDelta + nCount) % nCount;
       this.m_nSchemeIndex = nIndex;
+      // [mod] stratégie du joueur : rôles et placements enregistrés
+      if (nIndex >= nBuiltin) {
+         String sName = this.m_tStrats[nIndex - nBuiltin];
+         ModTactics.Composition c = ModTactics.GetStrategy(sName);
+         if (c != null) {
+            this.m_cComp = c;
+         }
+
+         this.SetNameText(sName);
+         this.Refresh();
+         this.ShowSchemeInfo();
+         return;
+      }
+
+      this.SetNameText("");
       ModTactics.Scheme cScheme = ModTactics.GetScheme(nIndex);
       this.m_cComp.m_sScheme = cScheme.m_sId;
       this.m_cComp.m_tRoles = cScheme.m_tRoles != null ? ModTactics.SortByDepth(cScheme.m_tRoles) : null;
@@ -427,6 +471,96 @@ public class MenuTactics extends SoccerUserInterface {
       return true;
    }
 
+   // ---------------------------------------------------------------- stratégies du joueur
+
+   int BuiltinCount() {
+      return ModTactics.GetSchemeCount();
+   }
+
+   boolean IsStrategyIndex() {
+      int k = this.m_nSchemeIndex - this.BuiltinCount();
+      return k >= 0 && k < this.m_tStrats.length;
+   }
+
+   String StrategyName() {
+      return this.IsStrategyIndex() ? this.m_tStrats[this.m_nSchemeIndex - this.BuiltinCount()] : null;
+   }
+
+   int StrategyPos(String sName) {
+      for (int i = 0; i < this.m_tStrats.length; i++) {
+         if (this.m_tStrats[i].equalsIgnoreCase(sName)) {
+            return i;
+         }
+      }
+
+      return -1;
+   }
+
+   void ReloadStrategies() {
+      this.m_tStrats = ModTactics.GetStrategyNames();
+   }
+
+   void SetNameText(String s) {
+      if (this.m_cName != null) {
+         this.m_cName.SetCheck(false);
+         this.m_cName.SetText(s);
+      }
+   }
+
+   String TypedName() {
+      return ModTactics.CleanStrategyName(this.m_cName != null ? this.m_cName.m_sEditText : "");
+   }
+
+   // « enregistrer » ou Entrée dans le champ : la composition affichée sous le nom tapé (remplace celle du même nom)
+   void OnSaveStrategy() {
+      String sName = this.TypedName();
+      if (sName.length() == 0) {
+         this.m_cInfo.SetText(Text.Get("&TacticsStratNoName&"));
+         if (this.m_cName != null) {
+            this.m_cName.SetFocus(true);
+            this.m_cName.SetCheck(true);
+         }
+
+         return;
+      }
+
+      if (!ModTactics.SaveStrategy(sName, this.m_cComp)) {
+         this.m_cInfo.SetText(Text.Get("&TacticsStratFull&"));
+         return;
+      }
+
+      this.ReloadStrategies();
+      int k = this.StrategyPos(sName);
+      if (k >= 0) {
+         this.m_nSchemeIndex = this.BuiltinCount() + k;
+         sName = this.m_tStrats[k];
+      }
+
+      this.SetNameText(sName);
+      this.Refresh();
+      this.m_cInfo.SetText(Text.Get("&TacticsStratSaved&") + " " + sName);
+   }
+
+   // « supprimer » : la stratégie affichée, sinon celle dont le nom est tapé. La composition reste à l'écran.
+   void OnDeleteStrategy() {
+      String sName = this.IsStrategyIndex() ? this.StrategyName() : this.TypedName();
+      if (sName == null || sName.length() == 0 || !ModTactics.DeleteStrategy(sName)) {
+         this.m_cInfo.SetText(Text.Get("&TacticsStratNone&"));
+         return;
+      }
+
+      this.ReloadStrategies();
+      this.SetNameText("");
+      if (this.IsOrigin()) {
+         this.m_nSchemeIndex = this.FindScheme(this.m_cComp.m_sScheme);
+      } else {
+         this.UpdateSchemeName();
+      }
+
+      this.Refresh();
+      this.m_cInfo.SetText(Text.Get("&TacticsStratDeleted&") + " " + sName);
+   }
+
    void OnOK() {
       this.Save();
       this.Close();
@@ -467,7 +601,16 @@ public class MenuTactics extends SoccerUserInterface {
             this.OnRole(-1);
          } else if (sId.equals("ID_ROLE_NEXT")) {
             this.OnRole(1);
+         } else if (sId.equals("ID_STRAT_SAVE")) {
+            this.OnSaveStrategy();
+         } else if (sId.equals("ID_STRAT_DELETE")) {
+            this.OnDeleteStrategy();
          }
+      }
+
+      // [mod] Entrée dans le champ du nom : enregistre
+      if (nCommand == 3 && cSender == this.m_cName) {
+         this.OnSaveStrategy();
       }
    }
 }

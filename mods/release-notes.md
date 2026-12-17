@@ -1,19 +1,24 @@
 ## Pet Soccer Online
 
-### Nouveautés de la 3.4
+### Nouveautés de la 3.5
 
 Détails sur la page **Patch** du site.
 
-- **En ligne : remises en jeu en 10 s maximum.** Un joueur pouvait faire attendre l'autre sans fin sur une touche, un
-  corner ou un dégagement. Au bout de 10 secondes, la passe part toute seule vers le coéquipier que l'IA aurait choisi.
-- **Nouveaux arbitres.** Panda, Tigre, Pingouin et Éléphant peuvent arbitrer, et passent aussi dans l'écran de démo.
-- **Mise à jour plus claire.** Quand le mod n'est pas à jour, ou pas à la même version que celui de ton ami, le
-  message dit quoi faire.
+- **4 nouveaux stades.** Panda, Tigre, Pingouin et Éléphant jouent enfin chez eux, avec des décors neufs : un jardin
+  de montagne chinois avec sa pagode pour le Panda, une jungle avec son temple et sa cascade pour le Tigre, une banquise
+  avec son phare pour le Pingouin, une savane au point d'eau pour l'Éléphant (avec sa propre musique). En ligne, les
+  16 stades peuvent être tirés au sort ou choisis dans un salon privé.
+- **Reprise de volée.** Appuie sur tir juste avant qu'une passe à ras de terre arrive : ton joueur frappe au contact,
+  sans contrôler. La frappe est un peu moins précise et moins rapide qu'un tir arrêté. L'IA le fait aussi près du but.
+- **Stratégies nommées.** Dans l'écran Tactique, tape un nom et clique sur « enregistrer » : ta composition (rôles et
+  placements de toutes les situations) se retrouve dans la liste avec les schémas. 20 stratégies par profil.
+- **Têtes plus tendues.** Près des cages, une tête ne part plus en cloche au-dessus de la barre : elle file plus droit,
+  un peu moins vite qu'un tir au pied.
 
 ### À savoir
 
-- **La 3.4 joue en ligne avec la 3.3.** En ligne, c'est l'hôte qui calcule le match : la limite de 10 s s'applique
-  quand l'hôte est en 3.4. La mise à jour se fait toute seule au prochain lancement par le raccourci « Pet Soccer (mod) ».
+- **La 3.5 ne joue pas en ligne avec la 3.4** (nouveaux stades). La mise à jour se fait toute seule au prochain
+  lancement par le raccourci « Pet Soccer (mod) ».
 
 ### Nouveau joueur : installer
 

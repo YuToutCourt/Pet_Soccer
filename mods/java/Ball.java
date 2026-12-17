@@ -889,13 +889,32 @@ public class Ball extends FieldObject {
 
             // [mod] tête : vol plus long (HeadShotTime, roles.scr), même point d'arrivée ; le gardien a plus de temps
             // (GoalKeeperNotice lit la vitesse du tir)
-            float fHeadTime = bHeadShot ? ModMovement.HeadShotTime() : 1.0F;
+            // [mod] reprise de volée en lob : même chose avec 1 / OneTouchSpeed (ModOneTouch)
+            float fHeadTime = bHeadShot ? ModMovement.HeadShotTime() : 1.0F / ModOneTouch.SpeedMul();
             if (fHeadTime != 1.0F) {
                float fGravity = 10.0F * this.GetMass();
                float fTargetHeight = fSh / fMulCoef;
                fShotTime *= fHeadTime;
                fPower = fDistance / fShotTime;
                fPowerUp = fTargetHeight / fShotTime + fGravity * fShotTime / 2.0F;
+            }
+
+            // [mod] tête : vol tendu (HeadShotArc / HeadShotSpeed, roles.scr). La durée de vol ci-dessus ne dépend pas
+            // de la distance : près des cages, la tête montait en cloche au-dessus de la barre (mesuré : départ 95,
+            // sommet 343, barre 286, à 5 m du but). Et la hauteur de la tête s'ajoutait à la hauteur visée.
+            // Ici : départ réel -> hauteur visée, sommet au plus HeadShotArc au-dessus du départ ou de la cible, et
+            // vitesse au plus HeadShotSpeed (le gardien garde du temps), sans jamais voler plus longtemps qu'avant.
+            float fHeadArc = bHeadShot ? ModMovement.HeadShotArc() : 0.0F;
+            if (fHeadArc > 0.0F) {
+               float fGravity = 10.0F * this.GetMass();
+               float fStart = vPos.fY - this.TerrainHeight(vPos.fX, vPos.fZ);
+               float fRise = fSh / fMulCoef - fStart; // hauteur visée par rapport au départ
+               float fUpMax = (float)Math.sqrt(2.0F * fGravity * (Math.max(0.0F, fRise) + fHeadArc));
+               float fFlatTime = (fUpMax + (float)Math.sqrt(fUpMax * fUpMax - 2.0F * fGravity * fRise)) / fGravity;
+               float fSlowTime = fDistance / ModMovement.HeadShotSpeed();
+               fShotTime = Math.max(fFlatTime, Math.min(fSlowTime, fShotTime));
+               fPower = fDistance / fShotTime;
+               fPowerUp = fRise / fShotTime + fGravity * fShotTime / 2.0F;
             }
          } else {
             GameObject.CrashLog("ERROR:  KickToLob: cShot == null");
@@ -1061,7 +1080,7 @@ public class Ball extends FieldObject {
       AIFootBaller.Shot cDefence = null;
       if (bShoot) {
          this.SetShooted();
-         fPower = this.fMaxKickSpeed * fShooterPowerMul;
+         fPower = this.fMaxKickSpeed * fShooterPowerMul * ModOneTouch.SpeedMul(); // [mod] reprise : OneTouchSpeed
          if (cShot != null) {
             cDefence = new AIFootBaller.Shot();
             cShot.CopyTo(cDefence);

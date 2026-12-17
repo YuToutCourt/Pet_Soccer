@@ -593,6 +593,173 @@ class ModTactics {
       }
    }
 
+   // ---------------------------------------------------------------- stratégies nommées du joueur
+
+   // [mod] strategies.dat : stratégies enregistrées sous un nom dans l'écran Tactique, communes à toutes les équipes
+   // d'un profil. Une ligne par stratégie : "profil;nom;" + ToLine (schéma;rôles;jeu;engagement;touche;dégagement).
+   static final String _STRAT_FILE = "strategies.dat";
+   static final int _STRAT_MAX = 20; // par profil
+   static final int _STRAT_NAME_MAX = 20; // caractères
+   private static java.util.Vector m_vStrats = null; // String[3] : profil, nom, ligne (ordre d'enregistrement)
+
+   private static void LoadStrategies() {
+      if (m_vStrats != null) {
+         return;
+      }
+
+      Load();
+      m_vStrats = new java.util.Vector();
+      File f = new File(_STRAT_FILE);
+      if (!f.exists()) {
+         return;
+      }
+
+      try {
+         BufferedReader in = new BufferedReader(new FileReader(f));
+
+         for (String sLine = in.readLine(); sLine != null; sLine = in.readLine()) {
+            int a = sLine.indexOf(';');
+            int b = a < 0 ? -1 : sLine.indexOf(';', a + 1);
+            if (b > a + 1 && b + 1 < sLine.length()) {
+               String sName = CleanStrategyName(sLine.substring(a + 1, b));
+               if (sName.length() > 0) {
+                  m_vStrats.addElement(new String[]{sLine.substring(0, a), sName, sLine.substring(b + 1)});
+               }
+            }
+         }
+
+         in.close();
+      } catch (Exception e) {
+         GameObject.CrashLog("[mod] tactique : lecture de " + _STRAT_FILE + " impossible : " + e + "\n");
+      }
+   }
+
+   private static void SaveStrategies() {
+      try {
+         FileWriter out = new FileWriter(_STRAT_FILE);
+
+         for (int i = 0; i < m_vStrats.size(); i++) {
+            String[] t = (String[])m_vStrats.elementAt(i);
+            out.write(t[0] + ";" + t[1] + ";" + t[2] + "\r\n");
+         }
+
+         out.close();
+      } catch (Exception e) {
+         GameObject.CrashLog("[mod] tactique : ecriture de " + _STRAT_FILE + " impossible : " + e + "\n");
+      }
+   }
+
+   // nom tapé : sans ';' (séparateur) ni '&' (clés de texte), espaces au bord retirés, longueur bornée
+   static String CleanStrategyName(String s) {
+      if (s == null) {
+         return "";
+      }
+
+      s = s.replace(';', ' ').replace('&', ' ').replace('"', ' ').trim();
+      return s.length() > _STRAT_NAME_MAX ? s.substring(0, _STRAT_NAME_MAX).trim() : s;
+   }
+
+   private static int StrategyIndex(String sName) {
+      String sPlayer = GetPlayerName();
+
+      for (int i = 0; i < m_vStrats.size(); i++) {
+         String[] t = (String[])m_vStrats.elementAt(i);
+         if (t[0].equals(sPlayer) && t[1].equalsIgnoreCase(sName)) {
+            return i;
+         }
+      }
+
+      return -1;
+   }
+
+   // noms des stratégies du profil courant, dans l'ordre d'enregistrement
+   static String[] GetStrategyNames() {
+      LoadStrategies();
+      String sPlayer = GetPlayerName();
+      java.util.Vector v = new java.util.Vector();
+
+      for (int i = 0; i < m_vStrats.size(); i++) {
+         String[] t = (String[])m_vStrats.elementAt(i);
+         if (t[0].equals(sPlayer)) {
+            v.addElement(t[1]);
+         }
+      }
+
+      String[] tNames = new String[v.size()];
+      v.copyInto(tNames);
+      return tNames;
+   }
+
+   // copie de la stratégie, null si elle n'existe pas
+   static Composition GetStrategy(String sName) {
+      LoadStrategies();
+      int i = StrategyIndex(CleanStrategyName(sName));
+      return i < 0 ? null : FromLine(((String[])m_vStrats.elementAt(i))[2]);
+   }
+
+   // enregistre (ou remplace, même nom sans tenir compte des majuscules) ; faux si le nom est vide ou la liste pleine
+   static boolean SaveStrategy(String sName, Composition c) {
+      LoadStrategies();
+      sName = CleanStrategyName(sName);
+      if (sName.length() == 0 || c == null) {
+         return false;
+      }
+
+      int i = StrategyIndex(sName);
+      String[] t = new String[]{GetPlayerName(), sName, ToLine(c)};
+      if (i >= 0) {
+         m_vStrats.setElementAt(t, i);
+      } else {
+         if (GetStrategyNames().length >= _STRAT_MAX) {
+            return false;
+         }
+
+         m_vStrats.addElement(t);
+      }
+
+      SaveStrategies();
+      return true;
+   }
+
+   static boolean DeleteStrategy(String sName) {
+      LoadStrategies();
+      int i = StrategyIndex(CleanStrategyName(sName));
+      if (i < 0) {
+         return false;
+      }
+
+      m_vStrats.removeElementAt(i);
+      SaveStrategies();
+      return true;
+   }
+
+   // nom de la stratégie enregistrée identique à cette composition (rôles et placements), null si aucune
+   static String FindStrategy(Composition c) {
+      LoadStrategies();
+      if (c == null) {
+         return null;
+      }
+
+      String sLine = StrategyKey(ToLine(c));
+      String sPlayer = GetPlayerName();
+
+      for (int i = 0; i < m_vStrats.size(); i++) {
+         String[] t = (String[])m_vStrats.elementAt(i);
+         if (t[0].equals(sPlayer) && StrategyKey(ToLine(FromLine(t[2]))).equals(sLine)) {
+            return t[1];
+         }
+      }
+
+      return null;
+   }
+
+   // ligne de ToLine sans le nom du schéma (l'écran Tactique le recalcule) : rôles et placements seulement.
+   // Jeu d'origine (pas de rôles) : la ligne entière
+   private static String StrategyKey(String sLine) {
+      int i = sLine.indexOf(';');
+      return i < 0 ? sLine : sLine.substring(i + 1);
+   }
+
    // ---------------------------------------------------------------- placements (communs à la carte et au match)
 
    static float LToX(float fL) {

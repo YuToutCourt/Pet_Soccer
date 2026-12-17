@@ -16,7 +16,7 @@ class ModNet {
    static final int _MAGIC = 0x50534E31; // "PSN1"
    // Version du mod pour le jeu en ligne : à augmenter dès que les paquets ou les règles du match changent.
    // Le serveur ne met dans un même salon que deux jeux de même version.
-   static final int _MOD_VERSION = 20; // 6 : ligue en ligne (match entre amis, but en or en playoffs) ; 7 : caméra propre au client ;
+   static final int _MOD_VERSION = 21; // 6 : ligue en ligne (match entre amis, but en or en playoffs) ; 7 : caméra propre au client ;
    // 8 : statistiques des matchs en ligne (PKT_MATCH_STATS), matchs des salons privés enregistrés par le serveur ;
    // 9 : secret de session avec le serveur (dialogue 6) ; 10 : spectateurs (copie de l'état pour eux, dialogue 7)
    // 11 : équilibrage après la méta (Force : portée et hauteur des tirs, gardiens, jauge de rattrapage)
@@ -29,6 +29,7 @@ class ModNet {
    // 18 : passes dans la course freinées, ballon fou qui écarte des adversaires, tir double en l'air
    // 19 : nouveaux modèles Panda et Tigre (vMeshExtents), team_stats.scr réécrit (empreinte anti-triche)
    // 20 : 3.0, Pingouin et Éléphant (index 14-15), stat Gardien (PKT_RULES), tournoi en ligne (PKT_CUP)
+   // 21 : stades des 4 nouvelles équipes (stade en ligne 12-15, ModStadiums), reprise de volée (roles.scr)
    static final int _ROLE_NONE = 0;
    static final int _ROLE_HOST = 1;
    static final int _ROLE_CLIENT = 2;

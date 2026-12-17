@@ -426,16 +426,16 @@ public class ETeams {
             return 10;
          case 11:
             return 11;
-         // [mod] pas de stade propre : Panda chez les gorilles (jungle), Tigre chez les pantheres
+         // [mod] stades propres depuis le 2026-12-17 (ModStadiums, niveaux 21 à 24) : jardin zen, jungle,
+         // banquise, savane au point d'eau. Avant : chez les gorilles, les panthères, les ours, les girafes.
          case 12:
-            return 6;
+            return 21;
          case 13:
-            return 8;
-         // [mod] 3.0 : Pingouin chez les ours, Elephant chez les girafes
+            return 22;
          case 14:
-            return 0;
+            return 23;
          case 15:
-            return 5;
+            return 24;
          default:
             return -1;
       }

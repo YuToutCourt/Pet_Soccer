@@ -43,7 +43,7 @@ public class CoreLogic {
    static final int _LEVEL_EXTRA_5 = 19;
    static final int _LEVEL_EXTRA_6 = 20;
    static final int _LAST_LEVEL_DUMMY = 21;
-   static int _LEVELS_COUNT = 21;
+   static int _LEVELS_COUNT = 25; // [mod] 21-24 : stades des Pandas, Tigres, Pingouins, Éléphants (ModStadiums)
    static String[] sLevelFileNames = new String[]{
       "data/levels/niedzwiedzie/niedzwiedzie.map",
       "data/levels/byki/byki.map",
@@ -65,7 +65,11 @@ public class CoreLogic {
       "data/levels/E3ParkMaze/E3ParkMaze.map",
       "data/levels/E4TheRedPlanet/E4TheRedPlanet.map",
       "data/levels/E5RainingCats&Dogs/E5RainingCats&Dogs.map",
-      "data/levels/E6ThreeASide/E6ThreeASide.map"
+      "data/levels/E6ThreeASide/E6ThreeASide.map",
+      "data/levels/pand/pand.map",
+      "data/levels/tygrys/tygrys.map",
+      "data/levels/pingwinylody/pingwinylody.map",
+      "data/levels/slonie/slonie.map"
    };
    static String[] sLevelNames = new String[]{
       "_LEVEL_BEARS",
@@ -88,7 +92,11 @@ public class CoreLogic {
       "&LevelNameExtra3&",
       "&LevelNameExtra4&",
       "&LevelNameExtra5&",
-      "&LevelNameExtra6&"
+      "&LevelNameExtra6&",
+      "_LEVEL_PANDAS",
+      "_LEVEL_TIGERS",
+      "_LEVEL_PENGUINS",
+      "_LEVEL_ELEPHANTS"
    };
    static String[] sLevelMusic = new String[]{
       "data/Music/bears.ogg",
@@ -112,7 +120,10 @@ public class CoreLogic {
       "data/Music/extra.ogg",
       "data/Music/extra.ogg",
       "data/Music/extra.ogg",
-      "data/Music/extra.ogg"
+      "data/Music/panda.ogg",
+      "data/Music/panthers.ogg",
+      "data/Music/bears.ogg",
+      "data/Music/elephant.ogg"
    };
    static String[] sLevelLoopSounds = new String[]{
       null,
@@ -135,7 +146,11 @@ public class CoreLogic {
       "data/sounds/forestLoop.wav",
       null,
       "data/sounds/forestLoop.wav",
-      "data/sounds/forestLoop.wav"
+      "data/sounds/forestLoop.wav",
+      "data/sounds/forestLoop.wav",
+      "data/sounds/goryle_loop.wav",
+      null,
+      "data/sounds/wiatr_loop.wav"
    };
    java.util.Vector m_Players = new java.util.Vector();
    static int _MENU_MUSIC_NORMAL = 0;
@@ -145,7 +160,7 @@ public class CoreLogic {
    boolean m_bPlayOutro = false;
 
    static boolean IsExtraLevel(int nLevel) {
-      return nLevel >= 15;
+      return nLevel >= 15 && nLevel <= 20; // [mod] les stades 21-24 des nouvelles équipes ne sont pas des terrains bonus
    }
 
    CoreLogic() {

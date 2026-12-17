@@ -2,8 +2,9 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "What's new in 3.4")
-String("PatchLine1", "- Online: restarts take 10 s max")
-String("PatchLine2", "- New teams can referee too")
-String("PatchLine3", "- Clearer update message")
-String("PatchLine4", "- Plays online with 3.3")
+String("PatchTitle", "What's new in 3.5")
+String("PatchLine1", "- 4 new home stadiums")
+String("PatchLine2", "- One-touch shots on ground passes")
+String("PatchLine3", "- Tactics: save named strategies")
+String("PatchLine4", "- Flatter headers near goal")
+String("PatchLine5", "- Not online-compatible with 3.4")

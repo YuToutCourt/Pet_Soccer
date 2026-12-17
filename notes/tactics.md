@@ -83,6 +83,20 @@
   résolution) utilisent `m_tUIs.length`, sinon l'écran Tactique reste affiché sous le suivant.
 - Piège : `GameObject.CrashLog` interprète `%` comme un format, ne pas en mettre dans les messages.
 
+## Stratégies nommées (`ModTactics`, `MenuTactics`, 2026-12-17)
+- Demande (todo.md) : enregistrer sa propre stratégie pour la retrouver dans la liste. Choix de l'utilisateur : un nom
+  tapé au clavier (pas d'emplacements Perso 1..5).
+- Cadre « Composition » : sous la description, champ « Nom » (`ID_STRAT_NAME`, `UIEdit`, `; & " \` interdits) et
+  boutons « enregistrer » / « supprimer » (`ID_STRAT_SAVE`, `ID_STRAT_DELETE`). Entrée dans le champ = enregistrer.
+- Le sélecteur de schéma `< >` passe les schémas puis les stratégies du joueur (`m_nSchemeIndex` au-delà du nombre de
+  schémas). Une stratégie charge toute la composition (rôles et placements des 4 situations) et met son nom dans le
+  champ ; un schéma vide le champ. Même nom (sans tenir compte des majuscules) = la stratégie est remplacée.
+- Sauvegarde `strategies.dat` : `profil;nom;ligne ToLine`, CRLF, 20 stratégies au plus par profil, nom de 20 caractères
+  au plus. `FindStrategy` reconnaît une composition affichée en comparant la ligne `ToLine` sans le nom du schéma.
+- Supprimer garde la composition à l'écran (elle redevient « Personnalisé » ou le schéma qu'elle égale).
+- Textes `TacticsStrat*` (fr/en/pl). Interface générée par `mods/ui/make_tactics_scr.py` (bouton et champ clonés de
+  `ChoosePlayer*.scr`).
+
 ## Carte et placements (`ModTactics`, `MenuTactics`)
 - Repère : profondeur 0 = son but, 1 = but adverse ; latéral 0 = **haut de l'écran**, 1 = bas. Caméra par défaut côté X
   faible, tournée vers X croissant : haut = X élevé (`_TOP_IS_HIGH_X`, vérifié sur la mini-carte). Comme dans le jeu
@@ -155,6 +169,32 @@
 - Mod : `HeadShotDeviation` multiplie la dispersion d'une tête (largeur et hauteur, donc plus de têtes à côté ou
   au-dessus), `HeadShotTime` allonge la durée du vol vers le même point (le gardien a plus de temps). `1` et `1`
   reviennent au jeu d'origine. Fichier de règles : `game_files.json` change, serveur à mettre à jour avec les jeux.
+- 2026-12-17, « la tête part trop haut près des cages » : la durée de vol d'une tête (`Ball.KickToLob`) ne dépend
+  pas de la distance, et la hauteur de la tête s'ajoutait à la hauteur visée. Mesuré à 5 m du but : départ 95, sommet
+  343, barre 286 (cloche, souvent au-dessus) ; `HeadShotTime` aggravait la cloche. `HeadShotArc` (40) : la tête va du
+  départ réel à la hauteur visée et monte au plus de 40 au-dessus du départ ou de la cible ; `HeadShotSpeed` (1000, un
+  tir au pied fait 2000) garde du temps au gardien, sans voler plus longtemps qu'avant. `HeadShotArc(0)` = cloche d'origine.
+
+## Reprise de volée (`ModOneTouch`, `OneTouch*` dans `roles.scr`, 2026-12-17)
+- Retour d'un joueur polonais (todo.md) : sur une passe à ras de terre dans la surface, pas de tir en première
+  intention ; le joueur contrôle, puis tire à l'appui suivant.
+- Jeu d'origine : `ActionReceiveBall` (ballon bas) joue toujours la réaction `przyjecie_dol` (contrôle) puis attache
+  le ballon ; le tir ne part qu'après.
+- Mod : un appui sur tir quand le ballon n'a pas de porteur (`InputDigital`, `ModOneTouch.OnShotKey`) arme la reprise
+  pendant `OneTouchKeyTime` s (0,5). Si le receveur est humain, pas gardien, match en jeu (`AIMatch` état 0) et que
+  `Strategy.GetShotDescription` donne un tir, la réception joue `strzal` (animation `kopniecie`), le joueur se tourne
+  vers le but (flèches tenues = direction du tir, sinon le but adverse) et frappe dès qu'il touche le ballon
+  (`AIFootBaller.RealKick` : effets, gardien prévenu, tir compté). Dispersion × `OneTouchDeviation` (1,25) : une reprise
+  est moins précise qu'un tir arrêté. `OneTouch(0)` = jeu d'origine.
+- Test : `!OneTouchTest(i)` + `OneTouchTest(1)` dans `debugconf.scr` laisse aussi l'IA reprendre (match méta) et écrit
+  `[mod] reprise : ...` dans `crash.log`. Fichier de règles : empreinte de `roles.scr` changée (`game_files.json`).
+- 2026-12-17 (retour de l'utilisateur) : l'IA ne reprenait jamais, et la reprise était trop forte.
+  - IA : `OneTouchAIChance` (0,5) = chance qu'un joueur de l'IA reprenne une passe à ras de terre d'un coéquipier à
+    moins de `OneTouchAIDist` (1200, comme les têtes) du but adverse ; sinon contrôle. Chaque reprise de l'IA est
+    écrite dans `crash.log` (`[mod] reprise : ...`).
+  - Moins forte : `OneTouchSpeed` (0,8) ralentit la frappe (`Ball.KickTo`, et la durée de vol d'un lob), donc le
+    gardien (`GoalKeeperNotice`) a plus de temps ; `OneTouchDeviation` passe de 1,25 à 1,5. Autres leviers :
+    `OneTouchKeyTime` (fenêtre d'appui plus courte = plus dur à déclencher).
 
 ## Interception des passes par l'IA (`ModIntercept`, `Intercept_level` dans `difficulty.scr`, 2026-12-14)
 - Demande : sur certaines passes lentes, l'IA restait immobile au lieu d'aller chercher le ballon ; à partir d'un

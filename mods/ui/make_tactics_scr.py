@@ -2,10 +2,16 @@
 # de chaque résolution (polices, cadres et boutons d'origine) :
 #   - cadre « Placement » à gauche : situation « < Jeu > », carte du terrain (bouton ID_FIELD) et ses pions ;
 #   - cadre « Composition » à droite : schéma « < > », joueur sélectionné, son rôle « < > », description ;
-#   - boutons Auto / OK / Annuler en bas.
+#   - boutons Auto / OK / Annuler en bas ;
+#   - sous la description (2026-12-17) : champ « Nom » (ID_STRAT_NAME) et boutons « enregistrer » / « supprimer »
+#     (ID_STRAT_SAVE / ID_STRAT_DELETE) des stratégies du joueur ; champ et boutons copiés de ChoosePlayer.
 # Les pions (ID_TOK*) sont placés par MenuTactics.java ; la texture vient de mods/art/make_tactics_field.py.
 # Usage : python mods/ui/make_tactics_scr.py  ->  mods/data/Data/Menu/scr/Tactics*.scr
 import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from make_online_scr import clone  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 SRC_DIR = os.path.join(ROOT, "game_pristine", "Data", "Menu", "scr")
@@ -23,6 +29,8 @@ MAP_FRAME = (0.0375, 0.20833331, 0.555, 0.68833333)
 SIDE_FRAME = (0.6075, 0.20833331, 0.355, 0.68833333)
 FIELD_X, FIELD_Y, FIELD_W = 0.0625, 0.345, 0.505
 FIELD_H = FIELD_W * (4.0 / 3.0) / (512.0 / 282.0)   # écran 4:3, terrain 512x282
+SIDE_W = SIDE_FRAME[2]
+STRAT_BUTTON_W, STRAT_BUTTON_H = 0.16, 0.07
 TOKEN_W, TOKEN_H = 0.034, 0.034 * 4.0 / 3.0
 BALL_W, BALL_H = 0.024, 0.024 * 4.0 / 3.0
 
@@ -173,6 +181,9 @@ def build(res):
     combo_text = block(src, 'Static("UIStatic","ID_COMBO_TEXT"', "}// [UIStatic] ID_COMBO_TEXT")
     roman = first(combo_text, "Font(")[6:-2]
     value_deco = [first(combo_text, "FrameCornerSize("), first(combo_text, "TextureRect(")]
+    player = open(os.path.join(SRC_DIR, "ChoosePlayer%s.scr" % res), "rb").read().decode("cp1252").replace("\r\n", "\n").split("\n")
+    button = block(player, 'Button("UIButtonFlying","ID_OK"', "}// [UIButtonFlying] ID_OK")
+    edit = block(player, 'Button("UIEdit","ID_EDIT"', "}// [UIEdit] ID_EDIT")
 
     # cadre gauche : situation au-dessus de la carte, aide en dessous
     mx, my, mw, mh = MAP_FRAME
@@ -184,7 +195,17 @@ def build(res):
     right = row(trigger, value_deco, roman, "SCHEME", 0.1, 0.04, 0.17, 0.235, 0.84)
     right += [static("ID_PLAYER", "", roman, 34, 0.04, 0.22, 0.33, 0.053333335)]
     right += row(trigger, value_deco, roman, "ROLE", 0.31, 0.04, 0.17, 0.235, 0.84)
-    right += [static("ID_INFO", "", roman, 273, 0.05, 0.43, 0.33, 0.38)]
+    right += [static("ID_INFO", "", roman, 273, 0.05, 0.4, 0.33, 0.25)]
+    # stratégies du joueur : « Nom [________] », puis [enregistrer] [supprimer]
+    right += [static("ID_STRAT_LABEL", "&&TacticsStratName&&", roman, 18, 0.04, 0.775, 0.09, 0.053333335)]
+    edit_x = 0.22
+    right += [clone(edit, "UIEdit", "ID_EDIT", "ID_STRAT_NAME", "", (edit_x, 0.775),
+                    (round(SIDE_W * (1.0 - edit_x) - 0.012, 4), 0.055), center_x=0)]
+    margin = 0.012 / SIDE_W
+    right += [clone(button, "UIButtonFlying", "ID_OK", "ID_STRAT_SAVE", "&&TacticsStratSave&&", (round(margin, 4), 0.875),
+                    (STRAT_BUTTON_W, STRAT_BUTTON_H), center_x=0)]
+    right += [clone(button, "UIButtonFlying", "ID_OK", "ID_STRAT_DELETE", "&&TacticsStratDelete&&",
+                    (round(1.0 - margin - STRAT_BUTTON_W / SIDE_W, 4), 0.875), (STRAT_BUTTON_W, STRAT_BUTTON_H), center_x=0)]
 
     out = header + iface
     out += indent_block(menu_with_auto(menu), 1) + [""]

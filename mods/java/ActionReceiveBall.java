@@ -49,8 +49,12 @@ public class ActionReceiveBall extends ActionReact {
                super.m_cAIFootBaller.m_bHeadShot = false;
             }
 
+            boolean bOneTouch = false;
             if (fHeighPosDiff < super.m_cAIFootBaller.fHeight + super.m_cAIFootBaller.m_cStrategy.m_fReceiveDown) {
-               super.m_cAIFootBaller.SetReactType("przyjecie_dol");
+               // [mod] ballon à ras de terre et touche tir pressée juste avant : reprise au contact (ModOneTouch),
+               // sinon contrôle comme à l'origine
+               bOneTouch = ModOneTouch.Armed(super.m_cAIFootBaller);
+               super.m_cAIFootBaller.SetReactType(bOneTouch ? "strzal" : "przyjecie_dol");
                super.m_cAIFootBaller.m_bHeadShot = false;
             } else if (fHeighPosDiff < super.m_cAIFootBaller.fHeight + super.m_cAIFootBaller.m_cStrategy.m_fReceiveBrust) {
                if (super.m_cAIFootBaller.IsUserControled() && super.m_cAIFootBaller.m_bHeadShot) {
@@ -66,7 +70,9 @@ public class ActionReceiveBall extends ActionReact {
                super.m_cAIFootBaller.m_bHeadShot = true;
             }
 
-            if (!super.m_cAIFootBaller.m_cStrategy.IsForwardToPos(super.m_cAIFootBaller, cBall.GetPosition())
+            if (bOneTouch) {
+               ModOneTouch.Face(super.m_cAIFootBaller); // [mod] tourné vers le but visé
+            } else if (!super.m_cAIFootBaller.m_cStrategy.IsForwardToPos(super.m_cAIFootBaller, cBall.GetPosition())
                || fHeighPosDiff > super.m_cAIFootBaller.fHeight + super.m_cAIFootBaller.m_cStrategy.m_fReceiveDown) {
                super.m_cAIFootBaller.m_cStrategy.SetDirToBall(super.m_cAIFootBaller);
             }
@@ -79,6 +85,10 @@ public class ActionReceiveBall extends ActionReact {
             }
 
             this.AttachBall(fHeighPosDiff, fAttachPos, super.m_cAIFootBaller.m_bHeadShot);
+            if (bOneTouch) {
+               ModOneTouch.Kick(super.m_cAIFootBaller); // [mod] la reprise part au contact
+            }
+
             if (super.m_cAIFootBaller.m_bHeadShot) {
                ModMovement.OnHeader(); // [mod] départ du délai entre deux têtes
                super.m_cAIFootBaller.m_fLastTimeKey_A = 0.0F;

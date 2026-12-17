@@ -302,7 +302,7 @@ public class AIMatch extends Match {
 
       this.FixControledTeamSide();
       this.cSpecialBallSel.SetActive(false);
-      this.MakeWeatherEvents(SoccerGame.GetSoccerModule().m_nLevelID);
+      this.MakeWeatherEvents(ModStadiums.WeatherLevel(SoccerGame.GetSoccerModule().m_nLevelID)); // [mod] stades 21-24
       this.ResetSupers();
       ModSupers.ResetCounters(this); // [mod] compteurs tirs/récupérations/arrêts de la jauge
       super.m_nScoreLeft = super.m_nScoreRight = 0;
@@ -1028,7 +1028,7 @@ public class AIMatch extends Match {
    }
 
    String ChooseWeatherComment() {
-      int nLevel = Match.m_cModule.m_nLevelID;
+      int nLevel = ModStadiums.WeatherLevel(Match.m_cModule.m_nLevelID); // [mod] stades 21-24
       String sCommentWeather = "";
       Commentator comm = SoccerGame.game.GetCommentator();
       if (super.m_Weather.m_Disaster != null && super.m_Weather.m_Disaster.m_DisasterKind != 0) {
