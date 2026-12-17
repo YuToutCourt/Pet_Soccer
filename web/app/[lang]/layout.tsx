@@ -3,6 +3,7 @@ import { Lilita_One, Nunito } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { DiscordIcon, DISCORD_URL } from "@/components/Discord";
+import { SocialLinks } from "@/components/Socials";
 import LangSwitch, { LangSwitchView } from "@/components/LangSwitch";
 import LogoOnline from "@/components/LogoOnline";
 import NavLinks, { NavLinksView } from "@/components/NavLinks";
@@ -115,6 +116,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
               <a href={DISCORD_URL} className="inline-flex items-center gap-2 font-bold text-ink-dim hover:text-gold-300" target="_blank" rel="noreferrer">
                 <DiscordIcon className="size-4" /> Discord
               </a>
+              <SocialLinks />
               <a href={`https://github.com/${REPO}`} className="font-bold text-ink-dim hover:text-gold-300" target="_blank" rel="noreferrer">
                 {t.source}
               </a>

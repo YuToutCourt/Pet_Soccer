@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { nowSec } from "@/lib/game";
 import { ArrowRight, Brain, Globe2, Medal, Swords, Trophy, Users } from "lucide-react";
 import { DiscordIcon, DISCORD_URL } from "@/components/Discord";
+import { SocialBadges, SOCIAL_URLS } from "@/components/Socials";
 import DownloadButton, { DownloadButtonFallback } from "@/components/DownloadButton";
 import LogoOnline from "@/components/LogoOnline";
 import ServerStatus from "@/components/ServerStatus";
@@ -243,7 +244,7 @@ function jsonLd(lang: Lang) {
         playMode: ["SinglePlayer", "MultiPlayer"],
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: 0, priceCurrency: "EUR" },
-        sameAs: [`https://github.com/${REPO}`, DISCORD_URL],
+        sameAs: [`https://github.com/${REPO}`, DISCORD_URL, ...SOCIAL_URLS],
       },
     ],
   };
@@ -285,6 +286,7 @@ export default async function Home() {
                 <DiscordIcon className="size-6 text-[#8c96ff]" /> Discord
               </a>
             </div>
+            <SocialBadges />
           </div>
         </div>
 
