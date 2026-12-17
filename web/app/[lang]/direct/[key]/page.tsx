@@ -24,7 +24,7 @@ const T = dict(
     score: (a: number, b: number) => `Score : ${a} à ${b}`,
     started: "commencé",
     half: (m: number) => `mi-temps de ${m} min`,
-    stadium: "stade",
+    stadium: (n: string) => `stade de ${n}`,
     spectators: { one: "spectateur dans le jeu", other: "spectateurs dans le jeu" } as PluralForms,
     void: "Match annulé : il n'est pas compté.",
     forfeit: "Match fini par forfait.",
@@ -48,7 +48,7 @@ const T = dict(
       score: (a, b) => `Score: ${a} to ${b}`,
       started: "started",
       half: (m) => `${m}-minute halves`,
-      stadium: "stadium",
+      stadium: (n: string) => `${n} stadium`,
       spectators: { one: "spectator in game", other: "spectators in game" } as PluralForms,
       void: "Match void: it doesn't count.",
       forfeit: "Match ended by forfeit.",
@@ -71,7 +71,7 @@ const T = dict(
       score: (a, b) => `Wynik: ${a}:${b}`,
       started: "rozpoczęty",
       half: (m) => `połowy po ${m} min`,
-      stadium: "stadion",
+      stadium: (n: string) => `stadion ${n}`,
       spectators: { one: "widz w grze", few: "widzów w grze", many: "widzów w grze", other: "widza w grze" },
       void: "Mecz anulowany: nie jest liczony.",
       forfeit: "Mecz zakończony walkowerem.",
@@ -149,7 +149,7 @@ async function LiveDetail({ params }: { params: PageProps<"/[lang]/direct/[key]"
           <span className="chip border border-line-strong text-gold-100">{KINDS[lang][m.kind] ?? m.kind}</span>
           {m.started && <span>{t.started} {fmtAgo(m.started, now, lang)}</span>}
           {m.half_seconds != null && <span>· {t.half(Math.round(m.half_seconds / 60))}</span>}
-          {m.stadium != null && <span>· {t.stadium} {m.stadium}</span>}
+          {m.stadium != null && <span>· {t.stadium(team(m.stadium).name)}</span>}
           {m.spectators > 0 && <span>· {count(lang, m.spectators, t.spectators)}</span>}
         </div>
       </div>

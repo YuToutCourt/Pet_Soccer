@@ -20,7 +20,7 @@ const T = dict(
     meta: "Match",
     forfeit: "Forfait",
     golden: "But en or",
-    stadium: "stade",
+    stadium: (n: string) => `stade de ${n}`,
     room: "salon",
     noStats: "Pas de statistiques pour ce match (le jeu de l'hôte ne les a pas envoyées).",
     feed: "Fil du match",
@@ -60,7 +60,7 @@ const T = dict(
       meta: "Match",
       forfeit: "Forfeit",
       golden: "Golden goal",
-      stadium: "stadium",
+      stadium: (n: string) => `${n} stadium`,
       room: "room",
       noStats: "No statistics for this match (the host's game didn't send them).",
       feed: "Match feed",
@@ -99,7 +99,7 @@ const T = dict(
       meta: "Mecz",
       forfeit: "Walkower",
       golden: "Złoty gol",
-      stadium: "stadion",
+      stadium: (n: string) => `stadion ${n}`,
       room: "pokój",
       noStats: "Brak statystyk tego meczu (gra gospodarza ich nie wysłała).",
       feed: "Przebieg meczu",
@@ -205,7 +205,7 @@ async function MatchDetail({ params }: { params: PageProps<"/[lang]/match/[id]">
           <span className="chip border border-line-strong text-gold-100">{KINDS[lang][m.kind] ?? m.kind}</span>
           <span>{fmtDate(m.played, lang)}</span>
           {m.duration_s != null && m.duration_s < 3 * 3600 && <span>· {Math.floor(m.duration_s / 60)} min {m.duration_s % 60} s</span>}
-          {m.stadium != null && <span>· {t.stadium} {m.stadium}</span>}
+          {m.stadium != null && <span>· {t.stadium(team(m.stadium).name)}</span>}
           {m.room_code && m.kind === "private" && <span>· {t.room} {m.room_code}</span>}
         </div>
       </div>
