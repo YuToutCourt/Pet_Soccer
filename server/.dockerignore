@@ -1,7 +1,10 @@
 __pycache__/
 *.db
 java/
-test_*.py
+tests/
+pytest.ini
+requirements-dev.txt
+.pytest_cache/
 fake_client.py
 echo_test.py
 seed_demo.py

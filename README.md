@@ -109,7 +109,8 @@ powershell -ExecutionPolicy Bypass -File mods\build.ps1 -Run      # compile, inj
 powershell -ExecutionPolicy Bypass -File mods\package.ps1         # fabrique build\PetSoccerMod.zip
 ```
 
-La documentation du reverse et de chaque fonctionnalité est dans [notes/](notes/).
+La documentation du reverse et de chaque fonctionnalité est dans [notes/](notes/). Les tests (serveur, site, bot,
+textes du mod) et la CI : [notes/testing.md](notes/testing.md).
 
 ## Mentions légales
 

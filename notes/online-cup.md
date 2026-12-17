@@ -39,8 +39,8 @@ Choix pris par défaut (à confirmer par l'utilisateur) :
 | `server\cups.py` | Les tournois : commandes, délais, ce que voit chacun, base (table `cups`, une ligne JSON par tournoi). |
 | `server\rooms.py` | `Lobby.cup_play` (salon classé entre les deux joueurs), `Room.cup`, `settle` passe le score au tournoi ; genre `cup` dans `matches` et `live_matches`. |
 | `server\protocol.py` | `PKT_CUP` (31), `PKT_CUP_INFO` (38), `CP_*`, `LGE_NOT_FULL` (12), `INFO_CUP` (8), `LIVE_CUP` (2). |
-| `server\test_cup.py` | Logique : 3000 tournois au hasard de 4, 8 et 16 joueurs, cas choisis, paquet relu. |
-| `server\test_server.py` | « tournoi en ligne », « tournoi gardé » : tournoi à 4 par le réseau (salons, délais, passer, finale nulle rejouée, base). |
+| `server\tests\unit\test_cup.py` | Logique : 3000 tournois au hasard de 4, 8 et 16 joueurs, cas choisis, paquet relu. |
+| `server\tests\functional\test_server.py` | « tournoi en ligne », « tournoi gardé » : tournoi à 4 par le réseau (salons, délais, passer, finale nulle rejouée, base). |
 
 Options : `--cup-size` (16 ; 4 ou 8 pour les tests : 1 ou 2 poules, finale ou demies directement), `--cup-code`
 (code imposé), `--cup-minute` (secondes par minute de délai).

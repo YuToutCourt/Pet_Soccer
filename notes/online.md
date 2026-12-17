@@ -31,7 +31,7 @@ docker compose up -d postgres                # la base (docker-compose.yml, mot 
 python server\server.py --db postgresql://pet-soccer:MOT_DE_PASSE@127.0.0.1:54320/pet-soccer
 python server\server.py --lag 80 --loss 5    # simule une mauvaise connexion (tests)
 python server\server.py --no-direct          # tout le match passe par le serveur
-python server\test_server.py                 # vérifie le serveur sans le jeu (151 points, base pet_soccer_test)
+python -m pytest server\tests\functional   # vérifie le serveur sans le jeu (base pet_soccer_test, notes/testing.md)
 ```
 
 - Python 3 et `psycopg` (`pip install -r server\requirements.txt`). Un seul port UDP, une boucle, aucun thread.
@@ -124,7 +124,7 @@ par l'état du salon : une perte se rattrape au paquet suivant.
   `--ip-hello` nouveaux jeux et lectures de compte dans la base par seconde et par IP (2, vingt d'un coup),
   `--ip-sessions` jeux connus depuis une même IP (16), `--max-sessions` en tout (5000). Au-delà des deux derniers,
   `INFO` dit « serveur plein » (état 3) et le jeu réessaie toutes les 3 s. Les paquets écartés sont comptés dans le
-  journal toutes les 10 s. Les tests (`test_server.py`) lèvent ces limites, sauf ceux qui les essaient.
+  journal toutes les 10 s. Les tests (`server/tests/functional`) lèvent ces limites, sauf ceux qui les essaient.
 - `STATE` : prêt, équipe, tenue, composition (une ligne au format de `tactics.dat`) ; et pour l'hôte : stade, durée,
   numéro du match en cours (0 = il est dans le salon), équipes et tenues retenues pour ce match.
 - **Départ** : l'hôte tire un numéro de match, l'envoie, puis charge le stade. L'invité qui voit un numéro de match
@@ -325,7 +325,7 @@ qui s'y sont présentés.
 - **Sécurité** : le relais ne renvoie un paquet qu'à un jeu présenté avec la clé et le numéro du match, chaque
   rôle n'envoie que ses propres paquets (l'hôte ses états et `PONG`, l'invité ses touches et `PING`), sa réponse à
   une présentation n'est jamais plus grosse qu'elle, et chaque adresse a un débit borné (300 paquets/s).
-- **Tests** : `python server/test_relay.py` (sans base).
+- **Tests** : `python -m pytest tests/unit/test_relay.py` (logique, sans base) et `tests/functional/test_relay_udp.py` (relay.py lancé), depuis `server/`.
 
 ### Installer un relais (Oracle Cloud, offre « Always Free »)
 
@@ -571,7 +571,7 @@ Le jeu envoie à la fin de `HELLO` le CRC32 de chaque fichier de règles, sans l
   édition du jeu, si un ami est refusé alors qu'il n'a rien touché). `game_files.py` les garde.
 - `server.py --no-file-check` : contrôle coupé (essais d'équilibrage entre amis). Sans `game_files.json`, pas de
   contrôle non plus (le serveur le dit au démarrage).
-- Mêmes fichiers, même ordre dans `ModLobby._RULE_FILES` et `game_files.FILES` : `test_server.py` le vérifie, ainsi
+- Mêmes fichiers, même ordre dans `ModLobby._RULE_FILES` et `game_files.FILES` : `server/tests/unit/test_game_files.py` le vérifie, ainsi
   que le JSON à jour. Changer la liste = nouvelle version du dialogue.
 - Limite : un tricheur qui recompile `code.pak` peut envoyer les bonnes empreintes. Ça arrête la retouche des
   fichiers de données, pas celle du code (voir « Limites actuelles »).
@@ -730,7 +730,7 @@ Le clavier va à la fenêtre active : celle du client joue l'équipe de droite, 
 serveur (journal : `build\online-server.log`).
 
 Les comptes, l'Elo et les matchs de ces tests vont dans la base Postgres `pet_soccer_test` (`server\testdb.py`),
-jamais dans celle du vrai serveur. `-ResetDb` la vide avant le test ; `server\test_server.py` la vide aussi. `game_dev_b` s'y appelle « invite » (`NetName`) : les deux dossiers
+jamais dans celle du vrai serveur. `-ResetDb` la vide avant le test ; les tests de `server\tests` la vident aussi. `game_dev_b` s'y appelle « invite » (`NetName`) : les deux dossiers
 ont sinon le même nom de profil.
 
 À la main, dans `debugconf.scr`, déclarations **avant** les valeurs :
@@ -788,9 +788,9 @@ ont sinon le même nom de profil.
   statistiques toutes les 5 s en mode debug.
 
 Outils de test dans `server\` :
-- `test_server.py` : vérifie le serveur sans le jeu (salons, relais, silences, mauvaise connexion, file d'attente
+- `tests/functional/test_server.py` (pytest, notes/testing.md) : vérifie le serveur sans le jeu (salons, relais, silences, mauvaise connexion, file d'attente
   par Elo, Elo, forfaits, salon classé quitté avant le match, adresses de la liaison directe, jeu relancé, comptes
-  gardés après un redémarrage). Sa base est un fichier temporaire.
+  gardés après un redémarrage), sur la base Postgres de test.
 - `echo_test.py` : écho UDP, avec `NetTest("127.0.0.1", 7777)` (phase 0).
 - `fake_client.py` : faux client qui pilote un hôte en direct et affiche ce qu'il diffuse. À tenir à jour avec `ModNet`.
 

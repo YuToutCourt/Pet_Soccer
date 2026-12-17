@@ -127,9 +127,9 @@ SUPERS = {
 }
 
 KINDS = {
-    "fr": {"ranked": "Classé", "private": "Salon privé", "league": "Ligue"},
-    "en": {"ranked": "Ranked", "private": "Private room", "league": "League"},
-    "pl": {"ranked": "Rankingowy", "private": "Prywatny pokój", "league": "Liga"},
+    "fr": {"ranked": "Classé", "private": "Salon privé", "league": "Ligue", "cup": "Tournoi"},
+    "en": {"ranked": "Ranked", "private": "Private room", "league": "League", "cup": "Tournament"},
+    "pl": {"ranked": "Rankingowy", "private": "Prywatny pokój", "league": "Liga", "cup": "Turniej"},
 }
 
 
@@ -383,5 +383,6 @@ COMMAND_TEXTS = {
     "Ranked": {"fr": "Classé", "pl": "Rankingowy"},
     "League": {"fr": "Ligue", "pl": "Liga"},
     "Private room": {"fr": "Salon privé", "pl": "Prywatny pokój"},
+    "Tournament": {"fr": "Tournoi", "pl": "Turniej"},
     "All modes": {"fr": "Tous les modes", "pl": "Wszystkie tryby"},
 }

@@ -1,31 +1,13 @@
-"""Test du relais d'appoint (relay.py), sans le jeu ni la base.
-
-    python server\\test_relay.py
-
-D'abord la logique seule (Relay, horloge simulée), puis relay.py lancé pour de vrai sur un port libre, avec deux
-fausses sockets de jeu. Affiche « OK » pour chaque point vérifié et sort avec le code 1 au premier échec.
-"""
-import os
-import socket
+"""Relais d'appoint (relay.py) : la logique seule, avec une horloge simulée et de fausses sockets."""
 import struct
-import subprocess
-import sys
-import time
 
 import protocol as P
 import relay as R
+from helpers import check
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 HOST = ("1.1.1.1", 1000)
 GUEST = ("2.2.2.2", 2000)
 STRANGER = ("3.3.3.3", 3000)
-
-
-def check(what, ok):
-    if not ok:
-        print("ECHEC :", what)
-        sys.exit(1)
-    print("OK", what)
 
 
 def hello(key, match, role, flags=0):
@@ -130,41 +112,3 @@ def test_logic():
     for i in range(R.MAX_PER_IP + 5):
         r.handle(hello(100 + i, 1, P.RELAY_HOST), ("9.9.9.9", 5000 + i), now)
     check("jeux par IP bornés", r.per_ip["9.9.9.9"] == R.MAX_PER_IP)
-
-
-def test_udp():
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.bind(("127.0.0.1", 0))
-    port = sock.getsockname()[1]
-    sock.close()
-    proc = subprocess.Popen([sys.executable, "-u", os.path.join(HERE, "relay.py"), "--port", str(port)],
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    try:
-        time.sleep(0.5)
-        relay = ("127.0.0.1", port)
-        host = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        guest = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        for s in (host, guest):
-            s.bind(("127.0.0.1", 0))
-            s.settimeout(2.0)
-        host.sendto(hello(5, 9, P.RELAY_HOST), relay)
-        host.recvfrom(64)
-        guest.sendto(hello(5, 9, P.RELAY_GUEST), relay)
-        data, _ = guest.recvfrom(64)
-        check("UDP : l'invité voit l'hôte", peer_flag(data) == P.RELAY_PEER)
-        guest.sendto(packet(P.PKT_INPUT, b"touches"), relay)
-        data, frm = host.recvfrom(2048)
-        check("UDP : touches reçues par l'hôte, venant du relais", data == packet(P.PKT_INPUT, b"touches") and frm == relay)
-        host.sendto(packet(P.PKT_SNAP, b"etat"), relay)
-        data, _ = guest.recvfrom(2048)
-        check("UDP : état reçu par l'invité", data == packet(P.PKT_SNAP, b"etat"))
-    finally:
-        proc.terminate()
-        proc.wait(5)
-
-
-if __name__ == "__main__":
-    os.chdir(HERE)
-    test_logic()
-    test_udp()
-    print("tout est OK")

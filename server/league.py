@@ -8,7 +8,7 @@ Les tableaux et la sauvegarde ont la forme de ModLeague (save() rend la suite d'
 jeu lit l'état envoyé par le serveur avec ModLeague.Load et l'affiche avec les écrans de la ligue solo.
 
 Les calculs en float du jeu sont refaits en float 32 bits et le hasard est celui de java.util.Random : avec la
-même graine, une ligue à un humain donne exactement la ligue du jeu (vérifié par test_league.py).
+même graine, une ligue à un humain donne exactement la ligue du jeu (vérifié par tests/unit/test_league.py).
 Pas de réseau ni de fichier ici. Voir notes/online-league.md.
 """
 import math

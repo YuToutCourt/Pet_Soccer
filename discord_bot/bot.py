@@ -239,6 +239,7 @@ async def status(interaction: discord.Interaction):
     app_commands.Choice(name=_("Ranked"), value="ranked"),
     app_commands.Choice(name=_("League"), value="league"),
     app_commands.Choice(name=_("Private room"), value="private"),
+    app_commands.Choice(name=_("Tournament"), value="cup"),
     app_commands.Choice(name=_("All modes"), value="all"),
 ])
 async def meta(interaction: discord.Interaction, mode: app_commands.Choice[str] = None):

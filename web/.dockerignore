@@ -4,3 +4,9 @@ node_modules
 npm-debug.log*
 README.md
 AGENTS.md
+tests
+e2e
+vitest.config.mts
+playwright.config.ts
+test-results
+playwright-report

@@ -1,6 +1,6 @@
 """Tests de la logique du tournoi (cup.py) et des tournois du serveur (cups.py), sans réseau ni base.
 
-    python server\\test_cup.py
+    python -m pytest server/tests/unit/test_cup.py
 
 - Tournois au hasard de 4, 8 et 16 joueurs : scores, nuls du tableau à rejouer, départs, délais dépassés. Chacun va
   au bout, chaque joueur joue 3 matchs de poule contre les 3 autres de sa poule, le tableau a le bon nombre de
@@ -9,20 +9,16 @@
 """
 import json
 import random
-import sys
+
+import pytest
 
 import cup as C
 import cups as CS
 import protocol as P
 
-failures = 0
-
 
 def check(cond, what):
-    global failures
-    if not cond:
-        failures += 1
-        print("ÉCHEC :", what)
+    assert cond, what
 
 
 class FakePlayer:
@@ -33,6 +29,13 @@ class FakePlayer:
 
     def __repr__(self):
         return self.name
+
+
+@pytest.mark.parametrize("first", range(0, 3000, 500))
+def test_random_cups(first):
+    """3000 tournois au hasard, par paquets de 500."""
+    for seed in range(first, first + 500):
+        play_random(seed)
 
 
 def play_random(seed):
@@ -211,17 +214,3 @@ def test_server_cups():
     again = CS.OnlineCup.from_dict(json.loads(json.dumps(c.to_dict())))
     check(again.to_dict() == c.to_dict(), "tournoi relu différent")
 
-
-def main():
-    test_pots()
-    test_tiebreak()
-    test_head_to_head()
-    test_server_cups()
-    for seed in range(3000):
-        play_random(seed)
-    print("tournois : %s" % ("OK" if not failures else "%d échecs" % failures))
-    sys.exit(1 if failures else 0)
-
-
-if __name__ == "__main__":
-    main()

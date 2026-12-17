@@ -628,7 +628,7 @@ def make_league_info(seq, error, view=None):
     return bytes(out)
 
 
-# --- côté jeu : sert aux tests (server/test_server.py) ---
+# --- côté jeu : sert aux tests (server/tests) ---
 
 def make_lobby(ptype, client_id, seq, body=b"", secret=0):
     return pad(_LOBBY_HEAD.pack(MAGIC, ptype, client_id, seq, secret) + body)
