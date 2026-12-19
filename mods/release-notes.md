@@ -1,6 +1,15 @@
 ## Pet Soccer Online
 
-### Nouveautés de la 3.5
+### Nouveautés de la 3.5.1
+
+- **Les 4 nouveaux stades sont plus fluides.** Leurs arbres, bambous et buissons ont été allégés : 2 à 3 fois moins
+  de triangles à dessiner, autant que sur les stades d'origine. Les PC portables et les petites cartes graphiques ne
+  devraient plus saccader chez le Panda, le Tigre, le Pingouin et l'Éléphant.
+- Stade du Panda : trois touffes d'herbe retirées du couloir d'entrée des joueurs.
+
+La 3.5.1 joue en ligne avec la 3.5.
+
+### Rappel : nouveautés de la 3.5
 
 Détails sur la page **Patch** du site.
 

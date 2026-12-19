@@ -163,3 +163,24 @@ Retour de l'utilisateur sur la première version : « panda = terrain des grenou
 - `stadium_elephant.py` + `elephant_props.py` (atlas `ElephantDecor.png`, herbe `ElephantHerbes.png`). Mare en objet (bassin à 0, eau à 12), kopje, porte, statues, cases, tour de guet.
 - Bloc 18 (touffes) : chaque case a un u16 par texture de la liste (3 chez Zaby/Goryle, **2 chez Zyrafy**), puis une 65e case vide en fin de bloc. `update_grass_sprites` lit maintenant le nombre de textures.
 - WeatherLevel 24 → 5 (aucune météo).
+
+## Allègement (2026-12-19)
+
+Retour d'un joueur polonais (Danielek, laptop neuf) : les 4 stades saccadent, et la 2e mi-temps ne charge pas.
+L'utilisateur : ~1100 i/s sur les maps d'origine, ~200 sur les nouvelles. Cause : la couche d'arbres.
+
+| Map | végétation avant | après | référence d'origine |
+|---|---|---|---|
+| Pand | 1 035 000 triangles | 313 000 | Zaby 299 000 (surtout des touffes à 12) |
+| Tygrys | 838 000 | 317 000 | Goryle 111 000 |
+| PingwinyLody | 244 000 | 98 000 | Niedzwiedzie 71 000 |
+| Slonie | 307 000 | 151 000 | Zyrafy 0 |
+
+- `meshkit.low_detail()` / `build_prop` : boules en icosphère 1 (80 faces au lieu de 320), tubes à 5 côtés au plus.
+  Chaque `*_props.py` liste ses maillages de forêt dans `FOREST` ; les objets uniques (pagode, temple...) gardent
+  le détail plein. Bambou du Panda (952 touffes) : tiges à 3 côtés par tronçons de 2 nœuds, une carte de feuilles
+  agrandie par tronçon (728 → 212 triangles).
+- Pand.map de la 3.5 avait 3 touffes `trawa` dans le couloir d'entrée des joueurs (généré avant `in_entry`) ; la
+  régénération les retire. Les 3 autres maps sortaient déjà identiques du générateur.
+- Mesure en match démo dans build\stadiums (2560x1440) : Panda 145-230 i/s avant, 200-480 après.
+- Compter : forêt = instances du bloc 12 × faces du maillage (`tda.Model`), objets = F des `.cmp`.

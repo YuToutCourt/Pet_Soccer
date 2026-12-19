@@ -366,19 +366,24 @@ def bamboo(seed, stalks=7, h=(650, 950), spread=60):
         H = rng.uniform(*h)
         lean = np.array([math.cos(a), 0, math.sin(a)]) * rng.uniform(0.04, 0.12)
         rad = rng.uniform(8, 12)
+        # détail réduit (couche d'arbres, 952 touffes sur la map) : tiges à 3 côtés en tronçons de deux nœuds, une
+        # carte de feuilles plus grande par tronçon au lieu de deux
+        low = K.LOW["tube_sides"] is not None
         seg = int(H / 110)
+        step, sides, cards, grow = (2, 3, 1, 1.3) if low else (1, 6, 2, 1.0)
         top = None
-        for s in range(seg):
-            y0, y1 = H * s / seg, H * (s + 1) / seg
+        for s in range(0, seg, step):
+            s1 = min(s + step, seg)
+            y0, y1 = H * s / seg, H * s1 / seg
             p0 = np.array([bx, y0, bz]) + lean * y0
             p1 = np.array([bx, y1, bz]) + lean * y1
             rr = rad * (1 - 0.35 * s / seg)
-            m.tube(p0, p1, rr, rr * 0.97, R["bamboo"], sides=6, cap_top=False)
+            m.tube(p0, p1, rr, rr * 0.97, R["bamboo"], sides=sides, cap_top=False)
             top = p1
             # feuilles sur le tiers haut
             if s >= seg * 0.45:
-                for j in range(2):
-                    m.card(p1 + [0, -20, 0], rng.uniform(140, 200), rng.uniform(110, 160), LEAF_BAMBOO,
+                for j in range(cards):
+                    m.card(p1 + [0, -20, 0], rng.uniform(140, 200) * grow, rng.uniform(110, 160) * grow, LEAF_BAMBOO,
                            yaw=rng.uniform(0, 180), tilt=rng.uniform(-25, 25))
         m.card(top, 160, 140, LEAF_BAMBOO, yaw=rng.uniform(0, 180))
     return m
@@ -465,12 +470,15 @@ PROPS = {
     "PandaRocher": lambda: rock(6),
 }
 
+# maillages de la couche d'arbres (dessinés des centaines de fois) : détail réduit, voir meshkit.low_detail
+FOREST = {"PandaBambou1", "PandaBambou2", "PandaCerisier", "PandaPin", "PandaBuisson"}
+
 _MESHES = {}
 
 
 def mesh(name):
     if name not in _MESHES:
-        _MESHES[name] = PROPS[name]()
+        _MESHES[name] = K.build_prop(PROPS, name, FOREST)
     return _MESHES[name]
 
 

@@ -2,9 +2,10 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "Nowoœci w 3.5")
-String("PatchLine1", "- 4 nowe stadiony domowe")
-String("PatchLine2", "- Strza³ z pierwszej pi³ki")
-String("PatchLine3", "- Taktyka: zapisane strategie")
-String("PatchLine4", "- Ni¿sze g³ówki pod bramk¹")
-String("PatchLine5", "- Nie gra online z wersj¹ 3.4")
+String("PatchTitle", "Nowoœci w 3.5.1")
+String("PatchLine1", "- P³ynniejsze nowe stadiony")
+String("PatchLine2", "- 4 nowe stadiony domowe")
+String("PatchLine3", "- Strza³ z pierwszej pi³ki")
+String("PatchLine4", "- Taktyka: zapisane strategie")
+String("PatchLine5", "- Ni¿sze g³ówki pod bramk¹")
+String("PatchLine6", "- Nie gra online z wersj¹ 3.4")

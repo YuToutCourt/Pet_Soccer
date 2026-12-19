@@ -27,6 +27,34 @@ import tda  # noqa: E402
 TEMPLATE = os.path.join(ROOT, "game_pristine", "Data", "Meshes", "Objects", "Lawka.3DA")
 MAT_SIZE = 0xA4
 
+# Détail réduit (2026-12-19) : les maillages de la couche d'arbres sont dessinés des centaines de fois. Avec le
+# détail plein, la végétation des 4 stades faisait 0,3 à 1 million de triangles (Grenouilles d'origine : 0,3 million,
+# surtout des touffes à 12 triangles) : ~200 i/s contre ~1100 sur les maps d'origine, et des saccades chez les
+# joueurs à petite carte graphique. Sous `low_detail()`, les boules passent à l'icosphère 1 (80 faces au lieu de
+# 320) et les tubes à `tube_sides` côtés au plus.
+LOW = {"blob_sub": None, "tube_sides": None}
+
+
+class low_detail:
+    def __init__(self, blob_sub=1, tube_sides=5):
+        self.v = {"blob_sub": blob_sub, "tube_sides": tube_sides}
+
+    def __enter__(self):
+        self.old = dict(LOW)
+        LOW.update(self.v)
+
+    def __exit__(self, *a):
+        LOW.update(self.old)
+
+
+def build_prop(props, name, low_names, **kw):
+    """Fabrique props[name], en détail réduit si name est dans low_names (maillages de la couche d'arbres)."""
+    if name in low_names:
+        with low_detail(**kw):
+            return props[name]()
+    return props[name]()
+
+
 # direction de la lumière (vers le soleil) : du côté de la caméra (x petits), en hauteur
 SUN = np.array([-0.55, 0.75, 0.35])
 SUN = SUN / np.linalg.norm(SUN)
@@ -131,6 +159,8 @@ class Mesh:
     def tube(self, p0, p1, r0, r1, reg, sides=8, cap_top=True, cap_bottom=False, smooth=True, rep=(1, 1),
              top_reg=None, phase=0.0):
         """Tronc de cône de p0 (rayon r0) à p1 (rayon r1)."""
+        if LOW["tube_sides"]:
+            sides = min(sides, LOW["tube_sides"])
         p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
         ax = _n(p1 - p0)
         ref = np.array([1.0, 0, 0]) if abs(ax[0]) < 0.9 else np.array([0, 0, 1.0])
@@ -167,6 +197,8 @@ class Mesh:
         seam : angle (radians, autour de y) ajouté à la longitude ; la couture de texture est à -x quand seam = 0,
         à +x quand seam = pi."""
         rng = np.random.RandomState(seed)
+        if LOW["blob_sub"] is not None:
+            sub = min(sub, LOW["blob_sub"])
         verts, faces = icosphere(sub)
         dirs = rng.normal(size=(6, 3))
         amp = rng.uniform(0.5, 1.0, 6)

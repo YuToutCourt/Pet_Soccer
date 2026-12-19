@@ -347,12 +347,15 @@ PROPS = {
     "ElephantRochers": lambda: boulders(7),
 }
 
+# maillages de la couche d'arbres (dessinés des centaines de fois) : détail réduit, voir meshkit.low_detail
+FOREST = {"ElephantBaobab", "ElephantAcacia", "ElephantAcaciaB", "ElephantTermitiere", "ElephantHerbe", "ElephantBuisson", "ElephantRochers"}
+
 _MESHES = {}
 
 
 def mesh(name):
     if name not in _MESHES:
-        _MESHES[name] = PROPS[name]()
+        _MESHES[name] = K.build_prop(PROPS, name, FOREST)
     return _MESHES[name]
 
 
