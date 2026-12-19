@@ -1,6 +1,14 @@
 ## Pet Soccer Online
 
-### Nouveautés de la 3.5.1
+### Nouveautés de la 3.5.2
+
+- **La mi-temps ne bloque plus sur les nouveaux stades.** Sur le stade du Pingouin surtout (et parfois du Tigre ou de
+  l'Éléphant), l'écran restait sombre à la mi-temps et le menu ne s'ouvrait jamais : les points de départ des joueurs
+  étaient restés à la hauteur de l'ancien sol, et certains joueurs n'arrivaient jamais à leur place.
+
+La 3.5.2 joue en ligne avec la 3.5 et la 3.5.1.
+
+### Rappel : nouveautés de la 3.5.1
 
 - **Les 4 nouveaux stades sont plus fluides.** Leurs arbres, bambous et buissons ont été allégés : 2 à 3 fois moins
   de triangles à dessiner, autant que sur les stades d'origine. Les PC portables et les petites cartes graphiques ne

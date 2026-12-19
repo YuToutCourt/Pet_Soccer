@@ -473,7 +473,27 @@ class Builder:
     def mesh_positions(self):
         return [(o.mesh, o.pos) for o in mesh_objects(self.root)]
 
+    def reground_spawns(self):
+        """Points de départ (SpawnPoint*) recalés sur le relief neuf, à la même hauteur au-dessus du sol que dans la
+        map de base. Le jeu teste l'arrivée d'un joueur à sa place en 3D (GoalGoToPos) : un point resté à la hauteur
+        de l'ancien relief n'est jamais atteint et la mi-temps reste bloquée sur l'écran sombre (Pingouin, points
+        de l'entrée 50 à 90 unités au-dessus de la banquise, 2026-12-19)."""
+        if self.hworld is None and self.heights is None:
+            return 0.0
+        worst = 0.0
+        for o in objects(self.root):
+            if o.cls and o.cls.startswith("SpawnPoint"):
+                x, y, z = o.pos
+                off = min(max(y - self.base.ground(x, z, None), 0.0), 20.0)
+                ny = self.ground(x, z) + off
+                worst = max(worst, abs(ny - y))
+                o.pos = (x, ny, z)
+        return worst
+
     def finish(self):
+        moved = self.reground_spawns()
+        if moved > 1.0:
+            print("%-13s points de départ recalés sur le relief (jusqu'à %.0f unités)" % (self.new, moved))
         raw = self.root.to_bytes()
         base = self.spec["base"]
         # chemins internes : même longueur, sans tenir compte des majuscules

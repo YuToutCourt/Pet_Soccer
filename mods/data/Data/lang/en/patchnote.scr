@@ -2,10 +2,11 @@
 // PatchTitle : titre en couleur ; PatchLine1 a PatchLine8 : une nouveaute par ligne, courte (zone etroite).
 !String(s,s)
 
-String("PatchTitle", "What's new in 3.5.1")
-String("PatchLine1", "- Smoother new stadiums")
-String("PatchLine2", "- 4 new home stadiums")
-String("PatchLine3", "- One-touch shots on ground passes")
-String("PatchLine4", "- Tactics: save named strategies")
-String("PatchLine5", "- Flatter headers near goal")
-String("PatchLine6", "- Not online-compatible with 3.4")
+String("PatchTitle", "What's new in 3.5.2")
+String("PatchLine1", "- Fixed stuck half-time")
+String("PatchLine2", "- Smoother new stadiums")
+String("PatchLine3", "- 4 new home stadiums")
+String("PatchLine4", "- One-touch shots on ground passes")
+String("PatchLine5", "- Tactics: save named strategies")
+String("PatchLine6", "- Flatter headers near goal")
+String("PatchLine7", "- Not online-compatible with 3.4")
