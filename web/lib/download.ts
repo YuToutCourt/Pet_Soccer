@@ -28,6 +28,18 @@ const COUNTER = path.join(DATA_DIR, "downloads.json");
 
 export const setupPath = () => path.join(DOWNLOAD_DIR, SETUP_NAME);
 
+const APK_NAME = "PetSoccer.apk";
+export const APK_URL = `/downloads/${APK_NAME}`;
+
+export async function getApkSize(): Promise<number | null> {
+  try {
+    const file = await fs.stat(path.join(DOWNLOAD_DIR, APK_NAME));
+    return file.isFile() && file.size > 0 ? file.size : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface SetupInfo {
   size: number;
   updatedAt: number; // secondes

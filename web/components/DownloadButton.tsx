@@ -3,13 +3,14 @@ import { fmtDay } from "@/lib/game";
 import { count, dict, type Lang, type PluralForms } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { fmtSize, getRelease, RELEASES_URL } from "@/lib/release";
-import { LINUX_FILE_URL } from "@/lib/download";
+import { APK_URL, getApkSize, LINUX_FILE_URL } from "@/lib/download";
 
 const T = dict(
   {
     windows: "Windows",
     linux: "Linux",
     windowsHint: "Installateur du mod (il faut avoir le jeu)",
+    androidHint: "Android · APK de test en solo",
     linuxHint: "Script install.sh : trouve ou télécharge le jeu, applique le mod, lance avec Proton ou wine",
     linuxRun: "Linux : lance bash install.sh dans un terminal",
     version: (v: string) => `Version ${v}`,
@@ -23,6 +24,7 @@ const T = dict(
       windows: "Windows",
       linux: "Linux",
       windowsHint: "Mod installer (you need the game)",
+      androidHint: "Android · Single-player test APK",
       linuxHint: "install.sh script: finds or downloads the game, applies the mod, runs it with Proton or wine",
       linuxRun: "Linux: run bash install.sh in a terminal",
       version: (v) => `Version ${v}`,
@@ -35,6 +37,7 @@ const T = dict(
       windows: "Windows",
       linux: "Linux",
       windowsHint: "Instalator moda (potrzebna jest gra)",
+      androidHint: "Android · Testowy APK do gry solo",
       linuxHint: "Skrypt install.sh: znajdzie lub pobierze grę, zainstaluje moda, uruchomi przez Proton lub wine",
       linuxRun: "Linux: uruchom bash install.sh w terminalu",
       version: (v) => `Wersja ${v}`,
@@ -46,12 +49,12 @@ const T = dict(
   },
 );
 
-const OS_LOGO = { windows: "/img/windows_logo.png", linux: "/img/linux_logo.webp" } as const;
+const OS_LOGO = { android: "/img/android_logo.png", windows: "/img/windows_logo.png", linux: "/img/linux_logo.webp" } as const;
 
 /** Une pilule dorée par système : logo + nom. */
 function OsButton({ os, href, label, hint }: { os: keyof typeof OS_LOGO; href: string; label: string; hint: string }) {
   return (
-    <a href={href} title={hint} className="btn-pill h-16 px-8 text-2xl">
+    <a href={href} download={os === "android" || undefined} title={hint} className="btn-pill h-16 px-8 text-2xl">
       <img
         src={OS_LOGO[os]}
         alt=""
@@ -64,12 +67,15 @@ function OsButton({ os, href, label, hint }: { os: keyof typeof OS_LOGO; href: s
   );
 }
 
-function Buttons({ lang, windowsUrl }: { lang: Lang; windowsUrl: string }) {
+function Buttons({ lang, windowsUrl, apkSize }: { lang: Lang; windowsUrl: string; apkSize?: number | null }) {
   const t = T[lang];
   return (
     <div className="flex flex-wrap gap-3">
       <OsButton os="windows" href={windowsUrl} label={t.windows} hint={t.windowsHint} />
       <OsButton os="linux" href={LINUX_FILE_URL} label={t.linux} hint={t.linuxHint} />
+      {apkSize != null && (
+        <OsButton os="android" href={APK_URL} label="Android" hint={t.androidHint} />
+      )}
     </div>
   );
 }
@@ -83,12 +89,12 @@ export function DownloadButtonFallback({ lang }: { lang: Lang }) {
   );
 }
 
-/** Téléchargement : Windows (installeur du VPS, sinon dernière Release GitHub) ou Linux (install.sh). */
+/** Téléchargement : Windows (installeur du VPS, sinon dernière Release GitHub) ou Linux (install.sh), Android si disponible. */
 export default async function DownloadButton() {
   await connection();
   const lang = await getLang();
   const t = T[lang];
-  const r = await getRelease();
+  const [r, apkSize] = await Promise.all([getRelease(), getApkSize()]);
   const details = [
     r.tag && t.version(r.tag.replace(/^v/i, "")),
     r.publishedAt && t.of(fmtDay(r.publishedAt, lang)),
@@ -97,7 +103,7 @@ export default async function DownloadButton() {
   ].filter(Boolean);
   return (
     <div className="flex flex-col items-start gap-2">
-      <Buttons lang={lang} windowsUrl={r.downloadUrl} />
+      <Buttons lang={lang} windowsUrl={r.downloadUrl} apkSize={apkSize} />
       <span className="text-xs font-semibold text-ink-dim">
         {details.length ? details.join(" · ") : t.latest}
         {" · "}
@@ -106,6 +112,11 @@ export default async function DownloadButton() {
         </a>
       </span>
       <span className="text-xs font-semibold text-ink-dim">{t.linuxRun}</span>
+      {apkSize != null && (
+        <span className="text-xs font-semibold text-ink-dim">
+          {t.androidHint} · {fmtSize(apkSize, lang)}
+        </span>
+      )}
     </div>
   );
 }
