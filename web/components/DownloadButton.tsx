@@ -11,6 +11,7 @@ const T = dict(
     linux: "Linux",
     windowsHint: "Installateur du mod (il faut avoir le jeu)",
     androidHint: "Android · APK de test en solo",
+    androidEngine: "Cette version Android utilise un moteur de jeu différent de celui des versions Windows et Linux.",
     linuxHint: "Script install.sh : trouve ou télécharge le jeu, applique le mod, lance avec Proton ou wine",
     linuxRun: "Linux : lance bash install.sh dans un terminal",
     version: (v: string) => `Version ${v}`,
@@ -25,6 +26,7 @@ const T = dict(
       linux: "Linux",
       windowsHint: "Mod installer (you need the game)",
       androidHint: "Android · Single-player test APK",
+      androidEngine: "This Android version uses a different game engine from the Windows and Linux versions.",
       linuxHint: "install.sh script: finds or downloads the game, applies the mod, runs it with Proton or wine",
       linuxRun: "Linux: run bash install.sh in a terminal",
       version: (v) => `Version ${v}`,
@@ -38,6 +40,7 @@ const T = dict(
       linux: "Linux",
       windowsHint: "Instalator moda (potrzebna jest gra)",
       androidHint: "Android · Testowy APK do gry solo",
+      androidEngine: "Wersja na Androida korzysta z innego silnika gry niż wersje na Windows i Linuksa.",
       linuxHint: "Skrypt install.sh: znajdzie lub pobierze grę, zainstaluje moda, uruchomi przez Proton lub wine",
       linuxRun: "Linux: uruchom bash install.sh w terminalu",
       version: (v) => `Wersja ${v}`,
@@ -74,7 +77,7 @@ function Buttons({ lang, windowsUrl, apkSize }: { lang: Lang; windowsUrl: string
       <OsButton os="windows" href={windowsUrl} label={t.windows} hint={t.windowsHint} />
       <OsButton os="linux" href={LINUX_FILE_URL} label={t.linux} hint={t.linuxHint} />
       {apkSize != null && (
-        <OsButton os="android" href={APK_URL} label="Android" hint={t.androidHint} />
+        <OsButton os="android" href={APK_URL} label="Android" hint={t.androidEngine} />
       )}
     </div>
   );
@@ -114,7 +117,8 @@ export default async function DownloadButton() {
       <span className="text-xs font-semibold text-ink-dim">{t.linuxRun}</span>
       {apkSize != null && (
         <span className="text-xs font-semibold text-ink-dim">
-          {t.androidHint} · {fmtSize(apkSize, lang)}
+          <strong className="text-gold-300">{t.androidHint} · {fmtSize(apkSize, lang)}</strong>
+          <span className="mt-1 block max-w-xl">{t.androidEngine}</span>
         </span>
       )}
     </div>
