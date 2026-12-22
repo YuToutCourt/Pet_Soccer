@@ -1,0 +1,13 @@
+# Contrôle du Python par ruff (CI « Qualité », notes/testing.md) : erreurs de syntaxe et noms inconnus dans tout
+# le dépôt. Les tests sont vérifiés en plus avec toutes les règles F (imports et variables inutiles) :
+#   ruff check .
+#   ruff check --select F server/tests discord_bot/tests mods/tests web/tests web/e2e
+target-version = "py312"
+line-length = 120
+
+[lint]
+select = ["E9", "F63", "F7", "F82"]
+
+[lint.per-file-ignores]
+# prev_dir : affecté au premier tour de la boucle (step == 0), avant d'être relu
+"server/fake_client.py" = ["F821"]

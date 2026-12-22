@@ -347,13 +347,15 @@ def seed_cups(store, rng, fakes, now):
     for n_members, until, delay in ((16, 99, 20), (16, 5, 15), (9, None, 30)):
         free = [fp for fp in fakes if fp.account.id not in cups.by_player]
         group = rng.sample(free, min(n_members, len(free)))
+        if not group:  # tous déjà inscrits dans un tournoi pas lancé
+            break
         owner = group[0]
         cups.command(owner.account, owner.name, P.CP_CREATE, dict(delay=delay, half=4), now)
         c = cups.by_player[owner.account.id]
         for fp in group[1:]:
             cups.command(fp.account, fp.name, P.CP_JOIN, dict(code=c.code), now)
-        if until is not None:
-            cups.command(owner.account, owner.name, P.CP_START, {}, now)
+        # pas assez de joueurs pour le remplir (--players < 16) : il reste en inscription
+        if until is not None and cups.command(owner.account, owner.name, P.CP_START, {}, now) == P.LGE_NONE:
             play(c, until, now - rng.uniform(3, 6) * 3600)
         if c.cup is not None and c.cup.over:
             cups.close(c, now)  # fini depuis longtemps : les joueurs sont libres pour le suivant

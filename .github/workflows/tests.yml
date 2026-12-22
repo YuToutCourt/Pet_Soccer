@@ -1,0 +1,341 @@
+name: Tests
+
+# Un job par service et par type de test, pour qu'un échec n'en cache pas un autre (notes/testing.md) :
+#   serveur de jeu : unitaires (avec un JDK pour comparer la ligue à ModLeague.java), intégration (store.py sur
+#                    Postgres), fonctionnels (server.py lancé, faux jeux qui parlent le vrai protocole) ;
+#   bot Discord    : unitaires (sans Discord), intégration (data.py sur Postgres) ;
+#   site           : unitaires (Vitest), intégration (requêtes et routes sur Postgres), navigateur (Playwright sur le
+#                    build de production et la base de démonstration) ;
+#   mod            : textes du jeu (check_texts.py).
+# Les bases de test sont dans un Postgres de service ; REQUIRE_DB fait échouer les tests au lieu de les sauter.
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REQUIRE_DB: "1"
+  TEST_DATABASE_URL: postgresql://pet-soccer:ci-password@127.0.0.1:5432/pet_soccer_test
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  server-unit:
+    name: Serveur · unitaires
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements*.txt
+
+      # Java 8, comme le jeu : test_league.py compile ModLeague.java et compare ses ligues à celles de league.py
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "8"
+
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - run: python -m pytest tests/unit
+
+  server-integration:
+    name: Serveur · intégration (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pet-soccer
+          POSTGRES_PASSWORD: ci-password
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U pet-soccer" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements*.txt
+
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - run: python -m pytest tests/integration
+
+  server-functional:
+    name: Serveur · fonctionnels (server.py)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pet-soccer
+          POSTGRES_PASSWORD: ci-password
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U pet-soccer" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements*.txt
+
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - run: python -m pytest tests/functional
+
+  bot-unit:
+    name: Bot Discord · unitaires
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: discord_bot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: discord_bot/requirements*.txt
+
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - run: python -m pytest tests/unit
+
+  bot-integration:
+    name: Bot Discord · intégration (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pet-soccer
+          POSTGRES_PASSWORD: ci-password
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U pet-soccer" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: discord_bot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            discord_bot/requirements*.txt
+            server/requirements.txt
+
+      # la base est remplie par le code du serveur de jeu (server/store.py)
+      - run: pip install -r requirements.txt -r requirements-dev.txt -r ../server/requirements.txt
+
+      - run: python -m pytest tests/integration
+
+  web-unit:
+    name: Site · unitaires (Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # tests/fixtures/leagues.py : ligues jouées par server/league.py (bibliothèque standard seulement)
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - run: npm test
+        env:
+          PYTHON: python
+
+  web-integration:
+    name: Site · intégration (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pet-soccer
+          POSTGRES_PASSWORD: ci-password
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U pet-soccer" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # tests/fixtures/fill_db.py remplit la base avec le code du serveur de jeu
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+
+      - run: pip install -r ../server/requirements.txt
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - run: npm run test:integration
+        env:
+          PYTHON: python
+
+  web-e2e:
+    name: Site · navigateur (Playwright)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: pet-soccer
+          POSTGRES_PASSWORD: ci-password
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U pet-soccer" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: web
+    env:
+      E2E_DATABASE_URL: postgresql://pet-soccer:ci-password@127.0.0.1:5432/pet_soccer_e2e_test
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # e2e/seed.py : base de démonstration (server/seed_demo.py), ligues et faux matchs en direct
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+
+      - run: pip install -r ../server/requirements.txt
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build de production
+        run: npm run build
+
+      - name: Playwright
+        run: npm run test:e2e
+        env:
+          CI: "true"
+          PYTHON: python
+
+      - name: Rapport en cas d'échec
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            web/playwright-report/
+            web/test-results/
+          retention-days: 7
+
+  mods:
+    name: Mod · textes du jeu
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mods
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements-dev.txt
+
+      - run: pip install -r ../server/requirements-dev.txt
+
+      - run: python -m pytest tests/test_check_texts.py
+
+  mods-linux-installer:
+    name: Mod · installateur Linux (install.sh)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mods
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements-dev.txt
+
+      - run: pip install -r ../server/requirements-dev.txt
+
+      # bash, zip, unzip et shellcheck sont déjà sur les machines ubuntu de GitHub
+      - name: ShellCheck (erreurs)
+        run: shellcheck --severity=error installer/install.sh
+
+      - name: install.sh sur un faux dossier du jeu
+        run: python -m pytest tests/test_install_sh.py

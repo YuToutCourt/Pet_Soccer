@@ -39,3 +39,8 @@ Service `web` de `docker-compose.yml` : image construite depuis ce dossier (`out
   `useLang()` côté client (`lib/use-lang.ts`).
 - Logo : `public/img/logo-petsoccer.png` est produit par `mods/art/make_site_logo.py` ; « Online » est du texte SVG
   (`components/LogoOnline.tsx`).
+
+## Tests
+
+`npm test` (unitaires), `npm run test:integration` (requêtes sur une base de test), `npm run test:e2e` (Playwright,
+après `npm run build`) : voir [notes/testing.md](../notes/testing.md).
