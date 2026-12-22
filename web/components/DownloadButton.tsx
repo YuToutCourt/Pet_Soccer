@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { fmtDay } from "@/lib/game";
 import { count, dict, type Lang, type PluralForms } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { fmtSize, getRelease, RELEASES_URL } from "@/lib/release";
+import { APK_DOWNLOAD_URL, fmtSize, getApkRelease, getRelease, RELEASES_URL } from "@/lib/release";
 import { APK_URL, getApkSize, LINUX_FILE_URL } from "@/lib/download";
 
 const T = dict(
@@ -70,14 +70,14 @@ function OsButton({ os, href, label, hint }: { os: keyof typeof OS_LOGO; href: s
   );
 }
 
-function Buttons({ lang, windowsUrl, apkSize }: { lang: Lang; windowsUrl: string; apkSize?: number | null }) {
+function Buttons({ lang, windowsUrl, apk }: { lang: Lang; windowsUrl: string; apk?: { url: string } | null }) {
   const t = T[lang];
   return (
     <div className="flex flex-wrap gap-3">
       <OsButton os="windows" href={windowsUrl} label={t.windows} hint={t.windowsHint} />
       <OsButton os="linux" href={LINUX_FILE_URL} label={t.linux} hint={t.linuxHint} />
-      {apkSize != null && (
-        <OsButton os="android" href={APK_URL} label="Android" hint={t.androidNotice} />
+      {apk && (
+        <OsButton os="android" href={apk.url} label="Android" hint={t.androidNotice} />
       )}
     </div>
   );
@@ -92,12 +92,22 @@ export function DownloadButtonFallback({ lang }: { lang: Lang }) {
   );
 }
 
-/** Téléchargement : Windows (installeur du VPS, sinon dernière Release GitHub) ou Linux (install.sh), Android si disponible. */
+/** Téléchargement : Windows (installeur du VPS, sinon dernière Release GitHub), Linux (install.sh), Android (APK de la dernière Release du jeu). */
 export default async function DownloadButton() {
   await connection();
   const lang = await getLang();
   const t = T[lang];
-  const [r, apkSize] = await Promise.all([getRelease(), getApkSize()]);
+  const [r, apkRelease, apkSize] = await Promise.all([getRelease(), getApkRelease(), getApkSize()]);
+  // l'APK vient de /api/apk (l'asset de la dernière Release du jeu, dépôt privé) ; à défaut (pas de jeton sur ce
+  // serveur, GitHub muet, pas d'APK publié) du fichier déposé dans downloads/ par l'administrateur
+  const apk = apkRelease
+    ? {
+        url: APK_DOWNLOAD_URL,
+        details: [t.androidHint, fmtSize(apkRelease.size, lang), apkRelease.tag.replace(/^v/i, "")].filter(Boolean).join(" · "),
+      }
+    : apkSize != null
+      ? { url: APK_URL, details: [t.androidHint, fmtSize(apkSize, lang)].filter(Boolean).join(" · ") }
+      : null;
   const details = [
     r.tag && t.version(r.tag.replace(/^v/i, "")),
     r.publishedAt && t.of(fmtDay(r.publishedAt, lang)),
@@ -106,7 +116,7 @@ export default async function DownloadButton() {
   ].filter(Boolean);
   return (
     <div className="flex flex-col items-start gap-2">
-      <Buttons lang={lang} windowsUrl={r.downloadUrl} apkSize={apkSize} />
+      <Buttons lang={lang} windowsUrl={r.downloadUrl} apk={apk} />
       <span className="text-xs font-semibold text-ink-dim">
         {details.length ? details.join(" · ") : t.latest}
         {" · "}
@@ -115,9 +125,9 @@ export default async function DownloadButton() {
         </a>
       </span>
       <span className="text-xs font-semibold text-ink-dim">{t.linuxRun}</span>
-      {apkSize != null && (
+      {apk && (
         <span className="text-xs font-semibold text-ink-dim">
-          <strong className="text-gold-300">{t.androidHint} · {fmtSize(apkSize, lang)}</strong>
+          <strong className="text-gold-300">{apk.details}</strong>
           <span className="mt-1 block max-w-xl">{t.androidNotice}</span>
         </span>
       )}

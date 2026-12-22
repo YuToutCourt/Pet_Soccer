@@ -61,6 +61,9 @@ services:
       DATA_DIR: /app/data
       # install.sh servi depuis le dépôt (app/install.sh/route.ts) : un git pull suffit
       INSTALLER_DIR: /app/installer
+      # jeton GitHub en lecture seule sur le dépôt du jeu (PetSoccerOnline/game, privé) : le site y lit la dernière
+      # Release pour le bouton Android (lib/release.ts, app/api/apk). Absent : le bouton retombe sur downloads/PetSoccer.apk
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     ports:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:8080"
     volumes:

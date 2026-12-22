@@ -13,6 +13,8 @@ __pycache__/
 server/*.db
 # Mot de passe de la base (docker-compose.yml) : voir .env.example
 .env
+# Jeton GitHub posé à la main sur le serveur, lu par le service web (docker-compose.yml)
+.github.token
 graphify-out/
 online.dat
 crash.log

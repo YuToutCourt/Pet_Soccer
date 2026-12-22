@@ -16,7 +16,8 @@ DATABASE_URL=postgresql://pet-soccer:toor@127.0.0.1:54320/pet_soccer_demo npm ru
 
 Variables : `DATABASE_URL` (sans mot de passe possible), `PGPASSWORD`, `SITE_URL` (adresse publique, lue au build
 pour les balises canoniques, hreflang, de partage, `robots.txt` et `sitemap.xml` ; par défaut
-https://petsoccer.yutoutcourt.ovh).
+https://petsoccer.yutoutcourt.ovh), `GITHUB_TOKEN` (jeton en lecture seule sur `PetSoccerOnline/game` : sans lui, le
+bouton Android du site reste sur le fichier déposé dans `downloads/`).
 
 ## En production
 
@@ -29,7 +30,9 @@ Service `web` de `docker-compose.yml` : image construite depuis ce dossier (`out
   (`getOpponents`) ou « Comparer avec… » (`PlayerSearch compareWith`). Pas indexé (`robots: noindex`).
 - Têtes : `match_events.head` (NULL avant la 3.1) ; profil (« Buts de la tête »), fil du match, carte des tirs
   (cercle blanc), face-à-face.
-- `lib/release.ts` : version, taille et téléchargements lus sur l'API GitHub (gardés 1 h en mémoire).
+- `lib/release.ts` : version, taille et téléchargements lus sur l'API GitHub (gardés 1 h en mémoire). Le bouton Android
+  lit la dernière Release de `PetSoccerOnline/game` (dépôt privé, avec `GITHUB_TOKEN`) et `app/api/apk/route.ts`
+  redirige vers l'adresse signée de l'asset : le fichier ne passe pas par ce serveur.
 - Chaque page affiche une coquille statique et ses données en streaming dans un `<Suspense>`, après `connection()`
   (obligatoire avec Cache Components).
 - Langues : français, anglais, polonais. Toutes les pages sont sous `app/[lang]/` (`/fr`, `/en`, `/pl`) ; `proxy.ts`
